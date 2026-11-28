@@ -45,13 +45,20 @@ ssh -L 8765:127.0.0.1:8765 <user>@<b70-host>
 
 （只能經 JupyterLab 時，用平台提供的 port forwarding，並在結果表註明。）
 
-### 2b. 不能 SSH 時：經 JupyterLab 的 jupyter-server-proxy（B70 實際用法，2026-11-28）
+### 2b. B70 實際用法：經 JupyterLab 的 jupyter-server-proxy（2026-11-28 驗證可用）
 
-B70 上已裝 `jupyter_server_proxy 4.6.0`。Haven 仍綁 127.0.0.1:8765，瀏覽器改開
-`https://<JupyterLab 主機>/proxy/8765/`（**結尾的 `/` 不能省**），先過 Jupyter 的登入。
-網頁的 API、匯出、回放都用相對路徑，所以可以在 `/proxy/8765/` 底下運作（本機以模擬 proxy 驗證過）。
-proxy 會把 JupyterLab 的主機名稱放在 Host header，Haven 啟動時要把它加進 `HAVEN_HOSTNAMES`
-（只放寬這一個名稱的 DNS-rebinding 檢查，Haven 仍只聽 loopback）。HTTPS 由 JupyterLab 提供，所以是 secure context，瀏覽器錄音可用；但 cookie 沒有 Secure 旗標（Haven 自己是 HTTP）。結果表的「tunnel 方式」請寫 jupyter-server-proxy。
+B70 不接受 SSH，但已裝 `jupyter_server_proxy 4.6.0`。Haven 仍綁 127.0.0.1:8765，從筆電經 JupyterLab 的 HTTPS 進來：
+
+1. 先確認沒有舊的 Haven 占著 8765（`ss -ltnp | grep 8765`，有就 `kill <pid>`）。
+2. 啟動：`bash scripts/b70-haven.sh`（設定都在腳本裡，log 寫到 `docs/release-gate/haven-<時間>.log`）。
+3. Chrome 開 `https://cloud-146-152-205-48.eglb.intel.com/2/proxy/8765/`。規則是取 JupyterLab 分頁的網址，把 `/lab…` 換成 `/proxy/8765/`；這台的 JupyterLab 在 `/2/` 底下，**結尾的 `/` 不能省**。
+
+踩過的坑：
+- 網址少了 `/2` 會被導到 Intel Cloud 首頁。
+- 出現 `{"error": "unexpected Host header"}`：jupyter-server-proxy 轉發時，Host header 是 **Jupyter 自己的內部位址 `192.168.2.2:8888`**（公開名稱只在 `X-Forwarded-Host`），所以 `HAVEN_HOSTNAMES` 要設成 `192.168.2.2:8888`，而不是公開主機名稱。這個值在 JupyterLab 重啟後可能改變：用 `bash scripts/b70-haven.sh probe`，在 Chrome 開 `.../proxy/8766/`，它會印出實際的 Host，再用 `HAVEN_HOSTNAMES=<那個值> bash scripts/b70-haven.sh` 啟動。允許一個內部 IP:埠，不會削弱 DNS-rebinding 防護（外部網域無法偽造它）。
+- 主機上有監控程式每 10 秒抓一次各埠的 `/metrics`，與 Haven 無關。
+
+網頁的 API、匯出、回放都用相對路徑，所以能在 `/proxy/8765/` 底下運作。HTTPS 由 JupyterLab 提供，所以是 secure context，瀏覽器錄音可用；但 cookie 沒有 Secure 旗標（Haven 自己是 HTTP），而且要先通過 Jupyter 的登入。結果表的「tunnel 方式」請寫 jupyter-server-proxy。
 
 ## 3. 流程（兩段錄音都做一次）
 
