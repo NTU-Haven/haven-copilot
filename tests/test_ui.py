@@ -223,6 +223,16 @@ class UxRound2SourceTest(unittest.TestCase):
         self.assertIn("return isDirty(s) || isBlocking(s);", JS)  # one definition for the metric, filter and box
         self.assertIn("signBlocked", JS)
 
+    def test_04_all_vs_priority_filter(self):
+        self.assertIn("全部紀錄（${nAll}）", JS)
+        self.assertIn("需優先核對（${nPriority}）", JS)
+        self.assertIn('"aria-pressed"', JS)  # toggle buttons: keyboard and screen readers
+        self.assertIn("這一段沒有需要處理的句子", JS)
+        self.assertIn('try { localStorage.setItem("haven.noteFilter"', JS)  # storage off: the page still works
+        sign = JS.split("function signBlocked()")[1].split("\n}")[0]
+        self.assertNotIn("noteFilter", sign)  # the filter never changes what blocks confirming
+        self.assertNotIn("noteFilter", JS.split("function notePayload()")[1].split("\n}")[0])  # every sentence is sent
+
 
 class DemoWalkthroughTest(ServerCase, unittest.TestCase):
     """6.1: UX-1, UX-I3, UX-I9. The README demo, start to finish, in demo mode."""

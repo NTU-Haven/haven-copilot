@@ -950,6 +950,28 @@ function prioritySentences() {
   return allSentences().filter(needsPriority);
 }
 
+// 全部紀錄 / 需優先核對 (UX round 2, ticket 04): only what is drawn; signing still checks
+// every sentence on the server. Remembered per browser when storage works.
+let noteFilter = (() => { try { return localStorage.getItem("haven.noteFilter") === "priority" ? "priority" : "all"; } catch (err) { return "all"; } })();
+
+function setNoteFilter(value) {
+  noteFilter = value === "priority" ? "priority" : "all";
+  try { localStorage.setItem("haven.noteFilter", noteFilter); } catch (err) { /* storage off: still works for this page */ }
+  syncFromDom();
+  renderNote();
+}
+
+function renderFilterBar(nAll, nPriority) {
+  const bar = document.getElementById("filter-bar");
+  if (!bar) return;
+  const sig = `${nAll}/${nPriority}/${noteFilter}`;
+  if (bar.getAttribute("data-sig") === sig) return;
+  bar.setAttribute("data-sig", sig);
+  const btn = (value, label) => el("button", { type: "button", class: `filter-btn${noteFilter === value ? " on" : ""}`,
+    "aria-pressed": noteFilter === value ? "true" : "false", onclick: () => setNoteFilter(value) }, label);
+  bar.replaceChildren(btn("all", `全部紀錄（${nAll}）`), btn("priority", `需優先核對（${nPriority}）`));
+}
+
 function focusNextPriority(scroll = true) {
   const next = prioritySentences()[0];
   if (!next) return;
@@ -1195,6 +1217,7 @@ function keep(s) {
 
 function addSentence(sectionKey) {
   syncFromDom();
+  if (noteFilter === "priority") setNoteFilter("all"); // a new blank sentence is not in the filtered list
   const s = { key: nextKey++, text: "", verifiedText: "", evidence: [], status: "unchecked", source: "transcript", reason: "" };
   sentences[sectionKey].push(s);
   markChanged();
@@ -1249,14 +1272,19 @@ function renderNote() {
   const activeKey = active ? active.dataset.key : null;
   const offset = active ? caretOffset(active.querySelector(".txt")) : null;
   const locked = !!session.signed;
+  const only = !locked && noteFilter === "priority";
   box.replaceChildren(
-    ...Object.entries(sentences).map(([key, items]) => el("div", { class: "note-section", "data-key": key },
-      el("div", { class: "section-head" },
-        el("h4", {}, sectionName(key)),
-        locked ? null : el("button", { type: "button", class: "add", onclick: () => addSentence(key) }, "＋ 新增句子")),
-      sectionHint(key) && !locked ? el("div", { class: "section-hint" }, sectionHint(key)) : null,
-      items.length ? items.map((s) => sentenceRow(key, s)) : el("div", { class: "sentence empty-section" }, emptyText(key, locked)),
-    )),
+    ...Object.entries(sentences).map(([key, items]) => {
+      const shown = only ? items.filter((s) => needsPriority(s) || String(s.key) === activeKey) : items;
+      return el("div", { class: "note-section", "data-key": key },
+        el("div", { class: "section-head" },
+          el("h4", {}, sectionName(key)),
+          locked ? null : el("button", { type: "button", class: "add", onclick: () => addSentence(key) }, "＋ 新增句子")),
+        sectionHint(key) && !locked && !only ? el("div", { class: "section-hint" }, sectionHint(key)) : null,
+        shown.length ? shown.map((s) => sentenceRow(key, s))
+          : el("div", { class: "sentence empty-section" }, only && items.length ? "這一段沒有需要處理的句子" : emptyText(key, locked)),
+      );
+    }),
   );
   if (activeKey) {
     const txt = document.querySelector(`.sentence[data-key="${activeKey}"] .txt`);
@@ -1437,6 +1465,7 @@ function renderOverview(c) {
     put(list, rows.map(([label, n]) => el("li", {}, el("span", {}, label), el("span", { class: "n" }, `${n} 句`))));
   }
 
+  renderFilterBar(all.length, priority.length);
   const pbox = document.getElementById("priority-box");
   if (!pbox) return;
   pbox.hidden = !priority.length;
@@ -1448,7 +1477,8 @@ function renderOverview(c) {
     el("p", { class: "priority-title" }, el("span", { "aria-hidden": "true" }, "! "), `有 ${priority.length} 句需要處理才能確認紀錄`),
     el("p", { class: "priority-hint" }, "請修改、刪除，或核對後按「保留此句」；已修改的句子重新查核後才算處理完。"),
     el("div", { class: "priority-actions" },
-      el("button", { type: "button", id: "next-btn", onclick: () => focusNextPriority() }, "跳到下一句待處理")),
+      el("button", { type: "button", id: "next-btn", onclick: () => focusNextPriority() }, "跳到下一句待處理"),
+      el("button", { type: "button", onclick: () => setNoteFilter("priority") }, "只看需優先核對")),
   );
 }
 
@@ -1618,6 +1648,7 @@ function renderSession(r, focusSeg) {
       el("div", { id: "versions-box" })),
     el("div", { id: "speaker-banner", class: "speaker-banner", role: "status", hidden: true }),
     locked ? null : el("div", { id: "priority-box", class: "priority-box", role: "status", hidden: true }),
+    locked ? null : el("div", { id: "filter-bar", class: "filter-bar", role: "group", "aria-label": "顯示哪些句子" }),
     r.risk ? riskPanel(r.risk) : null,
     el("div", { id: "risk-gate" }),
     locked ? null : reviewIntro(),
