@@ -201,6 +201,21 @@ class UxRound1SourceTest(unittest.TestCase):
         self.assertIn("input[type=text], input[type=password], textarea {", CSS)
 
 
+class UxRound2SourceTest(unittest.TestCase):
+    """UX round 2 (2026-11-29 developer feedback): exception-based draft block."""
+
+    def test_01_slim_header(self):
+        self.assertNotIn("心理師的本機 AI 紀錄助理", HTML + JS)
+        self.assertNotIn('class="tagline"', HTML)
+        self.assertIn('<ol class="stepper"', HTML)  # the four steps stay
+        head = JS.split("function renderSession(")[1].split("\nfunction ")[0].split('const head = el("div", { class: "session-head" },')[1].split("  );")[0]
+        self.assertNotIn("session_id", head)
+        self.assertNotIn("engine", head)
+        sysinfo = JS.split("function renderSysInfo()")[1].split("\nfunction ")[0]
+        for kept in ("會談編號：${session.session_id}", "engineName(session.engine)", "用目前的引擎重新產生", "還原成 AI 原稿"):
+            self.assertIn(kept, sysinfo, kept)
+
+
 class DemoWalkthroughTest(ServerCase, unittest.TestCase):
     """6.1: UX-1, UX-I3, UX-I9. The README demo, start to finish, in demo mode."""
 

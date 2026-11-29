@@ -499,9 +499,21 @@ function renderSysInfo() {
     title: "Haven 自己的端點檢查擋下的連線次數（啟動至今）。這不是封包側錄；模型伺服器本身連到哪裡，Haven 看不到。" },
   `已拒絕的非本機連線：${s.refused_connections} 次`));
   rows.push(el("li", {}, `目前設定的模型：${engineName(s.engine)}`));
+  // The session's id and how its draft was made live here, not under the page title (UX round 2, ticket 01).
+  const differs = !!(session && !session.signed && session.engine !== s.engine);
   if (session) {
-    rows.push(el("li", { class: "sysinfo-head" }, `這次會談（${session.session_id}）`));
-    rows.push(el("li", {}, `草稿由${engineName(session.engine)}產生`));
+    rows.push(el("li", { class: "sysinfo-head" }, "這次會談"));
+    rows.push(el("li", {}, `會談編號：${session.session_id}`));
+    const label = engineLabel(session.engine), name = engineName(session.engine);
+    rows.push(el("li", {}, `這份${session.signed ? "紀錄的草稿" : "草稿"}由${label}產生${label === name ? "" : `（${name}）`}`));
+    if (differs) {
+      rows.push(el("li", { class: "bad" }, `先前產生的草稿；目前設定的引擎是${engineName(s.engine)}。`,
+        el("button", { type: "button", class: "confirm", onclick: (e) => regenerate(e.currentTarget) }, "用目前的引擎重新產生")));
+    }
+    if (!session.signed && session.draft_saved_at) {
+      rows.push(el("li", {}, el("button", { type: "button", class: "confirm", title: "修改會自動存檔；這顆按鈕捨棄修改",
+        onclick: (e) => restoreDraft(e.currentTarget) }, "還原成 AI 原稿")));
+    }
     const t = Object.entries(session.timings_ms || {});
     if (t.length) {
       rows.push(el("li", { class: "timings", title: "各步驟花的時間。「載入逐字稿」是讀取已存的逐字稿，不是語音轉寫的時間。" },
@@ -509,7 +521,7 @@ function renderSysInfo() {
     }
   }
   box.replaceChildren(el("details", { class: `sysinfo${ok ? "" : " warn"}`, open: open && open.open },
-    el("summary", { title: "點開看系統資訊" }, ok ? "本機處理 ✓" : "本機處理 ⚠ 請點開查看"),
+    el("summary", { title: "點開看系統資訊" }, !ok ? "本機處理 ⚠ 請點開查看" : differs ? "本機處理 ✓・草稿引擎已變更" : "本機處理 ✓"),
     el("ul", { class: "sysinfo-list" }, rows)));
 }
 
@@ -1558,7 +1570,6 @@ function renderSession(r, focusSeg) {
     locked ? signedBox(r) : null,
   );
 
-  const differs = serverStatus && !locked && r.engine !== serverStatus.engine;
   const head = el("div", { class: "session-head" },
     el("div", {},
       el("button", { type: "button", class: "back", onclick: () => { if (leaveOk()) openClient(r.client_id); } }, "← 回個案"),
@@ -1571,11 +1582,6 @@ function renderSession(r, focusSeg) {
           }) }, "✎"),
         `・${r.date}`,
         el("span", { class: "sim-badge" }, r.simulated === false ? "真實個案資料" : "模擬會談")),
-      el("div", { class: "engine-line" },
-        `${r.session_id}・這份${locked ? "紀錄的草稿" : "草稿"}由${engineLabel(r.engine)}產生`,
-        differs ? `（先前產生的；目前設定的引擎是${engineName(serverStatus.engine)}）` : "",
-        differs ? el("button", { type: "button", class: "confirm", onclick: (e) => regenerate(e.currentTarget) }, "用目前的引擎重新產生") : null,
-        !locked && r.draft_saved_at ? el("button", { type: "button", class: "confirm", title: "修改會自動存檔；這顆按鈕捨棄修改", onclick: (e) => restoreDraft(e.currentTarget) }, "還原成 AI 原稿") : null),
     ),
   );
 
@@ -1754,7 +1760,9 @@ async function reverify() {
   session.risk_uncovered = r.risk_uncovered;
   // Saved on the server: nothing is lost by leaving, unless something changed while the request was out.
   if (seqAtSend === changeSeq && !allSentences().some(isDirty)) edited = false;
+  const firstSave = !session.draft_saved_at;
   session.draft_saved_at = r.draft_saved_at;
+  if (firstSave) renderSysInfo(); // 還原成 AI 原稿 appears in the system info once there is a saved draft
   showMessage("");
   renderRiskGate();
   renderNote();
