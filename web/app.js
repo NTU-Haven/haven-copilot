@@ -505,6 +505,8 @@ function renderSysInfo() {
     el("ul", { class: "sysinfo-list" }, rows)));
 }
 
+let knownClients = [];        // the client list as last loaded (for the next free id)
+
 async function loadClients() {
   const list = document.getElementById("client-list");
   let clients;
@@ -520,8 +522,46 @@ async function loadClients() {
       c.alert_count ? el("span", { class: "badge" }, `${c.alert_count} 則提醒`) : null,
     ))));
   markActive(currentClient);
+  knownClients = clients;
+  document.getElementById("new-client-btn").hidden = !!(me.user && me.user.role === "admin");
   return clients;
 }
+
+// A therapist adds a client to their own list (UX round 1, ticket 06). The server makes
+// the signed-in therapist the owner; the dialog only collects the id and the alias.
+function openNewClient() {
+  if (!leaveOk()) return;
+  const dlg = document.getElementById("client-dialog");
+  const form = document.getElementById("client-form");
+  form.reset();
+  document.getElementById("client-error").textContent = "";
+  const used = knownClients.map((c) => Number((c.id.match(/^C(\d+)$/) || [])[1] || 0));
+  form.id.value = `C${String(Math.max(0, ...used) + 1).padStart(3, "0")}`;
+  dlg.showModal();
+  form.alias.focus();
+}
+
+document.getElementById("new-client-btn").addEventListener("click", openNewClient);
+document.getElementById("client-cancel").addEventListener("click", () => document.getElementById("client-dialog").close());
+document.getElementById("client-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const err = document.getElementById("client-error");
+  const age = form.age.value.trim();
+  if (age && !/^\d{1,3}$/.test(age)) { err.textContent = "年齡請填整數，或留空。"; return; }
+  const body = { id: form.id.value.trim(), alias: form.alias.value, presenting_concern: form.presenting_concern.value,
+    age: age ? Number(age) : null };
+  await busy(form.querySelector("button[type=submit]"), "新增中", async () => {
+    try {
+      const r = await post("/api/clients", body);
+      document.getElementById("client-dialog").close();
+      await loadClients();
+      openClient(r.client.id);
+    } catch (error) {
+      err.textContent = error.message;
+    }
+  });
+});
 
 function markActive(id) {
   document.querySelectorAll("#client-list li").forEach((li) => {
@@ -604,8 +644,8 @@ async function openClient(id) {
   if (my !== nav) return; // the therapist has moved on; this answer is for an old page
   const frag = document.getElementById("tpl-client").content.cloneNode(true);
   const c = brief.client;
-  frag.querySelector(".client-name").textContent = `${c.alias}・${c.age} 歲`;
-  frag.querySelector(".concern").textContent = `主訴：${c.presenting_concern}`;
+  frag.querySelector(".client-name").textContent = c.age ? `${c.alias}・${c.age} 歲` : c.alias;
+  frag.querySelector(".concern").textContent = c.presenting_concern ? `主訴：${c.presenting_concern}` : "";
   const meta = brief.sessions_meta || [];
   setSimNote(meta.some((m) => m.simulated === false) ? "real" : "simulated");
 
@@ -1954,6 +1994,7 @@ loadClients().then((clients) => {
   } else if (me.user) {
     document.getElementById("main").replaceChildren(el("div", { class: "empty", id: "no-clients" },
       el("p", {}, "您目前還沒有個案。先新增一位個案，再上傳會談錄音。"),
+      el("button", { type: "button", class: "primary", onclick: openNewClient }, "＋ 新增個案"),
       el("p", { class: "muted" }, "也可以請管理者在主機的「帳號與個案指派」頁指派現有個案給您。")));
   }
 });

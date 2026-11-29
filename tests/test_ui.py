@@ -175,6 +175,13 @@ class UxRound1SourceTest(unittest.TestCase):
         self.assertIn("您目前還沒有個案。", JS)
         self.assertIn("第一次審閱紀錄草稿？", JS)
 
+    def test_06_therapist_can_add_a_client_from_the_list(self):
+        self.assertIn('id="new-client-btn"', HTML)
+        self.assertIn('<dialog id="client-dialog"', HTML)
+        self.assertIn('post("/api/clients", body)', JS)
+        self.assertNotIn("therapist_user", JS.split("function openNewClient()")[1].split("function markActive")[0] if "function markActive" in JS.split("function openNewClient()")[1] else JS.split("function openNewClient()")[1][:2500])
+        self.assertIn("openClient(r.client.id)", JS)  # straight to the new client
+
     def test_03_password_field_looks_like_the_username_field(self):
         self.assertIn("input[type=text], input[type=password], textarea {", CSS)
 

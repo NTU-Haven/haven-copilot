@@ -24,7 +24,7 @@ from urllib.parse import parse_qs, urlparse
 from . import accounts
 from . import audio as audio_store
 from . import playback
-from . import audio_convert, bulk_keep, config, crypto, export, files, human_fields, jobs, llm, recap, regenerate, signing, store, templates, transcript_edit
+from . import audio_convert, bulk_keep, client_create, config, crypto, export, files, human_fields, jobs, llm, recap, regenerate, signing, store, templates, transcript_edit
 from .agents.verifier import VERIFIER_VERSION, Verifier
 from .models import to_dict
 from .orchestrator import Orchestrator, get_client, load_clients
@@ -631,6 +631,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._logout()
         if not self._signed_in_or_401(parts):
             return
+        if parts == ["api", "clients"]:
+            return self._json(_create_own_client(self._payload()))
         if parts[:2] == ["api", "admin"]:
             return self._admin_post(parts[2:])
         if parts == ["api", "recordings"]:
@@ -1228,32 +1230,40 @@ def _assign_client(client_id: str, username) -> dict:
 
 
 def _new_client(p: dict) -> dict:
-    client_id = _text(p, "id", 16).upper()
-    if not CLIENT_ID.match(client_id):
-        raise BadRequest("id must be a letter followed by letters or digits")
-    alias = _text(p, "alias", 40)
-    concern = _text(p, "presenting_concern", 200, required=False)
-    age = p.get("age")
-    if age in ("", None):
-        age = None
-    elif not isinstance(age, int) or isinstance(age, bool) or not 0 < age < 120:
-        raise BadRequest("age must be a whole number")
+    """The admin page: a client for any account (or none)."""
     username = p.get("username") or ""
     if username and (not isinstance(username, str) or accounts.get_user(username) is None):
         raise Refused("no such account", "沒有這個帳號。")
-    with CLIENTS_LOCK:
-        clients = load_clients()
-        if any(c["id"] == client_id for c in clients):
-            raise Refused("a client with this id exists", "這個個案編號已經有人使用。")
-        client = {"id": client_id, "alias": alias, "age": age, "presenting_concern": concern,
-                  "therapist": accounts.get_user(username)["display_name"] if username else "",
-                  "consent": {"recording": False}, "scores": {}, "sessions": []}
-        if username:
-            client["therapist_user"] = username
-        clients.append(client)
-        _write_clients(clients)
-    store.audit("client_added", f"{client_id} -> {username or '-'}")  # the alias is not written to the log
+    client = _add_client(p, username, accounts.get_user(username)["display_name"] if username else "")
+    store.audit("client_added", f"{client['id']} -> {username or '-'}")  # the alias is not written to the log
     return _admin_overview()
+
+
+def _create_own_client(p: dict) -> dict:
+    """A therapist adds a client to their own list (UX round 1, ticket 06). The owner is the
+    signed-in account; an owner named in the request is ignored. Without accounts (one
+    machine, no sign-in) the client has no owner, like the demo clients."""
+    user = _user()
+    if user and user["role"] == "admin":
+        raise HttpError(HTTPStatus.FORBIDDEN, "an admin adds clients on the admin page",
+                        "管理者請在「帳號與個案指派」頁新增個案並指派給心理師。")
+    client = _add_client(p, user["username"] if user else "", user["display_name"] if user else "")
+    store.audit("client_created", client["id"])  # the id only: the alias and concern are not logged
+    return {"client": _client_summary(client)}
+
+
+def _add_client(p: dict, username: str, display_name: str) -> dict:
+    try:
+        with CLIENTS_LOCK:
+            clients = load_clients()
+            client = client_create.build(p, clients, therapist_user=username, therapist_name=display_name)
+            clients.append(client)
+            _write_clients(clients)
+    except client_create.InvalidClient as e:
+        raise HttpError(HTTPStatus.BAD_REQUEST, str(e), e.zh) from None
+    except client_create.DuplicateClient:
+        raise Refused("a client with this id exists", "這個個案編號已經有人使用，請換一個。") from None
+    return client
 
 
 def _abandon_audio(path: str, session_id: str, e: BaseException) -> None:

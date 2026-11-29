@@ -373,6 +373,7 @@ details.audio-notice .audio-details { display: flex; gap: 12px; align-items: cen
 .sessions-empty p, .review-intro p { margin: .3rem 0; }
 .review-intro { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; padding: 6px 12px; margin: 6px 0; font-size: .88rem; }
 .review-intro ol { margin: .3rem 0 .4rem; padding-left: 1.3rem; }
+#new-client-btn { margin-top: 8px; }
 .privacy-note { text-align: center; font-size: .78rem; color: var(--muted); padding: .6rem 1rem 1rem; }
 
 .input-mode { border: 0; margin: 4px 0; padding: 0; }

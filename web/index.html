@@ -47,6 +47,7 @@
     <aside class="sidebar">
       <h2>個案 <small lang="en">Clients</small></h2>
       <ul id="client-list"></ul>
+      <button type="button" class="add" id="new-client-btn" hidden>＋ 新增個案</button>
       <p class="sim-note" id="sim-note" role="status" aria-live="polite">選擇個案後，這裡會顯示資料是模擬會談還是真實個案。</p>
     </aside>
     <main id="main">
@@ -93,6 +94,26 @@
       <div class="dialog-actions">
         <button type="button" id="regenerate-cancel">取消</button>
         <button type="submit" class="primary">重新產生</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="client-dialog" aria-labelledby="client-dialog-title">
+    <form method="dialog" id="client-form">
+      <h3 id="client-dialog-title">新增個案</h3>
+      <p class="dialog-note">新個案會歸在您的名下，只有您看得到。請用化名，不要填真實姓名。</p>
+      <label class="field"><span>個案編號</span>
+        <input type="text" name="id" required maxlength="16" pattern="[A-Za-z][A-Za-z0-9]{1,15}" autocapitalize="characters" spellcheck="false"></label>
+      <label class="field"><span>化名</span>
+        <input type="text" name="alias" required maxlength="40"></label>
+      <label class="field"><span>年齡（選填）</span>
+        <input type="text" name="age" inputmode="numeric" maxlength="3"></label>
+      <label class="field"><span>主訴（選填）</span>
+        <input type="text" name="presenting_concern" maxlength="200"></label>
+      <p class="problem" id="client-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="client-cancel">取消</button>
+        <button type="submit" class="primary">新增並開啟</button>
       </div>
     </form>
   </dialog>
