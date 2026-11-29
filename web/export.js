@@ -28,17 +28,23 @@ async function downloadExport(sid, fmt) {
   return res.headers.get("X-Export-Id");
 }
 
-function exportBox(r) {
+// The confirmed block keeps only the export buttons and the status in view; the archive
+// number lives with the archive action inside 詳細資訊 (UX round 2, ticket 02). A mistaken
+// 已歸檔 can be undone: that changes only the export's status, never the confirmed record.
+function exportBox(r, details) {
   const status = el("div", { class: "export-status", role: "status" });
   const ref = el("input", { type: "text", maxlength: "100", "aria-label": "歸檔編號", placeholder: "歸檔編號（選填，例如院內系統的紀錄號）" });
   const archive = el("button", { type: "button" }, "標記為已歸檔");
+  const unarchive = el("button", { type: "button", class: "link" }, "取消歸檔");
   let exports = r.exports || [];
   const draw = () => {
     const state = exports.some((e) => e.status === "archived") ? "archived" : exports.length ? "downloaded" : "not_exported";
     const done = exports.find((e) => e.status === "archived");
     put(status, `匯出狀態：${EXPORT_STATUS[state]}`,
-      done ? `（${fmtDateTime(done.archived_at)}${done.archive_ref ? `・編號 ${done.archive_ref}` : ""}）` : "");
+      done ? `（${fmtDateTime(done.archived_at)}${done.archive_ref ? `・編號 ${done.archive_ref}` : ""}）` : "",
+      state === "archived" ? unarchive : null);
     ref.disabled = archive.disabled = state !== "downloaded";
+    archive.hidden = state === "not_exported";
   };
   const download = (fmt, label, primary) => el("button", { type: "button", class: primary ? "primary" : null, onclick: (e) => busy(e.currentTarget, "匯出中", async () => {
     try {
@@ -46,7 +52,7 @@ function exportBox(r) {
       const now = await api(`/api/sessions/${encodeURIComponent(r.session_id)}`);
       exports = now.exports || exports;
       draw();
-      showMessage(`已下載匯出檔（${id}）。檔案不含逐字稿；存進您的紀錄系統後，請按「標記為已歸檔」。`);
+      showMessage(`已下載匯出檔（${id}）。存進您的紀錄系統後，可以按「標記為已歸檔」。`);
     } catch (err) {
       showMessage(`無法匯出：${err.message}`, true);
     }
@@ -63,9 +69,25 @@ function exportBox(r) {
       showMessage(`無法標記歸檔：${err.message}`, true);
     }
   }));
+  unarchive.addEventListener("click", () => {
+    const target = [...exports].reverse().find((e) => e.status === "archived");
+    if (!target) return;
+    if (!confirm("取消歸檔？匯出狀態會改回「已下載」。已確認的紀錄、雜湊和補充紀錄都不會改變。")) return;
+    busy(unarchive, "取消中", async () => {
+      try {
+        const out = await post(`/api/sessions/${encodeURIComponent(r.session_id)}/exports/${encodeURIComponent(target.export_id)}/unarchive`, {});
+        exports = exports.map((e) => (e.export_id === out.export.export_id ? out.export : e));
+        draw();
+        showMessage("已取消歸檔。");
+      } catch (err) {
+        showMessage(`無法取消歸檔：${err.message}`, true);
+      }
+    });
+  });
   draw();
+  if (details) details.append(el("div", { class: "archive-ref" }, ref, archive));
   return el("div", { class: "export-box" },
-    el("div", { class: "meta" }, "匯出（不含逐字稿，含確認者、時間、紀錄雜湊與「AI 輔助產生、心理師確認」聲明）"),
-    el("div", { class: "export-actions" }, download("md", "匯出紀錄（Markdown）", true), download("txt", "匯出純文字"), ref, archive),
+    el("div", { class: "export-actions" }, download("md", "匯出紀錄（Markdown）", true), download("txt", "匯出純文字"),
+      details ? null : ref, details ? null : archive),
     status);
 }

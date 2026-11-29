@@ -88,3 +88,14 @@ def regenerate_draft(sid: str, template: str, payload: dict, *, orch, check_revi
         store.audit("regenerate_discarded_edits", f"{sid}: {edited_sentences(old)} edited sentence(s) moved to superseded_drafts "
                     f"({len(result['superseded_drafts'])} kept), revision={old.get('revision', 0)}")
     return result
+
+
+def previous_versions(result: dict | None) -> list[dict]:
+    """The superseded drafts, newest first, for the read-only versions endpoint."""
+    out = []
+    for d in reversed((result or {}).get("superseded_drafts", [])):
+        note = d.get("note") or {}
+        count = sum(1 for items in note.get("sections", {}).values() for s in items if str(s.get("text", "")).strip())
+        out.append({"superseded_at": d.get("superseded_at"), "template": d.get("template_id") or note.get("template"),
+                    "revision": d.get("revision", 0), "sentences": count, "note": note})
+    return out

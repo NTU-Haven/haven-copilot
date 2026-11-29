@@ -201,6 +201,88 @@ class UxRound1SourceTest(unittest.TestCase):
         self.assertIn("input[type=text], input[type=password], textarea {", CSS)
 
 
+class UxRound2SourceTest(unittest.TestCase):
+    """UX round 2 (2026-11-29 developer feedback): exception-based draft block."""
+
+    def test_01_slim_header(self):
+        self.assertNotIn("心理師的本機 AI 紀錄助理", HTML + JS)
+        self.assertNotIn('class="tagline"', HTML)
+        self.assertIn('<ol class="stepper"', HTML)  # the four steps stay
+        head = JS.split("function renderSession(")[1].split("\nfunction ")[0].split('const head = el("div", { class: "session-head" },')[1].split("  );")[0]
+        self.assertNotIn("session_id", head)
+        self.assertNotIn("engine", head)
+        sysinfo = JS.split("function renderSysInfo()")[1].split("\nfunction ")[0]
+        for kept in ("會談編號：${session.session_id}", "engineName(session.engine)", "用目前的引擎重新產生", "還原成 AI 原稿"):
+            self.assertIn(kept, sysinfo, kept)
+
+    def test_03_overview_and_priority(self):
+        for word in ("會談紀錄草稿", "需優先核對", "查看來源查核明細", "草稿總計", "有來源支持", "需要處理才能確認紀錄"):
+            self.assertIn(word, JS, word)
+        self.assertNotIn('class: "legend"', JS)  # the always-on legend
+        self.assertNotIn(".legend", CSS)
+        self.assertIn("return isDirty(s) || isBlocking(s);", JS)  # one definition for the metric, filter and box
+        self.assertIn("signBlocked", JS)
+
+    def test_04_all_vs_priority_filter(self):
+        self.assertIn("全部紀錄（${nAll}）", JS)
+        self.assertIn("需優先核對（${nPriority}）", JS)
+        self.assertIn('"aria-pressed"', JS)  # toggle buttons: keyboard and screen readers
+        self.assertIn("這一段沒有需要處理的句子", JS)
+        self.assertIn('try { localStorage.setItem("haven.noteFilter"', JS)  # storage off: the page still works
+        sign = JS.split("function signBlocked()")[1].split("\n}")[0]
+        self.assertNotIn("noteFilter", sign)  # the filter never changes what blocks confirming
+        self.assertNotIn("noteFilter", JS.split("function notePayload()")[1].split("\n}")[0])  # every sentence is sent
+
+    def test_07_semantic_colours_and_one_primary_per_block(self):
+        # The tokens are aliases of the palette that ContrastTest checks in light and dark.
+        for token, base in (("success", "good"), ("attention", "warn"), ("error", "bad")):
+            self.assertIn(f"--{token}: var(--{base});", CSS)
+            self.assertIn(f"--{token}-soft: var(--{base}-soft);", CSS)
+        self.assertIn("var(--success)", CSS)
+        self.assertIn("var(--error)", CSS)
+        self.assertNotRegex(CSS, r"\.signed \{[^}]*font-weight")  # no coloured bold status text
+        self.assertNotRegex(CSS, r"\.metric-n \{[^}]*font-weight: [67]00")
+        self.assertNotIn('class: "primary fix"', JS)  # 修改內容 is emphasised, not a second primary button
+        panel = JS.split("const notePanel = ")[1].split("const head = ")[0]
+        self.assertEqual(panel.count('class: "primary"'), 1)  # 核對完成，確認紀錄
+
+    def test_02_confirmed_block_is_short_and_archive_can_be_undone(self):
+        box = JS.split("function signedBox(r)")[1].split("\n}")[0]
+        shown = box.split("return el(\"div\", { class: \"signed-box\" },")[1]
+        self.assertNotIn("紀錄雜湊", shown)  # inside 詳細資訊, not in view
+        self.assertIn('el("summary", {}, "詳細資訊")', box)
+        self.assertIn("已確認的紀錄不能修改，如需更正請新增補充紀錄。", box)
+        export = (REPO / "web" / "export.js").read_text(encoding="utf-8")
+        self.assertNotIn("匯出（不含逐字稿", export)
+        self.assertIn("/unarchive`", export)
+        self.assertIn('confirm("取消歸檔？', export)
+
+    def test_06_regenerate_is_a_link_and_previous_versions_are_read_only(self):
+        templates_js = (REPO / "web" / "templates.js").read_text(encoding="utf-8")
+        self.assertIn('class: "link"', templates_js)
+        self.assertNotIn("用此模板重新產生", templates_js)
+        self.assertIn("先前版本可以在「查看來源查核明細」裡查看", HTML)
+        self.assertRegex(HTML, r'name="understood" required')  # the round-1 guard stays
+        versions = JS.split("async function loadVersions(")[1].split("\n}")[0]
+        self.assertIn("/versions`", versions)
+        self.assertNotIn("post(", versions)  # read only: no restore
+        self.assertNotIn("還原", versions)
+
+    def test_05_rows_are_read_only_until_edited(self):
+        row = JS.split("function sentenceRow(")[1].split("\n}")[0]
+        self.assertIn('contenteditable: editing ? EDITABLE : "false"', row)  # read-only unless this one is being edited
+        self.assertIn("修改內容", row)
+        self.assertIn('"aria-label": "修改這一句"', row)  # the pen has words for screen readers
+        self.assertIn("不代表臨床判斷正確", JS)
+        self.assertIn('if (e.key === "Escape")', row)
+        self.assertIn("function humanLine(s)", JS)  # what the therapist did is apart from the AI tag
+        for words in ("已由您保留", "已修改，待重新查核", "已確認說話者"):
+            self.assertIn(words, JS.split("function humanLine(s)")[1].split("\n}")[0], words)
+        tag = JS.split("function aiTag(s)")[1].split("\n}")[0]
+        self.assertNotIn("confirmed", tag)  # the AI tag never says what the therapist did
+        self.assertIn("el(\"span\", { \"aria-hidden\": \"true\" }, `${t.mark} `), t.name", JS)  # a word, not only a colour
+
+
 class DemoWalkthroughTest(ServerCase, unittest.TestCase):
     """6.1: UX-1, UX-I3, UX-I9. The README demo, start to finish, in demo mode."""
 

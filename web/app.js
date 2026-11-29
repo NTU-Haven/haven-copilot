@@ -499,9 +499,21 @@ function renderSysInfo() {
     title: "Haven 自己的端點檢查擋下的連線次數（啟動至今）。這不是封包側錄；模型伺服器本身連到哪裡，Haven 看不到。" },
   `已拒絕的非本機連線：${s.refused_connections} 次`));
   rows.push(el("li", {}, `目前設定的模型：${engineName(s.engine)}`));
+  // The session's id and how its draft was made live here, not under the page title (UX round 2, ticket 01).
+  const differs = !!(session && !session.signed && session.engine !== s.engine);
   if (session) {
-    rows.push(el("li", { class: "sysinfo-head" }, `這次會談（${session.session_id}）`));
-    rows.push(el("li", {}, `草稿由${engineName(session.engine)}產生`));
+    rows.push(el("li", { class: "sysinfo-head" }, "這次會談"));
+    rows.push(el("li", {}, `會談編號：${session.session_id}`));
+    const label = engineLabel(session.engine), name = engineName(session.engine);
+    rows.push(el("li", {}, `這份${session.signed ? "紀錄的草稿" : "草稿"}由${label}產生${label === name ? "" : `（${name}）`}`));
+    if (differs) {
+      rows.push(el("li", { class: "bad" }, `先前產生的草稿；目前設定的引擎是${engineName(s.engine)}。`,
+        el("button", { type: "button", class: "confirm", onclick: (e) => regenerate(e.currentTarget) }, "用目前的引擎重新產生")));
+    }
+    if (!session.signed && session.draft_saved_at) {
+      rows.push(el("li", {}, el("button", { type: "button", class: "confirm", title: "修改會自動存檔；這顆按鈕捨棄修改",
+        onclick: (e) => restoreDraft(e.currentTarget) }, "還原成 AI 原稿")));
+    }
     const t = Object.entries(session.timings_ms || {});
     if (t.length) {
       rows.push(el("li", { class: "timings", title: "各步驟花的時間。「載入逐字稿」是讀取已存的逐字稿，不是語音轉寫的時間。" },
@@ -509,7 +521,7 @@ function renderSysInfo() {
     }
   }
   box.replaceChildren(el("details", { class: `sysinfo${ok ? "" : " warn"}`, open: open && open.open },
-    el("summary", { title: "點開看系統資訊" }, ok ? "本機處理 ✓" : "本機處理 ⚠ 請點開查看"),
+    el("summary", { title: "點開看系統資訊" }, !ok ? "本機處理 ⚠ 請點開查看" : differs ? "本機處理 ✓・草稿引擎已變更" : "本機處理 ✓"),
     el("ul", { class: "sysinfo-list" }, rows)));
 }
 
@@ -925,6 +937,51 @@ function isBlocking(s) {
   return (s.status === "unsupported" || s.must_confirm || !["supported", "weak", "unsupported"].includes(s.status)) && !confirmed.has(s.key);
 }
 
+// 需優先核對 (UX round 2, ticket 03): what stops 確認紀錄 (isBlocking, the browser's copy of
+// the server's signing.blocking_sentences) plus sentences edited since the last check. A
+// 來源不足 or guessed-speaker sentence that does not block is not in it. The metric, the
+// filter and the exception box all use this one set; signing is still checked on the server.
+function needsPriority(s) {
+  if (s.source === "measure" || !s.text.trim()) return false;
+  return isDirty(s) || isBlocking(s);
+}
+
+function prioritySentences() {
+  return allSentences().filter(needsPriority);
+}
+
+// 全部紀錄 / 需優先核對 (UX round 2, ticket 04): only what is drawn; signing still checks
+// every sentence on the server. Remembered per browser when storage works.
+let noteFilter = (() => { try { return localStorage.getItem("haven.noteFilter") === "priority" ? "priority" : "all"; } catch (err) { return "all"; } })();
+
+function setNoteFilter(value) {
+  noteFilter = value === "priority" ? "priority" : "all";
+  try { localStorage.setItem("haven.noteFilter", noteFilter); } catch (err) { /* storage off: still works for this page */ }
+  syncFromDom();
+  renderNote();
+}
+
+function renderFilterBar(nAll, nPriority) {
+  const bar = document.getElementById("filter-bar");
+  if (!bar) return;
+  const sig = `${nAll}/${nPriority}/${noteFilter}`;
+  if (bar.getAttribute("data-sig") === sig) return;
+  bar.setAttribute("data-sig", sig);
+  const btn = (value, label) => el("button", { type: "button", class: `filter-btn${noteFilter === value ? " on" : ""}`,
+    "aria-pressed": noteFilter === value ? "true" : "false", onclick: () => setNoteFilter(value) }, label);
+  bar.replaceChildren(btn("all", `全部紀錄（${nAll}）`), btn("priority", `需優先核對（${nPriority}）`));
+}
+
+function focusNextPriority(scroll = true) {
+  const next = prioritySentences()[0];
+  if (!next) return;
+  const row = document.querySelector(`.sentence[data-key="${next.key}"]`);
+  if (!row) return;
+  if (scroll) row.scrollIntoView({ block: "center", behavior: "smooth" });
+  const target = row.querySelector("button.fix, button.confirm, button");
+  if (target) target.focus({ preventScroll: !scroll });
+}
+
 function counts() {
   const claims = allSentences().filter((s) => s.source !== "measure" && !(s.source === "therapist" && !isDirty(s)) && s.text.trim());
   const clean = claims.filter((s) => !isDirty(s));
@@ -1016,11 +1073,41 @@ function stateName(s, state) {
   return STATES[state].name;
 }
 
-function badge(s, state) {
-  const tip = state === "confirmed" && s.reason ? `${STATES.confirmed.name}（原本的標示：${s.reason}）`
-    : STATE_TIPS[state] && stateName(s, state) === STATES[state].name ? `${STATES[state].name}：${STATE_TIPS[state]}` : stateName(s, state);
-  return el("span", { class: "st", title: tip },
-    el("span", { "aria-hidden": "true" }, STATES[state].mark), el("span", { class: "st-name" }, stateName(s, state)));
+// The tag at the top right says only what the AI source check found (UX round 2, ticket 05);
+// what the therapist did is a separate small line under the sentence.
+function aiTag(s) {
+  if (s.source === "measure") return { mark: "＃", name: "量表分數（系統填入）", cls: "muted", tip: "由系統依量表資料填入" };
+  if (!session.signed && isDirty(s)) return { mark: "？", name: "待重新查核", cls: "muted", tip: "修改後還沒有重新查核" };
+  if (s.source === "therapist" && s.status === "supported") return { mark: "✎", name: "心理師自行撰寫", cls: "muted", tip: STATES.therapist.name };
+  if (s.status === "supported") return { mark: "✓", name: "有來源支持", cls: "good", tip: "有來源支持：只表示逐字稿有對應內容，不代表臨床判斷正確" };
+  if (s.status === "weak" && s.reason === SPEAKER_GUESSED_REASON) return { mark: "！", name: "說話者待確認", cls: "warn", tip: s.reason };
+  if (s.status === "weak") return { mark: "！", name: "來源不足", cls: "warn", tip: `來源不足：${STATE_TIPS.weak}` };
+  if (s.status === "unsupported" && !(s.evidence || []).length) return { mark: "✗", name: "沒有引用逐字稿", cls: "bad", tip: "這句沒有引用任何逐字稿段落" };
+  if (s.status === "unsupported") return { mark: "✗", name: "找不到來源", cls: "bad", tip: `找不到來源：${STATE_TIPS.unsupported}` };
+  return { mark: "？", name: "尚未查核", cls: "muted", tip: STATES.unchecked.name };
+}
+
+function tagEl(s) {
+  const t = aiTag(s);
+  return el("span", { class: `ai-tag ${t.cls}`, title: t.tip }, el("span", { "aria-hidden": "true" }, `${t.mark} `), t.name);
+}
+
+function speakerConfirmed(s) {
+  const segs = new Map(((session && session.transcript) || []).map((t) => [Number(t.id), t]));
+  const cited = (s.evidence || []).map((id) => segs.get(Number(id))).filter(Boolean);
+  return cited.length > 0 && cited.every((t) => t.speaker_source === "confirmed");
+}
+
+function humanLine(s) {
+  const locked = !!session.signed;
+  const flagged = s.status === "weak" || s.status === "unsupported";
+  const kept = flagged && (locked ? !!s.confirmed_by_therapist : confirmed.has(s.key));
+  const basis = kept ? (locked ? s.keep_reason : keepReasons.get(s.key)) : "";
+  const parts = [];
+  if (!locked && isDirty(s)) parts.push("已修改，待重新查核");
+  else if (kept) parts.push(basis ? `已由您保留（依據：${basis}）` : "已由您保留");
+  if (speakerConfirmed(s)) parts.push("已確認說話者");
+  return parts.length ? el("div", { class: "human-line" }, parts.join("・")) : null;
 }
 
 // Consecutive citations read as one range (#69–#78); a gap starts a new one (#3、#5).
@@ -1056,57 +1143,102 @@ function citationPeek(row, ids, btn) {
       : el("div", { class: "ev-line" }, "逐字稿裡找不到這幾段。")));
 }
 
+// Sentences are read-only until the pen or 修改內容 is pressed; one sentence is edited at a time.
+let editingKey = null;       // key of the sentence being edited, or null
+let editingBefore = "";      // its words when editing started (Esc goes back to them)
+
+function startEdit(s) {
+  if (!session || session.signed || s.source === "measure") return;
+  const open = editingKey != null && editingKey !== s.key ? document.querySelector(`.sentence[data-key="${editingKey}"] .txt`) : null;
+  if (open) open.blur(); // ends the other one the normal way
+  syncFromDom();
+  editingKey = s.key;
+  editingBefore = s.text;
+  renderNote();
+  const txt = document.querySelector(`.sentence[data-key="${s.key}"] .txt`);
+  if (!txt) return;
+  txt.focus();
+  const sel = window.getSelection(); // the caret at the end of the sentence
+  sel.selectAllChildren(txt);
+  sel.collapseToEnd();
+}
+
+function endEdit(s, row, cancel) {
+  if (editingKey !== s.key) return;
+  editingKey = null;
+  const txt = row.querySelector(".txt");
+  if (cancel) {
+    s.text = editingBefore;
+    clearTimeout(verifyTimer);
+    renderNote();
+    return;
+  }
+  txt.contentEditable = "false"; // in place: a click on another row's button must not be lost to a redraw
+  row.classList.remove("editing");
+  if (isDirty(s)) scheduleVerify();
+}
+
 function sentenceRow(sectionKey, s) {
   const locked = !!session.signed;
   const state = rowState(s);
   const isMeasure = s.source === "measure";
   const editable = !locked && !isMeasure;
+  const editing = editable && editingKey === s.key;
+  const priority = !locked && needsPriority(s);
   const flagged = (s.status === "weak" || s.status === "unsupported") && state !== "dirty";
+  const open = flagged && state !== "confirmed"; // a flag the therapist has not dealt with
+  const kind = priority ? "priority" : open ? "attention" : "normal";
   const reasonId = `reason-${s.key}`;
-  const row = el("div", { class: `sentence ${state}${s.text.trim() ? "" : " blank"}`, "data-key": s.key });
+  const row = el("div", { class: `sentence ${state} ${kind}${editing ? " editing" : ""}${s.text.trim() ? "" : " blank"}`, "data-key": s.key });
   const txt = el("span", {
-    class: "txt", contenteditable: editable ? EDITABLE : "false",
-    role: editable ? "textbox" : null, "aria-multiline": editable ? "false" : null,
-    "aria-label": editable ? `${sectionName(sectionKey)} 的紀錄句子，可以修改` : null,
-    "aria-describedby": flagged ? reasonId : null,
-    "data-placeholder": editable ? "（點這裡輸入句子；新句子沒有引用逐字稿，保留時要寫下依據）" : null,
-    onpaste: editable ? pastePlain : null,
+    class: "txt", contenteditable: editing ? EDITABLE : "false",
+    role: editing ? "textbox" : null, "aria-multiline": editing ? "false" : null,
+    "aria-label": editing ? `${sectionName(sectionKey)} 的紀錄句子，正在修改` : null,
+    "aria-describedby": open ? reasonId : null,
+    "data-placeholder": editing ? "（輸入句子；新句子沒有引用逐字稿，保留時要寫下依據）" : null,
+    onpaste: editing ? pastePlain : null,
     onclick: () => highlight(s.evidence),
-    onfocus: () => highlight(s.evidence, false),
     oninput: () => onEdit(s, row),
-    onblur: () => { if (editable && isDirty(s)) scheduleVerify(); },
-    onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } },
+    onblur: () => endEdit(s, row, false),
+    onkeydown: (e) => {
+      if (e.key === "Enter") { e.preventDefault(); endEdit(s, row, false); e.target.blur(); }
+      if (e.key === "Escape") { e.preventDefault(); endEdit(s, row, true); }
+    },
   }, s.text);
-  // A kept sentence shows only its status (and the basis written for it); a guessed
-  // speaker is one small icon here and said once in the banner above the note.
-  const basis = state === "confirmed" ? (locked ? s.keep_reason : keepReasons.get(s.key)) : null;
-  const reason = !flagged ? null
-    : state === "confirmed" ? (basis ? el("div", { class: "reason", id: reasonId }, `依據：${basis}`) : null)
-      : s.reason === SPEAKER_GUESSED_REASON
-        ? el("div", { class: "reason", id: reasonId },
-          el("span", { class: "spk-icon", tabindex: "0", role: "img", "aria-label": s.reason, title: s.reason, "data-tip": s.reason }, "🗣"))
-        : el("div", { class: "reason", id: reasonId }, s.reason);
+  // The reason is shown only while a flag is open; a guessed speaker is one small icon
+  // here and said once in the banner above the note.
+  const reason = !open ? null
+    : s.reason === SPEAKER_GUESSED_REASON
+      ? el("div", { class: "reason", id: reasonId },
+        el("span", { class: "spk-icon", tabindex: "0", role: "img", "aria-label": s.reason, title: s.reason, "data-tip": s.reason }, "🗣"))
+      : el("div", { class: "reason", id: reasonId }, s.reason);
   if (!reason) txt.removeAttribute("aria-describedby");
-  const keepBtn = flagged && state !== "confirmed" && !locked && !isPlaceholder(s.text)
+  const keepBtn = open && !locked && !isPlaceholder(s.text)
     ? el("button", { type: "button", class: "confirm", onclick: () => keep(s) },
       (s.evidence || []).length ? "保留此句（我已核對）" : "保留此句（寫下依據）") : null;
-  // The sentence takes the full width; citations and actions sit on one line below it and wrap.
-  const cites = isMeasure ? el("span", { class: "ev-none" }, "量表")
+  // Citations (the round-1 ranges) open the cited lines; a normal sentence shows them as quiet links.
+  const cites = isMeasure ? null
     : (s.evidence || []).length
-      ? evidenceRanges(s.evidence).map((ids) => el("button", {
-        type: "button", class: "ev", "aria-expanded": "false", title: "展開引用的逐字稿段落",
+      ? [el("span", { class: "cites-label" }, "查看來源"), ...evidenceRanges(s.evidence).map((ids) => el("button", {
+        type: "button", class: "ev", "aria-expanded": "false", title: "展開引用的逐字稿段落", "aria-label": `查看來源 ${rangeLabel(ids)}`,
         onclick: (e) => citationPeek(row, ids, e.currentTarget),
-      }, rangeLabel(ids)))
+      }, rangeLabel(ids)))]
       : el("span", { class: "ev-none" }, "無引用");
+  const pen = editable && !editing && kind !== "priority"
+    ? el("button", { type: "button", class: "pen", "aria-label": "修改這一句", title: "修改這一句", onclick: () => startEdit(s) }, "✎") : null;
+  const fix = editable && !editing && kind === "priority"
+    ? el("button", { type: "button", class: "fix", onclick: () => startEdit(s) }, "修改內容") : null;
+  const del = editable && (editing || kind !== "normal")
+    ? el("button", { type: "button", class: "del", "aria-label": "刪除這一句", title: "刪除這一句", onclick: () => removeSentence(sectionKey, s) }, "刪除") : null;
+  const number = allSentences().indexOf(s) + 1;
   row.append(
-    badge(s, state),
-    el("div", { class: "body" }, txt, reason,
-      state === "dirty" ? el("div", { class: "reason" }, "這句修改過，離開輸入框後會自動重新驗證。") : null,
+    el("div", { class: "body" },
+      el("div", { class: "row-top" }, el("span", { class: "num" }, String(number).padStart(2, "0")), tagEl(s)),
+      txt, reason, humanLine(s),
       sourceChangedNote(s), // web/transcript_edit.js
       el("div", { class: "meta-row" },
         el("span", { class: "cites" }, cites),
-        el("span", { class: "acts" }, keepBtn,
-          editable ? el("button", { type: "button", class: "del", "aria-label": "刪除這一句", title: "刪除這一句", onclick: () => removeSentence(sectionKey, s) }, "刪除") : null)),
+        el("span", { class: "acts" }, keepBtn, del, pen, fix)),
     ),
   );
   return row;
@@ -1121,10 +1253,10 @@ function onEdit(s, row) {
   keepReasons.delete(s.key);
   const dirty = isDirty(s);
   if (dirty && !row.classList.contains("dirty")) {
-    row.className = "sentence dirty";
-    row.querySelector(".st").replaceWith(badge(s, "dirty"));
-    row.querySelectorAll(".reason, .meta-row .confirm").forEach((r) => r.remove());
-    row.querySelector(".body").insertBefore(el("div", { class: "reason" }, "這句修改過，離開輸入框後會自動重新驗證。"), row.querySelector(".meta-row"));
+    row.className = `sentence dirty priority${editingKey === s.key ? " editing" : ""}`;
+    row.querySelector(".ai-tag").replaceWith(tagEl(s));
+    row.querySelectorAll(".reason, .human-line, .meta-row .confirm").forEach((r) => r.remove());
+    row.querySelector(".body").insertBefore(el("div", { class: "human-line" }, "已修改，待重新查核（按 Enter 或點別處就會重新查核；Esc 放棄這次修改）"), row.querySelector(".meta-row"));
   }
   row.classList.toggle("blank", !s.text.trim());
   renderSummary();
@@ -1160,12 +1292,11 @@ function keep(s) {
 
 function addSentence(sectionKey) {
   syncFromDom();
+  if (noteFilter === "priority") setNoteFilter("all"); // a new blank sentence is not in the filtered list
   const s = { key: nextKey++, text: "", verifiedText: "", evidence: [], status: "unchecked", source: "transcript", reason: "" };
   sentences[sectionKey].push(s);
   markChanged();
-  renderNote();
-  const row = document.querySelector(`.sentence[data-key="${s.key}"] .txt`);
-  if (row) row.focus();
+  startEdit(s); // a new sentence opens for typing
 }
 
 function removeSentence(sectionKey, s) {
@@ -1194,7 +1325,8 @@ function focusNextBlocking(scroll = true) {
   const row = document.querySelector(`.sentence[data-key="${next.key}"]`);
   if (!row) return;
   if (scroll) row.scrollIntoView({ block: "center", behavior: "smooth" });
-  row.querySelector(".txt").focus({ preventScroll: !scroll });
+  const target = row.querySelector("button.fix, button.confirm, button");
+  if (target) target.focus({ preventScroll: !scroll });
 }
 
 function caretOffset(node) {
@@ -1214,14 +1346,19 @@ function renderNote() {
   const activeKey = active ? active.dataset.key : null;
   const offset = active ? caretOffset(active.querySelector(".txt")) : null;
   const locked = !!session.signed;
+  const only = !locked && noteFilter === "priority";
   box.replaceChildren(
-    ...Object.entries(sentences).map(([key, items]) => el("div", { class: "note-section", "data-key": key },
-      el("div", { class: "section-head" },
-        el("h4", {}, sectionName(key)),
-        locked ? null : el("button", { type: "button", class: "add", onclick: () => addSentence(key) }, "＋ 新增句子")),
-      sectionHint(key) && !locked ? el("div", { class: "section-hint" }, sectionHint(key)) : null,
-      items.length ? items.map((s) => sentenceRow(key, s)) : el("div", { class: "sentence empty-section" }, emptyText(key, locked)),
-    )),
+    ...Object.entries(sentences).map(([key, items]) => {
+      const shown = only ? items.filter((s) => needsPriority(s) || String(s.key) === activeKey) : items;
+      return el("div", { class: "note-section", "data-key": key },
+        el("div", { class: "section-head" },
+          el("h4", {}, sectionName(key)),
+          locked ? null : el("button", { type: "button", class: "add", onclick: () => addSentence(key) }, "＋ 新增句子")),
+        sectionHint(key) && !locked && !only ? el("div", { class: "section-hint" }, sectionHint(key)) : null,
+        shown.length ? shown.map((s) => sentenceRow(key, s))
+          : el("div", { class: "sentence empty-section" }, only && items.length ? "這一段沒有需要處理的句子" : emptyText(key, locked)),
+      );
+    }),
   );
   if (activeKey) {
     const txt = document.querySelector(`.sentence[data-key="${activeKey}"] .txt`);
@@ -1340,20 +1477,8 @@ function renderSummary() {
   renderDemoNotices();
   renderSpeakerBanner();
   const c = counts();
-  const counter = document.getElementById("verify-counter");
+  renderOverview(c);
   const bar = document.getElementById("verify-summary");
-  const who = session.signed ? "已確認的會談紀錄" : "AI 草稿";
-  if (counter) {
-    put(counter,
-      el("span", { class: "n" }, `${who} ${c.total} 句`),
-      el("span", { class: "n good" }, `✓ ${c.supported} 句有逐字稿支持`),
-      c.weak - c.speaker ? el("span", { class: "n warn" }, `！ ${c.weak - c.speaker} 句來源不足`) : null,
-      c.speaker ? el("span", { class: "n warn" }, `！ ${c.speaker} 句說話者待確認`) : null,
-      c.unsupported ? el("span", { class: "n bad" }, `✗ ${c.unsupported} 句找不到來源`) : null,
-      c.dirty ? el("span", { class: "n" }, `✎ ${c.dirty} 句已修改待驗證`) : null,
-      !session.signed && c.blocking ? el("span", { class: "n bad strong" }, `${c.blocking} 句被攔下，擋住確認`) : null,
-    );
-  }
   if (!bar) return;
   if (session.signed) {
     bar.textContent = "以上是確認時的查核結果。";
@@ -1373,9 +1498,93 @@ function renderSummary() {
   const blocked = signBlocked();
   const signBtn = document.getElementById("sign-btn");
   if (signBtn && signBtn.getAttribute("aria-busy") !== "true") signBtn.disabled = blocked;
-  const nextBtn = document.getElementById("next-btn");
-  if (nextBtn) nextBtn.hidden = c.blocking === 0;
   setStep(blocked ? 3 : 4);
+}
+
+// Three numbers, a proportion bar, the per-state counts behind a disclosure, and an
+// exception box that appears only when something must be handled (UX round 2, ticket 03).
+function renderOverview(c) {
+  const box = document.getElementById("verify-counter");
+  if (!box) return;
+  const all = allSentences().filter((s) => s.source !== "measure" && s.text.trim());
+  const priority = session.signed ? [] : prioritySentences();
+  const supported = all.filter((s) => s.status === "supported" && !isDirty(s)).length;
+  const other = Math.max(0, all.length - supported - priority.length);
+  const metric = (label, n, cls) => el("div", { class: `metric${cls ? ` ${cls}` : ""}` },
+    el("span", { class: "metric-label" }, label), el("span", { class: "metric-n" }, String(n), el("small", {}, " 句")));
+  // Widths come from classes w1..w20 (5% steps): the page sets no style from script (CSP, test_privacy).
+  const total = supported + other + priority.length;
+  const seg = (n, cls, label) => n ? el("span", {
+    class: `seg-${cls} w${Math.max(1, Math.round((n / (total || 1)) * 20))}`, title: `${label} ${n} 句` }) : null;
+  const barEl = el("div", { class: "ratio-bar", role: "img", "aria-label": `有來源支持 ${supported} 句，其他 ${other} 句，需優先核對 ${priority.length} 句` },
+    seg(supported, "good", "有來源支持"), seg(other, "warn", "其他（不擋確認）"), seg(priority.length, "bad", "需優先核對"));
+  put(box,
+    el("div", { class: "metrics" },
+      metric("草稿總計", all.length),
+      metric("有來源支持", supported, "good"),
+      session.signed ? null : metric("需優先核對", priority.length, priority.length ? "bad" : "")),
+    barEl);
+
+  const list = document.getElementById("check-detail-list");
+  if (list) {
+    const clean = all.filter((s) => !isDirty(s));
+    const rows = [
+      ["來源不足", clean.filter((s) => s.status === "weak" && s.reason !== SPEAKER_GUESSED_REASON).length],
+      ["找不到來源", clean.filter((s) => s.status === "unsupported").length],
+      ["說話者待確認", clean.filter((s) => s.status === "weak" && s.reason === SPEAKER_GUESSED_REASON).length],
+      ["已修改，待重新查核", all.filter(isDirty).length],
+      ["已由您保留", clean.filter((s) => (s.status === "weak" || s.status === "unsupported")
+        && (session.signed ? s.confirmed_by_therapist : confirmed.has(s.key))).length],
+    ];
+    put(list, rows.map(([label, n]) => el("li", {}, el("span", {}, label), el("span", { class: "n" }, `${n} 句`))));
+  }
+
+  renderFilterBar(all.length, priority.length);
+  const pbox = document.getElementById("priority-box");
+  if (!pbox) return;
+  pbox.hidden = !priority.length;
+  const sig = String(priority.length);
+  if (pbox.getAttribute("data-sig") === sig) return; // redrawn only when the number changes: keeps focus on its buttons
+  pbox.setAttribute("data-sig", sig);
+  if (!priority.length) { pbox.replaceChildren(); return; }
+  pbox.replaceChildren(
+    el("p", { class: "priority-title" }, el("span", { "aria-hidden": "true" }, "! "), `有 ${priority.length} 句需要處理才能確認紀錄`),
+    el("p", { class: "priority-hint" }, "請修改、刪除，或核對後按「保留此句」；已修改的句子重新查核後才算處理完。"),
+    el("div", { class: "priority-actions" },
+      el("button", { type: "button", id: "next-btn", onclick: () => focusNextPriority() }, "跳到下一句待處理"),
+      el("button", { type: "button", onclick: () => setNoteFilter("priority") }, "只看需優先核對")),
+  );
+}
+
+// Previous versions of the draft, read only (UX round 2, ticket 06): listed in the check
+// details; each opens to its sentences. There is no restore.
+async function loadVersions(sid) {
+  const box = document.getElementById("versions-box");
+  if (!box) return;
+  let r;
+  try {
+    r = await api(`/api/sessions/${encodeURIComponent(sid)}/versions`);
+  } catch (err) {
+    put(box, el("p", { class: "muted" }, `無法載入先前版本：${err.message}`));
+    return;
+  }
+  if (!session || session.session_id !== sid || !box.isConnected) return;
+  const versions = r.versions || [];
+  put(box,
+    el("h5", {}, "先前版本"),
+    versions.length ? versions.map((v) => el("details", { class: "version" },
+      el("summary", {}, `${fmtDateTime(v.superseded_at)} 被取代・${templateTitle(v.template)}・${v.sentences} 句`),
+      el("div", { class: "version-body", "aria-label": "先前版本（唯讀）" },
+        Object.entries((v.note && v.note.sections) || {}).map(([key, items]) => el("div", { class: "version-section" },
+          el("h6", {}, sectionName(key)),
+          items.filter((s) => (s.text || "").trim()).length
+            ? el("ol", {}, items.filter((s) => (s.text || "").trim()).map((s) => el("li", {}, s.text)))
+            : el("p", { class: "muted" }, "（空白）")))))) : el("p", { class: "muted" }, "沒有先前版本。重新產生後，被取代的草稿會列在這裡。"));
+}
+
+function templateTitle(id) {
+  const t = (typeof templateList !== "undefined" && templateList || []).find((x) => x.id === id);
+  return t ? t.name : id;
 }
 
 // ----- risk panel -----
@@ -1532,23 +1741,26 @@ function renderSession(r, focusSeg) {
   );
 
   const notePanel = el("section", { class: `card note-card${locked ? " locked" : ""}`, "aria-label": "會談紀錄" },
-    locked
-      ? el("h3", {}, "已確認的會談紀錄", el("small", {}, "唯讀；需要更正時請新增補充紀錄"))
-      : el("h3", {}, `紀錄草稿（${r.note.template}）`, el("small", {}, "AI 起草，逐句查核，由心理師修改後確認")),
+    el("div", { class: "draft-head" },
+      el("h3", {}, locked ? "已確認的會談紀錄" : "會談紀錄草稿"),
+      el("span", { class: `state-tag${locked ? " done" : ""}` }, locked ? "已確認" : "待確認")),
+    el("p", { class: "draft-sub" }, locked ? "唯讀；需要更正時請新增補充紀錄。" : "AI 輔助整理，請核對內容後確認紀錄。"),
     locked ? null : templatePicker(r),
-    el("div", { class: "counter", id: "verify-counter", role: "status", "aria-live": "polite" }),
-    el("div", { class: "legend", "aria-label": "標示說明" },
-      ["supported", "weak", "unsupported", "dirty", "confirmed"].map((k) =>
-        el("span", { class: `key ${k}` }, el("span", { "aria-hidden": "true" }, STATES[k].mark), ` ${STATES[k].name}`))),
+    el("div", { class: "overview", id: "verify-counter", role: "status", "aria-live": "polite" }),
+    el("details", { class: "check-details", id: "check-details" },
+      el("summary", {}, "查看來源查核明細"),
+      el("ul", { id: "check-detail-list" }),
+      el("div", { id: "versions-box" })),
+    el("div", { id: "speaker-banner", class: "speaker-banner", role: "status", hidden: true }),
+    locked ? null : el("div", { id: "priority-box", class: "priority-box", role: "status", hidden: true }),
+    locked ? null : el("div", { id: "filter-bar", class: "filter-bar", role: "group", "aria-label": "顯示哪些句子" }),
     r.risk ? riskPanel(r.risk) : null,
     el("div", { id: "risk-gate" }),
-    el("div", { id: "speaker-banner", class: "speaker-banner", role: "status", hidden: true }),
     locked ? null : reviewIntro(),
     el("div", { id: "note-box" }),
     el("div", { class: "verify-bar" },
       el("span", { id: "verify-summary", role: "status", "aria-live": "polite" }),
       locked ? null : el("div", { class: "actions" },
-        el("button", { type: "button", id: "next-btn", hidden: true, onclick: () => focusNextBlocking() }, "跳到下一句待處理"),
         el("button", { type: "button", onclick: addTestSentence, title: "加入一句逐字稿中沒有的內容，示範查核會把它攔下" }, "示範：插入捏造句"),
         el("button", { type: "button", id: "verify-btn", onclick: () => reverify() }, "重新驗證"),
         el("button", { type: "button", class: "primary", id: "sign-btn", onclick: sign }, "核對完成，確認紀錄"),
@@ -1558,7 +1770,6 @@ function renderSession(r, focusSeg) {
     locked ? signedBox(r) : null,
   );
 
-  const differs = serverStatus && !locked && r.engine !== serverStatus.engine;
   const head = el("div", { class: "session-head" },
     el("div", {},
       el("button", { type: "button", class: "back", onclick: () => { if (leaveOk()) openClient(r.client_id); } }, "← 回個案"),
@@ -1571,11 +1782,6 @@ function renderSession(r, focusSeg) {
           }) }, "✎"),
         `・${r.date}`,
         el("span", { class: "sim-badge" }, r.simulated === false ? "真實個案資料" : "模擬會談")),
-      el("div", { class: "engine-line" },
-        `${r.session_id}・這份${locked ? "紀錄的草稿" : "草稿"}由${engineLabel(r.engine)}產生`,
-        differs ? `（先前產生的；目前設定的引擎是${engineName(serverStatus.engine)}）` : "",
-        differs ? el("button", { type: "button", class: "confirm", onclick: (e) => regenerate(e.currentTarget) }, "用目前的引擎重新產生") : null,
-        !locked && r.draft_saved_at ? el("button", { type: "button", class: "confirm", title: "修改會自動存檔；這顆按鈕捨棄修改", onclick: (e) => restoreDraft(e.currentTarget) }, "還原成 AI 原稿") : null),
     ),
   );
 
@@ -1583,6 +1789,7 @@ function renderSession(r, focusSeg) {
   const warnings = (r.warnings || []).length && !locked
     ? el("div", { class: "warnings", id: "warnings", role: "alert" }, r.warnings.map((w) => el("div", { "data-quote": demoQuote(w) }, w))) : null;
   main.replaceChildren(head, warnings || "", el("div", { class: "workspace" }, transcript, notePanel));
+  loadVersions(r.session_id); // the check details' 先前版本 (ticket 06)
   decorateTranscript(r); // web/transcript_edit.js: line editing, confirmed speakers, review banner
   decorateAudio(r); // web/audio.js: original audio notice and delete button
   decoratePlayback(r); // web/playback.js: mini player and a play button per line
@@ -1593,7 +1800,7 @@ function renderSession(r, focusSeg) {
 }
 
 async function regenerate(btn, chosen) {
-  if (!(await confirmRegenerate())) return; // web/regenerate.js: the old draft is kept under "先前版本"
+  if (!(await confirmRegenerate())) return; // web/regenerate.js: the old draft is kept; see 先前版本 in the check details
   const my = nav, sid = session.session_id, template = chosen || session.note.template;
   await busy(btn, "重新產生中", async () => {
     try {
@@ -1691,11 +1898,17 @@ function signedBox(r) {
       }
     });
   });
+  // The confirmed block (UX round 2, ticket 02): who and when, the addenda and the export in
+  // view; the hashes, the rules version and the archive number inside 詳細資訊.
+  const details = el("details", { class: "signed-details" }, el("summary", {}, "詳細資訊"),
+    sig.note_sha256 ? el("div", { class: "hashes", title: "確認時由伺服器計算，用來比對紀錄與逐字稿之後有沒有被改動；不是電子簽章" },
+      el("div", {}, `紀錄雜湊 ${sig.note_sha256}`), el("div", {}, `逐字稿雜湊 ${sig.transcript_sha256}`),
+      el("div", {}, `查核規則版本 ${sig.verifier_version}`)) : null);
+  const exportPart = exportBox(r, details); // web/export.js; puts the archive number into details
   return el("div", { class: "signed-box" },
     el("div", { class: "signed" }, `✓ 已由 ${sig.signed_by} 於 ${fmtDateTime(sig.signed_at)} 確認`),
-    sig.note_sha256 ? el("div", { class: "hashes", title: "確認時由伺服器計算，用來比對紀錄與逐字稿之後有沒有被改動；不是電子簽章" },
-      `紀錄雜湊 ${sig.note_sha256.slice(0, 16)}…・逐字稿雜湊 ${sig.transcript_sha256.slice(0, 16)}…・查核規則版本 ${sig.verifier_version}`) : null,
-    list, form, exportBox(r)); // web/export.js
+    el("p", { class: "signed-note" }, "已確認的紀錄不能修改，如需更正請新增補充紀錄。"),
+    list, form, exportPart, details);
 }
 
 // ----- verifying and signing -----
@@ -1754,7 +1967,9 @@ async function reverify() {
   session.risk_uncovered = r.risk_uncovered;
   // Saved on the server: nothing is lost by leaving, unless something changed while the request was out.
   if (seqAtSend === changeSeq && !allSentences().some(isDirty)) edited = false;
+  const firstSave = !session.draft_saved_at;
   session.draft_saved_at = r.draft_saved_at;
+  if (firstSave) renderSysInfo(); // 還原成 AI 原稿 appears in the system info once there is a saved draft
   showMessage("");
   renderRiskGate();
   renderNote();
