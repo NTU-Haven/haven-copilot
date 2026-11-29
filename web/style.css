@@ -201,6 +201,7 @@ button.link { border: 0; background: transparent; padding: 0; text-align: left; 
 .ratio-bar { display: flex; gap: 3px; height: 8px; margin: 8px 0 4px; }
 .ratio-bar span { flex: 0 1 0; min-width: 6px; border-radius: 4px; }
 .ratio-bar .seg-good { background: var(--success); } .ratio-bar .seg-warn { background: var(--attention); } .ratio-bar .seg-bad { background: var(--error); }
+.ratio-bar .w1 { flex-grow: 1; } .ratio-bar .w2 { flex-grow: 2; } .ratio-bar .w3 { flex-grow: 3; } .ratio-bar .w4 { flex-grow: 4; } .ratio-bar .w5 { flex-grow: 5; } .ratio-bar .w6 { flex-grow: 6; } .ratio-bar .w7 { flex-grow: 7; } .ratio-bar .w8 { flex-grow: 8; } .ratio-bar .w9 { flex-grow: 9; } .ratio-bar .w10 { flex-grow: 10; } .ratio-bar .w11 { flex-grow: 11; } .ratio-bar .w12 { flex-grow: 12; } .ratio-bar .w13 { flex-grow: 13; } .ratio-bar .w14 { flex-grow: 14; } .ratio-bar .w15 { flex-grow: 15; } .ratio-bar .w16 { flex-grow: 16; } .ratio-bar .w17 { flex-grow: 17; } .ratio-bar .w18 { flex-grow: 18; } .ratio-bar .w19 { flex-grow: 19; } .ratio-bar .w20 { flex-grow: 20; }
 .check-details { margin: 2px 0 8px; font-size: .86rem; }
 .check-details summary { cursor: pointer; color: var(--muted); }
 .check-details ul { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 2px; max-width: 22em; }

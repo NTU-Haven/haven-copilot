@@ -1512,7 +1512,10 @@ function renderOverview(c) {
   const other = Math.max(0, all.length - supported - priority.length);
   const metric = (label, n, cls) => el("div", { class: `metric${cls ? ` ${cls}` : ""}` },
     el("span", { class: "metric-label" }, label), el("span", { class: "metric-n" }, String(n), el("small", {}, " 句")));
-  const seg = (n, cls, label) => n ? el("span", { class: `seg-${cls}`, style: null, "data-n": n, title: `${label} ${n} 句` }) : null;
+  // Widths come from classes w1..w20 (5% steps): the page sets no style from script (CSP, test_privacy).
+  const total = supported + other + priority.length;
+  const seg = (n, cls, label) => n ? el("span", {
+    class: `seg-${cls} w${Math.max(1, Math.round((n / (total || 1)) * 20))}`, title: `${label} ${n} 句` }) : null;
   const barEl = el("div", { class: "ratio-bar", role: "img", "aria-label": `有來源支持 ${supported} 句，其他 ${other} 句，需優先核對 ${priority.length} 句` },
     seg(supported, "good", "有來源支持"), seg(other, "warn", "其他（不擋確認）"), seg(priority.length, "bad", "需優先核對"));
   put(box,
@@ -1521,9 +1524,6 @@ function renderOverview(c) {
       metric("有來源支持", supported, "good"),
       session.signed ? null : metric("需優先核對", priority.length, priority.length ? "bad" : "")),
     barEl);
-  // Bar widths are set from script (the page allows no inline style attribute in markup).
-  const total = supported + other + priority.length;
-  barEl.querySelectorAll("span").forEach((sp) => { sp.style.flexGrow = String(Number(sp.dataset.n) / (total || 1)); });
 
   const list = document.getElementById("check-detail-list");
   if (list) {
