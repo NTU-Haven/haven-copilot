@@ -159,6 +159,22 @@ class UxRound1SourceTest(unittest.TestCase):
         review = JS.split("function renderSession(")[1].split("\nfunction ")[0]
         self.assertEqual(review.count('class: "primary"'), 1)  # 核對完成，確認紀錄
 
+    def test_05_upload_area_says_what_the_server_accepts(self):
+        from haven import server
+        zone = HTML.split('class="dz-formats">')[1].split("</p>")[0]
+        listed = set(re.findall(r"[a-z0-9]+", zone.split("，")[0]))
+        self.assertEqual({f".{x}" for x in listed}, server.AUDIO_SUFFIXES)
+        self.assertIn(f"{server.MAX_UPLOAD // (1024 * 1024)} MB", zone)
+        self.assertIn('<button type="button" class="primary dz-pick">上傳晤談錄音</button>', HTML)
+        self.assertIn('<button type="button" class="dz-record">開始錄音</button>', HTML)
+        self.assertNotIn('class="primary record-start"', HTML)
+        self.assertIn('upForm.audio.files = e.dataTransfer.files', JS)  # a dropped file goes into the same form
+
+    def test_05_empty_states_say_what_to_do_next(self):
+        self.assertIn("這位個案還沒有會談。", HTML)
+        self.assertIn("您目前還沒有個案。", JS)
+        self.assertIn("第一次審閱紀錄草稿？", JS)
+
     def test_03_password_field_looks_like_the_username_field(self):
         self.assertIn("input[type=text], input[type=password], textarea {", CSS)
 

@@ -642,6 +642,7 @@ async function openClient(id) {
   frag.querySelector(".session-buttons").append(...jobButtons(brief.jobs), ...meta.map((m) =>
     el("button", { type: "button", title: m.session_id, disabled: !!m.missing,
       onclick: (e) => openSession(m.session_id, null, e.currentTarget) }, sessionLabel(m))));
+  frag.querySelector(".sessions-empty").hidden = meta.length > 0 || (brief.jobs || []).length > 0;
 
   const upForm = frag.querySelector(".upload-form");
   const upMsg = frag.querySelector(".upload-msg");
@@ -650,6 +651,7 @@ async function openClient(id) {
   setUpRecording(frag.querySelector(".record-form"), id, upForm.session_id.value);
   bindInputMode(upForm);
   bindInputMode(frag.querySelector(".record-form"));
+  setUpDropzone(frag.querySelector(".dropzone"), upForm, frag.querySelector(".record-form"));
   upForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const file = upForm.audio.files[0];
@@ -694,6 +696,40 @@ async function openClient(id) {
   });
   main.replaceChildren(frag);
   main.querySelector(".client-name").focus({ preventScroll: true });
+}
+
+// The client page's upload area (UX round 1, ticket 05): one primary button, a drop zone,
+// and recording as the secondary choice. The upload itself is the same form and API as before.
+function setUpDropzone(zone, upForm, recForm) {
+  const show = (form) => { // the open form's button becomes the one primary action
+    upForm.hidden = form !== upForm;
+    recForm.hidden = form !== recForm;
+    zone.querySelector(".dz-pick").classList.toggle("primary", !form);
+    upForm.querySelector("button[type=submit]").classList.toggle("primary", form === upForm);
+    recForm.querySelector(".record-start").classList.toggle("primary", form === recForm);
+  };
+  const chosen = () => {
+    const file = upForm.audio.files[0];
+    if (!file) return;
+    show(upForm);
+    zone.querySelector(".dz-title").textContent = `已選擇：${file.name}`;
+    upForm.consent.focus();
+  };
+  zone.querySelector(".dz-pick").addEventListener("click", () => { show(upForm); upForm.audio.click(); });
+  zone.querySelector(".dz-record").addEventListener("click", () => {
+    show(recForm);
+    recForm.querySelector("input, button").focus();
+  });
+  upForm.audio.addEventListener("change", chosen);
+  zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("over"); });
+  zone.addEventListener("dragleave", () => zone.classList.remove("over"));
+  zone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    zone.classList.remove("over");
+    if (!e.dataTransfer || !e.dataTransfer.files.length) return;
+    upForm.audio.files = e.dataTransfer.files;
+    chosen();
+  });
 }
 
 function askResult(r) {
@@ -1125,6 +1161,24 @@ function renderDemoNotices() {
   box.hidden = ![...box.children].some((d) => !d.hidden);
 }
 
+// First time on a review page: what to do, in four lines (UX round 1, ticket 05). Remembered in
+// this browser only; it holds no clinical content.
+function reviewIntro() {
+  try { if (localStorage.getItem("haven.reviewIntroSeen")) return null; } catch (err) { /* storage off: show it */ }
+  const box = el("div", { class: "review-intro", role: "note" },
+    el("p", {}, el("b", {}, "第一次審閱紀錄草稿？")),
+    el("ol", {},
+      el("li", {}, "每句下方的 #編號是它引用的逐字稿段落，點一下就能看到原文。"),
+      el("li", {}, "有標示的句子（來源不足、找不到來源、說話者待確認）請修改、刪除，或核對後按「保留此句」。"),
+      el("li", {}, "「待心理師填寫」的欄位由您自己寫。"),
+      el("li", {}, "都處理完，按「核對完成，確認紀錄」。")),
+    el("button", { type: "button", onclick: () => {
+      try { localStorage.setItem("haven.reviewIntroSeen", "1"); } catch (err) { /* fine */ }
+      box.remove();
+    } }, "知道了"));
+  return box;
+}
+
 // ----- the guessed-speaker banner and keeping those sentences in one step (UX round 1) -----
 
 function speakerGuessed() {
@@ -1400,6 +1454,7 @@ function renderSession(r, focusSeg) {
     r.risk ? riskPanel(r.risk) : null,
     el("div", { id: "risk-gate" }),
     el("div", { id: "speaker-banner", class: "speaker-banner", role: "status", hidden: true }),
+    locked ? null : reviewIntro(),
     el("div", { id: "note-box" }),
     el("div", { class: "verify-bar" },
       el("span", { id: "verify-summary", role: "status", "aria-live": "polite" }),
@@ -1897,7 +1952,9 @@ loadClients().then((clients) => {
   } else if (me.user && me.user.role === "admin") {
     openAdmin();
   } else if (me.user) {
-    document.getElementById("main").replaceChildren(el("div", { class: "empty" }, "目前沒有指派給您的個案。請管理者在主機的「帳號與個案指派」頁指派。"));
+    document.getElementById("main").replaceChildren(el("div", { class: "empty", id: "no-clients" },
+      el("p", {}, "您目前還沒有個案。先新增一位個案，再上傳會談錄音。"),
+      el("p", { class: "muted" }, "也可以請管理者在主機的「帳號與個案指派」頁指派現有個案給您。")));
   }
 });
 }

@@ -360,6 +360,19 @@ details.audio-notice { display: block; padding: 4px 12px; font-size: .88rem; }
 details.audio-notice summary { cursor: pointer; color: var(--muted); }
 details.audio-notice.problem summary { color: var(--bad); font-weight: 600; }
 details.audio-notice .audio-details { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 6px 0 2px; }
+/* UX round 1, ticket 05: the upload area. */
+.upload-form[hidden], .record-form[hidden], .sessions-empty[hidden] { display: none; }
+.upload-form { display: grid; gap: .6rem; padding: .4rem 0 .9rem; }
+.upload-form button[type=submit] { justify-self: start; }
+.dropzone { border: 2px dashed var(--line); border-radius: 10px; padding: 1.1rem 1rem; margin: 10px 0; text-align: center; background: var(--panel); }
+.dropzone.over { border-color: var(--accent); background: var(--accent-soft); }
+.dropzone .dz-title { margin: 0 0 .5rem; font-weight: 600; }
+.dropzone .dz-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.dropzone .dz-actions .primary { font-size: 1.05rem; padding: .5rem 1.4rem; }
+.dropzone .dz-formats { margin: .6rem 0 0; font-size: .82rem; color: var(--muted); }
+.sessions-empty p, .review-intro p { margin: .3rem 0; }
+.review-intro { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; padding: 6px 12px; margin: 6px 0; font-size: .88rem; }
+.review-intro ol { margin: .3rem 0 .4rem; padding-left: 1.3rem; }
 .privacy-note { text-align: center; font-size: .78rem; color: var(--muted); padding: .6rem 1rem 1rem; }
 
 .input-mode { border: 0; margin: 4px 0; padding: 0; }
