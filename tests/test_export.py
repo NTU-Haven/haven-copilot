@@ -9,7 +9,7 @@ from helpers import H, ServerCase
 from test_accounts import AccountCase
 from test_regenerate import LINES, plain
 
-from haven import accounts, store
+from haven import accounts, export, store
 
 
 def raw(base, path, headers=H, method=None, body=None):
@@ -115,6 +115,66 @@ class ExportTest(ServerCase, unittest.TestCase):
         eid2 = self.get("C001-S56")[2]["X-Export-Id"]
         self.assertEqual(self.call(f"/api/sessions/C001-S56/exports/{eid2}/archived", {"archive_ref": "x" * 101})[0], 400)
         self.assertEqual(self.call(f"/api/sessions/C001-S56/exports/{eid2}/archived", {})[1]["export"]["status"], "archived")
+
+    def test_unarchive_goes_back_to_downloaded_and_can_be_archived_again(self):
+        self.confirmed("C001-S60")
+        self.call("/api/sessions/C001-S60/addendum", {"text": "補充一句。", "author": "王心理師"})
+        eid = self.get("C001-S60")[2]["X-Export-Id"]
+        base = f"/api/sessions/C001-S60/exports/{eid}"
+        signed_before = store.get_signed_note("C001-S60")
+        sig_before = store.get_signature("C001-S60")
+        addenda_before = store.get_addenda("C001-S60")
+        # not archived yet: 409
+        status, body = self.call(base + "/unarchive", {})
+        self.assertEqual(status, 409, body)
+        self.assertTrue(body["message_zh"])
+        self.assertEqual(store.audit_rows("unarchive_export"), [])
+        self.call(base + "/archived", {"archive_ref": "院內 B-9"})
+        self.assertEqual(self.call("/api/sessions/C001-S60")[1]["export_status"], "archived")
+        status, out = self.call(base + "/unarchive", {})
+        self.assertEqual(status, 200, out)
+        row = out["export"]
+        self.assertEqual(row["status"], "downloaded")
+        self.assertEqual((row["archived_by"], row["archived_at"], row["archive_ref"]), (None, None, None))
+        self.assertEqual(out["export_status"], "downloaded")
+        _, view = self.call("/api/sessions/C001-S60")
+        self.assertEqual(view["export_status"], "downloaded")
+        self.assertEqual(view["exports"][0]["status"], "downloaded")
+        # the confirmed record, its hashes and the addenda are untouched
+        self.assertEqual(store.get_signed_note("C001-S60"), signed_before)
+        self.assertEqual(store.get_signature("C001-S60"), sig_before)
+        self.assertEqual(store.get_addenda("C001-S60"), addenda_before)
+        # exactly one audit row, ids only
+        rows = store.audit_rows("unarchive_export")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["detail"], f"C001-S60 export_id={eid}")
+        # a second undo is refused, and it can be archived again
+        self.assertEqual(self.call(base + "/unarchive", {})[0], 409)
+        status, again = self.call(base + "/archived", {"archive_ref": "新編號"})
+        self.assertEqual((status, again["export"]["status"], again["export"]["archive_ref"]), (200, "archived", "新編號"))
+
+    def test_unarchive_status_is_computed_from_the_remaining_exports(self):
+        self.confirmed("C001-S61")
+        e1 = self.get("C001-S61")[2]["X-Export-Id"]
+        e2 = self.get("C001-S61", "txt")[2]["X-Export-Id"]
+        self.call(f"/api/sessions/C001-S61/exports/{e1}/archived", {})
+        self.call(f"/api/sessions/C001-S61/exports/{e2}/archived", {})
+        self.call(f"/api/sessions/C001-S61/exports/{e1}/unarchive", {})
+        self.assertEqual(self.call("/api/sessions/C001-S61")[1]["export_status"], "archived")  # e2 still is
+        status, out = self.call(f"/api/sessions/C001-S61/exports/{e2}/unarchive", {})
+        self.assertEqual((status, out["export_status"]), (200, "downloaded"))
+
+    def test_unarchive_unknown_other_session_and_missing_header(self):
+        self.confirmed("C001-S62")
+        self.confirmed("C001-S63")
+        eid = self.get("C001-S62")[2]["X-Export-Id"]
+        self.call(f"/api/sessions/C001-S62/exports/{eid}/archived", {})
+        self.assertEqual(self.call(f"/api/sessions/C001-S63/exports/{eid}/unarchive", {})[0], 404)
+        self.assertEqual(self.call("/api/sessions/C001-S62/exports/EXNOPE/unarchive", {})[0], 404)
+        status, _, _ = raw(self.base, f"/api/sessions/C001-S62/exports/{eid}/unarchive", headers={"Content-Type": "application/json"},
+                           method="POST", body={})
+        self.assertEqual(status, 403)
+        self.assertEqual(export.get("C001-S62", eid)["status"], "archived")
 
     def test_addenda_are_included(self):
         self.confirmed("C001-S57")

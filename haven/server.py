@@ -683,6 +683,10 @@ class Handler(BaseHTTPRequestHandler):
             sid = _session_id(parts[2])
             _my_session(sid)
             return self._archived(sid, parts[4])
+        if len(parts) == 6 and parts[1] == "sessions" and parts[3] == "exports" and parts[5] == "unarchive":
+            sid = _session_id(parts[2])
+            _my_session(sid)
+            return self._unarchive(sid, parts[4])
         if len(parts) == 4 and parts[1] == "clients" and parts[3] == "ask" and config.CLINICAL_AIDS:
             return self._ask(parts[2])  # Case Memory; with the clinical aids off the endpoint does not exist
         if parts == ["api", "upload"]:
@@ -961,6 +965,17 @@ class Handler(BaseHTTPRequestHandler):
         except export.BadRef:
             return self._error(HTTPStatus.BAD_REQUEST, "archive_ref is at most 100 characters", "歸檔編號最多 100 個字。")
         return self._json({"export": row})
+
+    def _unarchive(self, sid, export_id):
+        """The therapist takes back an archive mark (the export goes back to downloaded)."""
+        self._payload()
+        try:
+            row = export.unarchive(sid, export_id)
+        except export.NoSuchExport:
+            raise HttpError(HTTPStatus.NOT_FOUND, "no such export", "找不到這個匯出紀錄。") from None
+        except export.NotArchived:
+            raise Refused("this export is not archived", "這個匯出還沒有標示為已歸檔。") from None
+        return self._json({"export": row, "export_status": export.status(sid)})
 
     def _addendum(self, sid):
         payload = self._payload()

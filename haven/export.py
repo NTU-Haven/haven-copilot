@@ -38,6 +38,10 @@ class NoSuchExport(KeyError):
     pass
 
 
+class NotArchived(Exception):
+    """The export is not archived, so there is nothing to undo."""
+
+
 @dataclass
 class Built:
     filename: str
@@ -150,4 +154,19 @@ def mark_archived(sid: str, export_id: str, archive_ref, by: str) -> dict:
             c.execute("UPDATE exports SET status = 'archived', archived_by = ?, archived_at = ?, archive_ref = ? WHERE export_id = ?",
                       (by, store.now(), ref or None, export_id))
             store._audit(c, "archive_export", f"{sid} export_id={export_id}")
+    return get(sid, export_id)
+
+
+def unarchive(sid: str, export_id: str) -> dict:
+    """Undo ``mark_archived``: back to downloaded, the archive fields cleared. The signed note is not touched."""
+    with store.connect() as c:
+        c.execute("BEGIN IMMEDIATE")
+        r = c.execute("SELECT status FROM exports WHERE export_id = ? AND session_id = ?", (export_id, sid)).fetchone()
+        if not r:
+            raise NoSuchExport(export_id)
+        if r[0] != "archived":
+            raise NotArchived(export_id)
+        c.execute("UPDATE exports SET status = 'downloaded', archived_by = NULL, archived_at = NULL, archive_ref = NULL WHERE export_id = ?",
+                  (export_id,))
+        store._audit(c, "unarchive_export", f"{sid} export_id={export_id}")
     return get(sid, export_id)

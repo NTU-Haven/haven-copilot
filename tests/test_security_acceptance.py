@@ -59,6 +59,7 @@ ROUTES = [
     ("retry job", "POST", "/api/jobs/{job}/retry", {}),
     ("export", "GET", "/api/sessions/{sid}/export?format=md", None),
     ("archive export", "POST", "/api/sessions/{sid}/exports/{export}/archived", {"archive_ref": "x"}),
+    ("unarchive export", "POST", "/api/sessions/{sid}/exports/{export}/unarchive", {}),
     ("delete audio", "POST", "/api/sessions/{sid}/audio/delete", {}),
     ("upload into the client", "POST", "/api/upload?client={client}&session_id={client}-S77&consent=1&simulated=1", {}),
 ]
