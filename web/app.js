@@ -264,8 +264,16 @@ document.getElementById("login-form").addEventListener("submit", async (e) => {
   });
 });
 
+// Sign-out only saves the edits; the server verifies the draft when it is next opened.
+async function saveDraftOnly() {
+  for (let i = 0; verifying && i < 100; i++) await new Promise((r) => setTimeout(r, 100));
+  if (!session || session.signed || session.conflict) return;
+  clearTimeout(verifyTimer);
+  syncFromDom();
+  await post(`/api/sessions/${encodeURIComponent(session.session_id)}/verify`, { ...notePayload().payload, base_revision: session.revision || 0, verify: false });
+}
 async function signOut(why) {
-  if (session && !session.signed && edited) { try { await reverify(); } catch (err) { /* saved as far as it got */ } }
+  if (session && !session.signed && edited) { try { await saveDraftOnly(); } catch (err) { /* saved as far as it got */ } }
   try { await post("/api/logout"); } catch (err) { /* signed out on the server already */ }
   leaving = true;
   location.replace(location.pathname + (why === "idle" ? "?idle=1" : ""));
