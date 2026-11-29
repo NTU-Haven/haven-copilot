@@ -1073,11 +1073,41 @@ function stateName(s, state) {
   return STATES[state].name;
 }
 
-function badge(s, state) {
-  const tip = state === "confirmed" && s.reason ? `${STATES.confirmed.name}（原本的標示：${s.reason}）`
-    : STATE_TIPS[state] && stateName(s, state) === STATES[state].name ? `${STATES[state].name}：${STATE_TIPS[state]}` : stateName(s, state);
-  return el("span", { class: "st", title: tip },
-    el("span", { "aria-hidden": "true" }, STATES[state].mark), el("span", { class: "st-name" }, stateName(s, state)));
+// The tag at the top right says only what the AI source check found (UX round 2, ticket 05);
+// what the therapist did is a separate small line under the sentence.
+function aiTag(s) {
+  if (s.source === "measure") return { mark: "＃", name: "量表分數（系統填入）", cls: "muted", tip: "由系統依量表資料填入" };
+  if (!session.signed && isDirty(s)) return { mark: "？", name: "待重新查核", cls: "muted", tip: "修改後還沒有重新查核" };
+  if (s.source === "therapist" && s.status === "supported") return { mark: "✎", name: "心理師自行撰寫", cls: "muted", tip: STATES.therapist.name };
+  if (s.status === "supported") return { mark: "✓", name: "有來源支持", cls: "good", tip: "有來源支持：只表示逐字稿有對應內容，不代表臨床判斷正確" };
+  if (s.status === "weak" && s.reason === SPEAKER_GUESSED_REASON) return { mark: "！", name: "說話者待確認", cls: "warn", tip: s.reason };
+  if (s.status === "weak") return { mark: "！", name: "來源不足", cls: "warn", tip: `來源不足：${STATE_TIPS.weak}` };
+  if (s.status === "unsupported" && !(s.evidence || []).length) return { mark: "✗", name: "沒有引用逐字稿", cls: "bad", tip: "這句沒有引用任何逐字稿段落" };
+  if (s.status === "unsupported") return { mark: "✗", name: "找不到來源", cls: "bad", tip: `找不到來源：${STATE_TIPS.unsupported}` };
+  return { mark: "？", name: "尚未查核", cls: "muted", tip: STATES.unchecked.name };
+}
+
+function tagEl(s) {
+  const t = aiTag(s);
+  return el("span", { class: `ai-tag ${t.cls}`, title: t.tip }, el("span", { "aria-hidden": "true" }, `${t.mark} `), t.name);
+}
+
+function speakerConfirmed(s) {
+  const segs = new Map(((session && session.transcript) || []).map((t) => [Number(t.id), t]));
+  const cited = (s.evidence || []).map((id) => segs.get(Number(id))).filter(Boolean);
+  return cited.length > 0 && cited.every((t) => t.speaker_source === "confirmed");
+}
+
+function humanLine(s) {
+  const locked = !!session.signed;
+  const flagged = s.status === "weak" || s.status === "unsupported";
+  const kept = flagged && (locked ? !!s.confirmed_by_therapist : confirmed.has(s.key));
+  const basis = kept ? (locked ? s.keep_reason : keepReasons.get(s.key)) : "";
+  const parts = [];
+  if (!locked && isDirty(s)) parts.push("已修改，待重新查核");
+  else if (kept) parts.push(basis ? `已由您保留（依據：${basis}）` : "已由您保留");
+  if (speakerConfirmed(s)) parts.push("已確認說話者");
+  return parts.length ? el("div", { class: "human-line" }, parts.join("・")) : null;
 }
 
 // Consecutive citations read as one range (#69–#78); a gap starts a new one (#3、#5).
@@ -1113,57 +1143,102 @@ function citationPeek(row, ids, btn) {
       : el("div", { class: "ev-line" }, "逐字稿裡找不到這幾段。")));
 }
 
+// Sentences are read-only until the pen or 修改內容 is pressed; one sentence is edited at a time.
+let editingKey = null;       // key of the sentence being edited, or null
+let editingBefore = "";      // its words when editing started (Esc goes back to them)
+
+function startEdit(s) {
+  if (!session || session.signed || s.source === "measure") return;
+  const open = editingKey != null && editingKey !== s.key ? document.querySelector(`.sentence[data-key="${editingKey}"] .txt`) : null;
+  if (open) open.blur(); // ends the other one the normal way
+  syncFromDom();
+  editingKey = s.key;
+  editingBefore = s.text;
+  renderNote();
+  const txt = document.querySelector(`.sentence[data-key="${s.key}"] .txt`);
+  if (!txt) return;
+  txt.focus();
+  const sel = window.getSelection(); // the caret at the end of the sentence
+  sel.selectAllChildren(txt);
+  sel.collapseToEnd();
+}
+
+function endEdit(s, row, cancel) {
+  if (editingKey !== s.key) return;
+  editingKey = null;
+  const txt = row.querySelector(".txt");
+  if (cancel) {
+    s.text = editingBefore;
+    clearTimeout(verifyTimer);
+    renderNote();
+    return;
+  }
+  txt.contentEditable = "false"; // in place: a click on another row's button must not be lost to a redraw
+  row.classList.remove("editing");
+  if (isDirty(s)) scheduleVerify();
+}
+
 function sentenceRow(sectionKey, s) {
   const locked = !!session.signed;
   const state = rowState(s);
   const isMeasure = s.source === "measure";
   const editable = !locked && !isMeasure;
+  const editing = editable && editingKey === s.key;
+  const priority = !locked && needsPriority(s);
   const flagged = (s.status === "weak" || s.status === "unsupported") && state !== "dirty";
+  const open = flagged && state !== "confirmed"; // a flag the therapist has not dealt with
+  const kind = priority ? "priority" : open ? "attention" : "normal";
   const reasonId = `reason-${s.key}`;
-  const row = el("div", { class: `sentence ${state}${s.text.trim() ? "" : " blank"}`, "data-key": s.key });
+  const row = el("div", { class: `sentence ${state} ${kind}${editing ? " editing" : ""}${s.text.trim() ? "" : " blank"}`, "data-key": s.key });
   const txt = el("span", {
-    class: "txt", contenteditable: editable ? EDITABLE : "false",
-    role: editable ? "textbox" : null, "aria-multiline": editable ? "false" : null,
-    "aria-label": editable ? `${sectionName(sectionKey)} 的紀錄句子，可以修改` : null,
-    "aria-describedby": flagged ? reasonId : null,
-    "data-placeholder": editable ? "（點這裡輸入句子；新句子沒有引用逐字稿，保留時要寫下依據）" : null,
-    onpaste: editable ? pastePlain : null,
+    class: "txt", contenteditable: editing ? EDITABLE : "false",
+    role: editing ? "textbox" : null, "aria-multiline": editing ? "false" : null,
+    "aria-label": editing ? `${sectionName(sectionKey)} 的紀錄句子，正在修改` : null,
+    "aria-describedby": open ? reasonId : null,
+    "data-placeholder": editing ? "（輸入句子；新句子沒有引用逐字稿，保留時要寫下依據）" : null,
+    onpaste: editing ? pastePlain : null,
     onclick: () => highlight(s.evidence),
-    onfocus: () => highlight(s.evidence, false),
     oninput: () => onEdit(s, row),
-    onblur: () => { if (editable && isDirty(s)) scheduleVerify(); },
-    onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } },
+    onblur: () => endEdit(s, row, false),
+    onkeydown: (e) => {
+      if (e.key === "Enter") { e.preventDefault(); endEdit(s, row, false); e.target.blur(); }
+      if (e.key === "Escape") { e.preventDefault(); endEdit(s, row, true); }
+    },
   }, s.text);
-  // A kept sentence shows only its status (and the basis written for it); a guessed
-  // speaker is one small icon here and said once in the banner above the note.
-  const basis = state === "confirmed" ? (locked ? s.keep_reason : keepReasons.get(s.key)) : null;
-  const reason = !flagged ? null
-    : state === "confirmed" ? (basis ? el("div", { class: "reason", id: reasonId }, `依據：${basis}`) : null)
-      : s.reason === SPEAKER_GUESSED_REASON
-        ? el("div", { class: "reason", id: reasonId },
-          el("span", { class: "spk-icon", tabindex: "0", role: "img", "aria-label": s.reason, title: s.reason, "data-tip": s.reason }, "🗣"))
-        : el("div", { class: "reason", id: reasonId }, s.reason);
+  // The reason is shown only while a flag is open; a guessed speaker is one small icon
+  // here and said once in the banner above the note.
+  const reason = !open ? null
+    : s.reason === SPEAKER_GUESSED_REASON
+      ? el("div", { class: "reason", id: reasonId },
+        el("span", { class: "spk-icon", tabindex: "0", role: "img", "aria-label": s.reason, title: s.reason, "data-tip": s.reason }, "🗣"))
+      : el("div", { class: "reason", id: reasonId }, s.reason);
   if (!reason) txt.removeAttribute("aria-describedby");
-  const keepBtn = flagged && state !== "confirmed" && !locked && !isPlaceholder(s.text)
+  const keepBtn = open && !locked && !isPlaceholder(s.text)
     ? el("button", { type: "button", class: "confirm", onclick: () => keep(s) },
       (s.evidence || []).length ? "保留此句（我已核對）" : "保留此句（寫下依據）") : null;
-  // The sentence takes the full width; citations and actions sit on one line below it and wrap.
-  const cites = isMeasure ? el("span", { class: "ev-none" }, "量表")
+  // Citations (the round-1 ranges) open the cited lines; a normal sentence shows them as quiet links.
+  const cites = isMeasure ? null
     : (s.evidence || []).length
-      ? evidenceRanges(s.evidence).map((ids) => el("button", {
-        type: "button", class: "ev", "aria-expanded": "false", title: "展開引用的逐字稿段落",
+      ? [el("span", { class: "cites-label" }, "查看來源"), ...evidenceRanges(s.evidence).map((ids) => el("button", {
+        type: "button", class: "ev", "aria-expanded": "false", title: "展開引用的逐字稿段落", "aria-label": `查看來源 ${rangeLabel(ids)}`,
         onclick: (e) => citationPeek(row, ids, e.currentTarget),
-      }, rangeLabel(ids)))
+      }, rangeLabel(ids)))]
       : el("span", { class: "ev-none" }, "無引用");
+  const pen = editable && !editing && kind !== "priority"
+    ? el("button", { type: "button", class: "pen", "aria-label": "修改這一句", title: "修改這一句", onclick: () => startEdit(s) }, "✎") : null;
+  const fix = editable && !editing && kind === "priority"
+    ? el("button", { type: "button", class: "primary fix", onclick: () => startEdit(s) }, "修改內容") : null;
+  const del = editable && (editing || kind !== "normal")
+    ? el("button", { type: "button", class: "del", "aria-label": "刪除這一句", title: "刪除這一句", onclick: () => removeSentence(sectionKey, s) }, "刪除") : null;
+  const number = allSentences().indexOf(s) + 1;
   row.append(
-    badge(s, state),
-    el("div", { class: "body" }, txt, reason,
-      state === "dirty" ? el("div", { class: "reason" }, "這句修改過，離開輸入框後會自動重新驗證。") : null,
+    el("div", { class: "body" },
+      el("div", { class: "row-top" }, el("span", { class: "num" }, String(number).padStart(2, "0")), tagEl(s)),
+      txt, reason, humanLine(s),
       sourceChangedNote(s), // web/transcript_edit.js
       el("div", { class: "meta-row" },
         el("span", { class: "cites" }, cites),
-        el("span", { class: "acts" }, keepBtn,
-          editable ? el("button", { type: "button", class: "del", "aria-label": "刪除這一句", title: "刪除這一句", onclick: () => removeSentence(sectionKey, s) }, "刪除") : null)),
+        el("span", { class: "acts" }, keepBtn, del, pen, fix)),
     ),
   );
   return row;
@@ -1178,10 +1253,10 @@ function onEdit(s, row) {
   keepReasons.delete(s.key);
   const dirty = isDirty(s);
   if (dirty && !row.classList.contains("dirty")) {
-    row.className = "sentence dirty";
-    row.querySelector(".st").replaceWith(badge(s, "dirty"));
-    row.querySelectorAll(".reason, .meta-row .confirm").forEach((r) => r.remove());
-    row.querySelector(".body").insertBefore(el("div", { class: "reason" }, "這句修改過，離開輸入框後會自動重新驗證。"), row.querySelector(".meta-row"));
+    row.className = `sentence dirty priority${editingKey === s.key ? " editing" : ""}`;
+    row.querySelector(".ai-tag").replaceWith(tagEl(s));
+    row.querySelectorAll(".reason, .human-line, .meta-row .confirm").forEach((r) => r.remove());
+    row.querySelector(".body").insertBefore(el("div", { class: "human-line" }, "已修改，待重新查核（按 Enter 或點別處就會重新查核；Esc 放棄這次修改）"), row.querySelector(".meta-row"));
   }
   row.classList.toggle("blank", !s.text.trim());
   renderSummary();
@@ -1221,9 +1296,7 @@ function addSentence(sectionKey) {
   const s = { key: nextKey++, text: "", verifiedText: "", evidence: [], status: "unchecked", source: "transcript", reason: "" };
   sentences[sectionKey].push(s);
   markChanged();
-  renderNote();
-  const row = document.querySelector(`.sentence[data-key="${s.key}"] .txt`);
-  if (row) row.focus();
+  startEdit(s); // a new sentence opens for typing
 }
 
 function removeSentence(sectionKey, s) {
@@ -1252,7 +1325,8 @@ function focusNextBlocking(scroll = true) {
   const row = document.querySelector(`.sentence[data-key="${next.key}"]`);
   if (!row) return;
   if (scroll) row.scrollIntoView({ block: "center", behavior: "smooth" });
-  row.querySelector(".txt").focus({ preventScroll: !scroll });
+  const target = row.querySelector("button.primary, button.confirm, button");
+  if (target) target.focus({ preventScroll: !scroll });
 }
 
 function caretOffset(node) {

@@ -233,6 +233,20 @@ class UxRound2SourceTest(unittest.TestCase):
         self.assertNotIn("noteFilter", sign)  # the filter never changes what blocks confirming
         self.assertNotIn("noteFilter", JS.split("function notePayload()")[1].split("\n}")[0])  # every sentence is sent
 
+    def test_05_rows_are_read_only_until_edited(self):
+        row = JS.split("function sentenceRow(")[1].split("\n}")[0]
+        self.assertIn('contenteditable: editing ? EDITABLE : "false"', row)  # read-only unless this one is being edited
+        self.assertIn("修改內容", row)
+        self.assertIn('"aria-label": "修改這一句"', row)  # the pen has words for screen readers
+        self.assertIn("不代表臨床判斷正確", JS)
+        self.assertIn('if (e.key === "Escape")', row)
+        self.assertIn("function humanLine(s)", JS)  # what the therapist did is apart from the AI tag
+        for words in ("已由您保留", "已修改，待重新查核", "已確認說話者"):
+            self.assertIn(words, JS.split("function humanLine(s)")[1].split("\n}")[0], words)
+        tag = JS.split("function aiTag(s)")[1].split("\n}")[0]
+        self.assertNotIn("confirmed", tag)  # the AI tag never says what the therapist did
+        self.assertIn("el(\"span\", { \"aria-hidden\": \"true\" }, `${t.mark} `), t.name", JS)  # a word, not only a colour
+
 
 class DemoWalkthroughTest(ServerCase, unittest.TestCase):
     """6.1: UX-1, UX-I3, UX-I9. The README demo, start to finish, in demo mode."""

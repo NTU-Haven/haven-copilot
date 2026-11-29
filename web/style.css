@@ -434,3 +434,24 @@ button.rename:hover, button.rename:focus-visible { color: var(--accent); border-
   background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 4px; font-size: .84rem; }
 .sysinfo-list .bad { color: var(--bad); font-weight: 600; }
 .sysinfo-list .sysinfo-head { margin-top: 4px; font-weight: 600; }
+
+/* UX round 2, ticket 05: exception-based sentence rows. */
+.sentence { display: block; padding: 8px 10px; border-left: 4px solid transparent; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
+.sentence:hover { background: transparent; }
+.sentence.normal, .sentence.supported, .sentence.confirmed, .sentence.therapist, .sentence.measure { border-left-color: transparent; background: transparent; }
+.sentence.attention { border-left: 4px solid var(--warn); background: transparent; }
+.sentence.priority { border-left: 4px solid var(--bad); background: var(--panel); }
+.sentence.editing { box-shadow: 0 0 0 2px var(--accent); border-radius: 6px; }
+.sentence .row-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .78rem; }
+.sentence .num { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ai-tag { font-size: .78rem; white-space: nowrap; cursor: help; }
+.ai-tag.good { color: var(--good); } .ai-tag.warn { color: var(--warn); } .ai-tag.bad { color: var(--bad); } .ai-tag.muted { color: var(--muted); }
+.sentence .txt { margin: 2px 0; }
+.sentence .human-line { font-size: .78rem; color: var(--muted); margin-top: 2px; }
+.sentence .reason { color: var(--muted); }
+.sentence .cites-label { font-size: .8rem; color: var(--muted); }
+.sentence.normal button.ev { border-color: transparent; background: transparent; color: var(--muted); padding: 0 4px; }
+.sentence button.pen { font-size: .85rem; padding: 0 8px; border-color: transparent; background: transparent; color: var(--muted); }
+.sentence button.pen:hover, .sentence button.pen:focus-visible { color: var(--accent); border-color: var(--line); }
+.sentence.normal .del { display: none; }
+.sentence.normal.editing .del { display: inline-block; }
