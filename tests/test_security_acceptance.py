@@ -48,6 +48,7 @@ ROUTES = [
     ("save draft", "POST", "/api/sessions/{sid}/verify", dict(BASE, template="SOAP", sections={"S": [{"text": "x", "evidence": [1], "source": "ai"}]})),
     ("restore draft", "POST", "/api/sessions/{sid}/restore", dict(BASE)),
     ("bulk keep (speaker guessed)", "POST", "/api/sessions/{sid}/keep-speaker-guessed", dict(BASE)),
+    ("rename session", "POST", "/api/sessions/{sid}/title", {"title": "改名"}),
     ("regenerate", "POST", "/api/sessions/{sid}/process", dict(BASE, discard_edits=True)),
     ("mark reviewed", "POST", "/api/sessions/{sid}/reviewed", dict(BASE, reviewed=True)),
     ("confirm (sign)", "POST", "/api/sessions/{sid}/sign", dict(BASE, signed_by="林心理師", note={"template": "SOAP", "sections": {}})),

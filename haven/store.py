@@ -57,6 +57,8 @@ CREATE TABLE IF NOT EXISTS audio_assets (
     cleanup_attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT,
     deleted_at TEXT, delete_reason TEXT, last_attempt_at TEXT);
 CREATE INDEX IF NOT EXISTS audio_by_session ON audio_assets (session_id);
+-- A session's display name (haven/session_title.py), sealed like the drafts.
+CREATE TABLE IF NOT EXISTS session_titles (session_id TEXT PRIMARY KEY, title TEXT NOT NULL, updated_at TEXT NOT NULL);
 """
 # Columns added to signed_notes after the first release; older databases get them on first use.
 _SIGNED_COLUMNS = ("transcript_sha256", "note_sha256", "verifier_version")

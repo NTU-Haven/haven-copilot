@@ -617,10 +617,47 @@ function chart(m) {
   );
 }
 
+// A session's name: the therapist's own, or 「MM/DD 第 N 次」 (UX round 1, ticket 07).
+function sessionName(m) {
+  if (m.title) return m.title;
+  const d = /^\d{4}-(\d{2})-(\d{2})/.exec(m.date || "");
+  return `${d ? `${d[1]}/${d[2]} ` : ""}第 ${m.session_no} 次`;
+}
+
 function sessionLabel(m) {
   if (m.missing) return `${m.session_id}（找不到逐字稿）`;
   const state = m.signed ? "已確認" : m.processed ? "待確認" : "尚未產生紀錄";
-  return `第 ${m.session_no} 次・${m.date}・${state}`;
+  return `${sessionName(m)}・${state}`;
+}
+
+// Renames a session in place: the name turns into a text box; Enter saves, Esc cancels.
+// The id, the address and a confirmed note do not change.
+function renameInPlace(target, m, onSaved) {
+  const input = el("input", { type: "text", class: "rename-input", maxlength: "40", value: m.title || "",
+    placeholder: sessionName({ ...m, title: "" }), "aria-label": "會談名稱（留空就用日期和次數）" });
+  const restore = () => { input.replaceWith(target); target.focus(); };
+  let done = false;
+  const save = async () => {
+    if (done) return;
+    done = true;
+    try {
+      const r = await post(`/api/sessions/${encodeURIComponent(m.session_id)}/title`, { title: input.value });
+      m.title = r.title;
+      onSaved(r.title);
+      toast(r.title ? `會談已改名為「${r.title}」。` : "已改回預設名稱。");
+    } catch (err) {
+      toast(`無法改名：${err.message}`);
+    }
+    restore();
+  };
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); save(); }
+    if (e.key === "Escape") { done = true; restore(); }
+  });
+  input.addEventListener("blur", save);
+  target.replaceWith(input);
+  input.focus();
+  input.select();
 }
 
 async function openClient(id) {
@@ -679,9 +716,13 @@ async function openClient(id) {
     );
   }
 
-  frag.querySelector(".session-buttons").append(...jobButtons(brief.jobs), ...meta.map((m) =>
-    el("button", { type: "button", title: m.session_id, disabled: !!m.missing,
-      onclick: (e) => openSession(m.session_id, null, e.currentTarget) }, sessionLabel(m))));
+  frag.querySelector(".session-buttons").append(...jobButtons(brief.jobs), ...meta.map((m) => {
+    const open = el("button", { type: "button", title: m.session_id, disabled: !!m.missing,
+      onclick: (e) => openSession(m.session_id, null, e.currentTarget) }, sessionLabel(m));
+    const rename = m.missing ? null : el("button", { type: "button", class: "rename", title: "替這次會談取名", "aria-label": `替 ${sessionName(m)} 改名`,
+      onclick: (e) => renameInPlace(e.currentTarget, m, () => { open.textContent = sessionLabel(m); }) }, "✎");
+    return el("span", { class: "session-item" }, open, rename);
+  }));
   frag.querySelector(".sessions-empty").hidden = meta.length > 0 || (brief.jobs || []).length > 0;
 
   const upForm = frag.querySelector(".upload-form");
@@ -1514,7 +1555,13 @@ function renderSession(r, focusSeg) {
     el("div", {},
       el("button", { type: "button", class: "back", onclick: () => { if (leaveOk()) openClient(r.client_id); } }, "← 回個案"),
       el("h2", { tabindex: "-1", id: "session-title" },
-        `${r.client_alias || r.client_id}・第 ${r.session_no} 次會談・${r.date}`,
+        `${r.client_alias || r.client_id}・`, el("span", { class: "session-name" }, sessionName(r)),
+        el("button", { type: "button", class: "rename", title: "替這次會談取名", "aria-label": "替這次會談改名",
+          onclick: (e) => renameInPlace(e.currentTarget, r, () => {
+            const n = document.querySelector("#session-title .session-name");
+            if (n) n.textContent = sessionName(r);
+          }) }, "✎"),
+        `・${r.date}`,
         el("span", { class: "sim-badge" }, r.simulated === false ? "真實個案資料" : "模擬會談")),
       el("div", { class: "engine-line" },
         `${r.session_id}・這份${locked ? "紀錄的草稿" : "草稿"}由${engineLabel(r.engine)}產生`,

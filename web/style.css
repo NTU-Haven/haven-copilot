@@ -374,6 +374,11 @@ details.audio-notice .audio-details { display: flex; gap: 12px; align-items: cen
 .review-intro { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; padding: 6px 12px; margin: 6px 0; font-size: .88rem; }
 .review-intro ol { margin: .3rem 0 .4rem; padding-left: 1.3rem; }
 #new-client-btn { margin-top: 8px; }
+/* UX round 1, ticket 07: session names. */
+.session-item { display: inline-flex; gap: 2px; align-items: center; }
+button.rename { font-size: .8rem; padding: 0 6px; border-color: transparent; background: transparent; color: var(--muted); }
+button.rename:hover, button.rename:focus-visible { color: var(--accent); border-color: var(--line); }
+.rename-input { max-width: 16em; font-size: .95rem; }
 .privacy-note { text-align: center; font-size: .78rem; color: var(--muted); padding: .6rem 1rem 1rem; }
 
 .input-mode { border: 0; margin: 4px 0; padding: 0; }

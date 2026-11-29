@@ -24,7 +24,7 @@ from urllib.parse import parse_qs, urlparse
 from . import accounts
 from . import audio as audio_store
 from . import playback
-from . import audio_convert, bulk_keep, client_create, config, crypto, export, files, human_fields, jobs, llm, recap, regenerate, signing, store, templates, transcript_edit
+from . import audio_convert, bulk_keep, client_create, config, session_title, crypto, export, files, human_fields, jobs, llm, recap, regenerate, signing, store, templates, transcript_edit
 from .agents.verifier import VERIFIER_VERSION, Verifier
 from .models import to_dict
 from .orchestrator import Orchestrator, get_client, load_clients
@@ -263,6 +263,7 @@ def _session_view(sid: str) -> dict:
     except KeyError:
         result["client_alias"], result["therapist"] = "", ""
     result["addenda"] = store.get_addenda(sid) if signature else []
+    result["title"] = session_title.get(sid)
     result["exports"] = export.for_session(sid)
     result["export_status"] = export.status_of(result["exports"])
     result.update(playback.view(sid))  # playback_supported (ticket 09)
@@ -655,6 +656,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._verify(sid)
             if parts[3] == "keep-speaker-guessed":
                 return self._keep_speaker_guessed(sid)
+            if parts[3] == "title":
+                return self._rename(sid)
             if parts[3] == "restore":
                 return self._restore(sid)
             if parts[3] == "speakers":
@@ -753,6 +756,16 @@ class Handler(BaseHTTPRequestHandler):
                     + ("; local model did not answer" if verification.get("llm_failed") else ""))
         return self._json({"note": result["note"], "verification": verification, "risk_uncovered": uncovered,
                            "draft_saved_at": result["draft_saved_at"], "revision": result["revision"]})
+
+    def _rename(self, sid):
+        """Names (or, with an empty title, un-names) a session; also a confirmed one (haven/session_title.py)."""
+        payload = self._payload()
+        _transcript(sid)  # 404 for a session that does not exist
+        try:
+            title = session_title.clean(payload.get("title"))
+        except session_title.BadTitle as e:
+            raise HttpError(HTTPStatus.BAD_REQUEST, str(e), f"會談名稱最多 {session_title.MAX_LENGTH} 個字。") from None
+        return self._json({"session_id": sid, "title": session_title.set_title(sid, title)})
 
     def _keep_speaker_guessed(self, sid):
         """Keeps every sentence whose only problem is a model-guessed speaker (haven/bulk_keep.py)."""

@@ -184,6 +184,12 @@ class UxRound1SourceTest(unittest.TestCase):
         self.assertNotIn("username", new_client)
         self.assertIn("openClient(r.client.id)", JS)  # straight to the new client
 
+    def test_07_sessions_have_names_that_can_be_changed_in_place(self):
+        self.assertIn("function sessionName(m)", JS)
+        self.assertIn("/title`", JS)
+        self.assertIn("function renameInPlace(", JS)
+        self.assertNotIn("次會談・${r.date}", JS)  # the heading uses the name
+
     def test_03_password_field_looks_like_the_username_field(self):
         self.assertIn("input[type=text], input[type=password], textarea {", CSS)
 
