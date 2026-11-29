@@ -28,6 +28,7 @@ from . import audio_convert, bulk_keep, client_create, config, crypto, draft_sav
 from .agents.verifier import VERIFIER_VERSION, Verifier
 from .models import to_dict
 from .orchestrator import Orchestrator, get_client, load_clients
+from .timing import Timings
 from .transcript import ASRError, load_transcript, save_transcript, transcribe_audio
 
 ORCH: Orchestrator | None = None
@@ -341,7 +342,7 @@ ACCESS_ROW = re.compile(r"^(?:\[(?P<by>[^\]]+)\] )?(?P<client>[A-Z][A-Z0-9]{1,15
 def record_access_log(client_id: str) -> list[dict]:
     """Every time an admin opened this client's records, newest first."""
     out = []
-    for row in store.audit_rows("record_access"):
+    for row in store.record_access_rows(client_id):
         m = ACCESS_ROW.match(row["detail"])
         if m and m["client"] == client_id:
             out.append({"ts": row["ts"], "by": m["by"] or "", "reason": ACCESS_REASONS.get(m["reason"], m["reason"]), "note": m["note"]})
@@ -574,12 +575,20 @@ class Handler(BaseHTTPRequestHandler):
             store.audit("list_clients", "")
             return self._json([_client_summary(c) for c in load_clients() if accounts.may_open(_user(), c)])
         if len(parts) == 4 and parts[1] == "clients" and parts[3] == "brief":
-            client = _my_client(parts[2])
+            timings = Timings()
+            with timings.step("clients_json"):
+                client = _my_client(parts[2])  # clients.json is read once; the brief gets this record
             store.audit("read_brief", client["id"])
+            out = ORCH.brief(client["id"], client=client, timings=timings)
             # The therapist sees every time an admin opened this client's records.
-            return self._json(dict(ORCH.brief(client["id"]), record_access=record_access_log(client["id"]),
-                                   jobs=jobs.for_client(client["id"]),
-                                   audio=audio_store.statuses(client.get("sessions", []))))
+            with timings.step("record_access"):
+                out["record_access"] = record_access_log(client["id"])
+            with timings.step("jobs"):
+                out["jobs"] = jobs.for_client(client["id"])
+            with timings.step("audio"):
+                out["audio"] = audio_store.statuses(client.get("sessions", []))
+            out["timings_ms"] = timings.public()  # debug only; never written to the audit log
+            return self._json(out)
         if len(parts) == 4 and parts[1] == "sessions" and parts[3] == "export":
             sid = _session_id(parts[2])
             _my_session(sid)
