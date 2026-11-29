@@ -43,6 +43,9 @@ const STATE_TIPS = {
   weak: "逐字稿內容不足以支持此句",
   unsupported: "找不到對應的逐字稿來源",
 };
+// The verifier's reason when a sentence's only problem is a model-guessed speaker
+// (haven/agents/verifier.py SPEAKER_GUESSED). Said once in a banner, not on every sentence.
+const SPEAKER_GUESSED_REASON = "引用段落的說話者由本機模型推測，請確認是誰說的";
 const AGENT_NAMES = { asr: "載入逐字稿", writer: "撰寫", verifier: "查核", risk: "風險", outcome: "成效" };
 const SHOWN_PER_GROUP = 3;
 const SESSION_ID = /^[A-Za-z0-9-]{1,40}$/;
@@ -774,6 +777,7 @@ function counts() {
     dirty: claims.length - clean.length,
     supported: clean.filter((s) => s.status === "supported").length,
     weak: clean.filter((s) => s.status === "weak").length,
+    speaker: clean.filter((s) => s.status === "weak" && s.reason === SPEAKER_GUESSED_REASON).length,
     unsupported: clean.filter((s) => s.status === "unsupported").length,
     blocking: clean.filter(isBlocking).length,
     kept: clean.filter((s) => confirmed.has(s.key) && (s.status === "weak" || s.status === "unsupported")).length,
@@ -852,11 +856,13 @@ function rowState(s) {
 
 function stateName(s, state) {
   if (state === "unsupported" && !(s.evidence || []).length) return "沒有引用逐字稿";
+  if (state === "weak" && s.reason === SPEAKER_GUESSED_REASON) return "說話者待確認";
   return STATES[state].name;
 }
 
 function badge(s, state) {
-  const tip = STATE_TIPS[state] && stateName(s, state) === STATES[state].name ? `${STATES[state].name}：${STATE_TIPS[state]}` : stateName(s, state);
+  const tip = state === "confirmed" && s.reason ? `${STATES.confirmed.name}（原本的標示：${s.reason}）`
+    : STATE_TIPS[state] && stateName(s, state) === STATES[state].name ? `${STATES[state].name}：${STATE_TIPS[state]}` : stateName(s, state);
   return el("span", { class: "st", title: tip },
     el("span", { "aria-hidden": "true" }, STATES[state].mark), el("span", { class: "st-name" }, stateName(s, state)));
 }
@@ -915,11 +921,16 @@ function sentenceRow(sectionKey, s) {
     onblur: () => { if (editable && isDirty(s)) scheduleVerify(); },
     onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } },
   }, s.text);
-  const reason = flagged ? el("div", { class: "reason", id: reasonId },
-    state === "confirmed" ? `已由您確認保留。原因：${s.reason}` : s.reason,
-    state === "confirmed" && (locked ? s.keep_reason : keepReasons.get(s.key))
-      ? el("div", {}, `依據：${locked ? s.keep_reason : keepReasons.get(s.key)}`) : null,
-  ) : null;
+  // A kept sentence shows only its status (and the basis written for it); a guessed
+  // speaker is one small icon here and said once in the banner above the note.
+  const basis = state === "confirmed" ? (locked ? s.keep_reason : keepReasons.get(s.key)) : null;
+  const reason = !flagged ? null
+    : state === "confirmed" ? (basis ? el("div", { class: "reason", id: reasonId }, `依據：${basis}`) : null)
+      : s.reason === SPEAKER_GUESSED_REASON
+        ? el("div", { class: "reason", id: reasonId },
+          el("span", { class: "spk-icon", tabindex: "0", role: "img", "aria-label": s.reason, title: s.reason, "data-tip": s.reason }, "🗣"))
+        : el("div", { class: "reason", id: reasonId }, s.reason);
+  if (!reason) txt.removeAttribute("aria-describedby");
   const keepBtn = flagged && state !== "confirmed" && !locked && !isPlaceholder(s.text)
     ? el("button", { type: "button", class: "confirm", onclick: () => keep(s) },
       (s.evidence || []).length ? "保留此句（我已核對）" : "保留此句（寫下依據）") : null;
@@ -1083,9 +1094,77 @@ function renderDemoNotices() {
   box.hidden = ![...box.children].some((d) => !d.hidden);
 }
 
+// ----- the guessed-speaker banner and keeping those sentences in one step (UX round 1) -----
+
+function speakerGuessed() {
+  return allSentences().filter((s) => s.status === "weak" && s.reason === SPEAKER_GUESSED_REASON && s.text.trim() && !isDirty(s));
+}
+
+function renderSpeakerBanner() {
+  const box = document.getElementById("speaker-banner");
+  if (!box) return;
+  const all = session && !session.signed ? speakerGuessed() : [];
+  const open = all.filter((s) => !confirmed.has(s.key) && (s.evidence || []).length);
+  const speakerBar = !!document.querySelector(".speaker-bar");
+  const sig = `${all.length}/${open.length}/${speakerBar}`;
+  if (box.getAttribute("data-sig") === sig) return; // redrawn only when it changes: keeps focus on its buttons
+  box.setAttribute("data-sig", sig);
+  box.hidden = !all.length;
+  if (!all.length) { box.replaceChildren(); return; }
+  box.replaceChildren(...[
+    el("span", { class: "spk-icon", "aria-hidden": "true" }, "🗣"),
+    el("span", { class: "grow" }, open.length
+      ? `${open.length} 句引用的段落，說話者是本機模型推測的，請對照錄音確認是誰說的。`
+      : `${all.length} 句引用的段落說話者是推測的，您都已確認保留。`),
+    speakerBar ? el("button", { type: "button", onclick: goToSpeakers }, "確認說話者") : null,
+    open.length ? el("button", { type: "button", class: "confirm", id: "bulk-keep-btn", onclick: (e) => bulkKeep(e.currentTarget, open.length) },
+      `一次保留這 ${open.length} 句`) : null,
+  ].filter(Boolean));
+}
+
+function goToSpeakers() {
+  const bar = document.querySelector(".speaker-bar");
+  if (!bar) return;
+  bar.scrollIntoView({ block: "center", behavior: "smooth" });
+  const pick = document.querySelector("select.who-pick");
+  (pick || bar.querySelector("button")).focus({ preventScroll: true });
+}
+
+async function bulkKeep(btn, n) {
+  syncFromDom();
+  const others = allSentences().filter((s) => (s.status === "weak" || s.status === "unsupported") && s.reason !== SPEAKER_GUESSED_REASON
+    && s.text.trim() && !isDirty(s) && !confirmed.has(s.key)).length;
+  if (!confirm(`一次保留 ${n} 句「唯一問題是說話者待確認」的句子？\n\n請先對照錄音確認這些段落是誰說的。`
+    + (others ? `\n不包括另外 ${others} 句（來源不足、找不到來源或其他原因），那些仍要一句一句處理。` : ""))) return;
+  if (edited) await reverify(); // the page's own edits first; a conflict stops here
+  if (!session || session.conflict) return;
+  const my = nav, sid = session.session_id;
+  await busy(btn, "保留中", async () => {
+    try {
+      const r = await post(`/api/sessions/${encodeURIComponent(sid)}/keep-speaker-guessed`, { base_revision: session.revision || 0 });
+      if (my !== nav || !session || session.session_id !== sid) return;
+      session.revision = r.revision;
+      for (const [key, items] of Object.entries(r.note.sections)) {
+        (sentences[key] || []).filter((s) => s.text.trim()).forEach((s, i) => {
+          const v = items[i];
+          if (v && v.confirmed_by_therapist && v.text.trim() === s.text.trim()) confirmed.add(s.key);
+        });
+      }
+      renderNote();
+      focusNextBlocking();
+      showMessage(r.kept ? `已保留 ${r.kept} 句。` : "沒有可以一次保留的句子。");
+    } catch (err) {
+      if (my !== nav) return;
+      if (err.data && err.data.conflict) { showConflict(err.message); return; }
+      showMessage(`無法一次保留：${err.message}`, true);
+    }
+  });
+}
+
 function renderSummary() {
   if (!session) return;
   renderDemoNotices();
+  renderSpeakerBanner();
   const c = counts();
   const counter = document.getElementById("verify-counter");
   const bar = document.getElementById("verify-summary");
@@ -1094,7 +1173,8 @@ function renderSummary() {
     put(counter,
       el("span", { class: "n" }, `${who} ${c.total} 句`),
       el("span", { class: "n good" }, `✓ ${c.supported} 句有逐字稿支持`),
-      c.weak ? el("span", { class: "n warn" }, `！ ${c.weak} 句來源不足`) : null,
+      c.weak - c.speaker ? el("span", { class: "n warn" }, `！ ${c.weak - c.speaker} 句來源不足`) : null,
+      c.speaker ? el("span", { class: "n warn" }, `！ ${c.speaker} 句說話者待確認`) : null,
       c.unsupported ? el("span", { class: "n bad" }, `✗ ${c.unsupported} 句找不到來源`) : null,
       c.dirty ? el("span", { class: "n" }, `✎ ${c.dirty} 句已修改待驗證`) : null,
       !session.signed && c.blocking ? el("span", { class: "n bad strong" }, `${c.blocking} 句被攔下，擋住確認`) : null,
@@ -1287,6 +1367,7 @@ function renderSession(r, focusSeg) {
         el("span", { class: `key ${k}` }, el("span", { "aria-hidden": "true" }, STATES[k].mark), ` ${STATES[k].name}`))),
     r.risk ? riskPanel(r.risk) : null,
     el("div", { id: "risk-gate" }),
+    el("div", { id: "speaker-banner", class: "speaker-banner", role: "status", hidden: true }),
     el("div", { id: "note-box" }),
     el("div", { class: "verify-bar" },
       el("span", { id: "verify-summary", role: "status", "aria-live": "polite" }),

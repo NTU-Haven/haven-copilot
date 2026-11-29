@@ -74,6 +74,7 @@ _AS_FACT = re.compile(r"確實|的確|就是|真的是|其實是|顯然")
 _SELF_CRITICISM = re.compile(r"沒用|做不好|失敗|很糟|很爛|沒價值|廢物|不夠好|很差")
 _HEDGE = re.compile(r"覺得|好像|可能|是不是|也許|感覺")
 _REPORTED = re.compile(r"個案(?:表示|自述|提到|說|覺得|認為|感到|擔心)")
+SPEAKER_GUESSED = "引用段落的說話者由本機模型推測，請確認是誰說的"  # haven/bulk_keep.py keeps these in one step
 MODEL_SILENT = "本機模型未回應，這句沒有經過模型檢查，請人工對照原句確認"
 
 SYSTEM_PROMPT = "你是嚴謹的事實查核員。判斷「紀錄句子」(sentence) 是否能由「逐字稿」(transcript) 直接支持。只輸出 JSON。" + DATA_ONLY
@@ -272,7 +273,7 @@ class Verifier:
             # about what the client said, or about risk, waits for the therapist.
             guessed = any(recap.speaker_guessed(segs[e]) for e in s.evidence if e in segs)
             if guessed and s.status == "supported" and (_CLIENT_SAID.search(s.text) or _THERAPIST_SAID.search(s.text) or about_risk(s)):
-                s.status, s.reason = "weak", "引用段落的說話者由本機模型推測，請確認是誰說的"
+                s.status, s.reason = "weak", SPEAKER_GUESSED
             instructed = any(_INSTRUCTION.search(segs[e].text) for e in s.evidence if e in segs)
             if instructed and s.status == "supported":
                 s.status, s.reason = "weak", INSTRUCTION_REASON

@@ -366,3 +366,14 @@ body.signed-out .status { visibility: hidden; }
 .player-bar audio { height: 34px; max-width: 100%; }
 .seg .seg-play { font-size: .7rem; padding: 0 5px; margin-right: 2px; line-height: 1.4; }
 .seg .seg-play::before { content: "▶"; }
+
+/* UX round 1, ticket 02: the guessed-speaker note is said once, above the note. */
+.speaker-banner { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; background: var(--warn-soft); color: var(--ink); border-radius: 6px; padding: 6px 10px; margin: 6px 0; font-size: .9rem; }
+.speaker-banner[hidden] { display: none; }
+.speaker-banner .grow { flex: 1; min-width: 14em; }
+.spk-icon { position: relative; cursor: help; font-size: .9rem; }
+.spk-icon:focus { outline: 2px solid var(--accent); border-radius: 3px; }
+.reason .spk-icon:hover::after, .reason .spk-icon:focus::after {
+  content: attr(data-tip); position: absolute; left: 0; top: 1.5em; z-index: 5; width: max-content; max-width: 18em;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; font-size: .8rem;
+}

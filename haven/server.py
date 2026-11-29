@@ -24,7 +24,7 @@ from urllib.parse import parse_qs, urlparse
 from . import accounts
 from . import audio as audio_store
 from . import playback
-from . import audio_convert, config, crypto, export, files, human_fields, jobs, llm, recap, regenerate, signing, store, templates, transcript_edit
+from . import audio_convert, bulk_keep, config, crypto, export, files, human_fields, jobs, llm, recap, regenerate, signing, store, templates, transcript_edit
 from .agents.verifier import VERIFIER_VERSION, Verifier
 from .models import to_dict
 from .orchestrator import Orchestrator, get_client, load_clients
@@ -651,6 +651,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._process(sid, query)
             if parts[3] == "verify":
                 return self._verify(sid)
+            if parts[3] == "keep-speaker-guessed":
+                return self._keep_speaker_guessed(sid)
             if parts[3] == "restore":
                 return self._restore(sid)
             if parts[3] == "speakers":
@@ -749,6 +751,20 @@ class Handler(BaseHTTPRequestHandler):
                     + ("; local model did not answer" if verification.get("llm_failed") else ""))
         return self._json({"note": result["note"], "verification": verification, "risk_uncovered": uncovered,
                            "draft_saved_at": result["draft_saved_at"], "revision": result["revision"]})
+
+    def _keep_speaker_guessed(self, sid):
+        """Keeps every sentence whose only problem is a model-guessed speaker (haven/bulk_keep.py)."""
+        payload = self._payload()
+        _need_base(payload)
+        with _session_lock(sid):
+            result, _, _ = _draft(sid)
+            _check_revision(result, payload)
+            kept = bulk_keep.keep_speaker_guessed(result["note"])
+            if kept:
+                _bump(result)
+                store.save_result(sid, result)
+        store.audit("bulk_keep_speaker_guessed", f"{sid} {kept} sentence(s)")
+        return self._json({"kept": kept, "note": result["note"], "revision": result.get("revision", 0)})
 
     def _speakers(self, sid):
         """The therapist sets who said each line of an uploaded recording, from

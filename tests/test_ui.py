@@ -127,6 +127,14 @@ class UxRound1SourceTest(unittest.TestCase):
                     "已確認的會談紀錄", "會後口述紀錄", "新增補充紀錄"):
             self.assertIn(new, ui, new)
 
+    def test_02_guessed_speaker_is_said_once_and_kept_in_one_step(self):
+        from haven.agents.verifier import SPEAKER_GUESSED
+        self.assertIn(f'const SPEAKER_GUESSED_REASON = "{SPEAKER_GUESSED}";', JS)  # the page matches the server's words
+        self.assertIn('id: "speaker-banner"', JS)
+        self.assertIn("/keep-speaker-guessed`", JS)
+        self.assertIn("一次保留這", JS)
+        self.assertNotIn("已由您確認保留。原因：", JS)  # the long text on every kept sentence
+
 
 class DemoWalkthroughTest(ServerCase, unittest.TestCase):
     """6.1: UX-1, UX-I3, UX-I9. The README demo, start to finish, in demo mode."""
