@@ -17,6 +17,9 @@
 # `bash scripts/b70-haven.sh probe`, open .../proxy/8766/ in Chrome, and start again with
 # HAVEN_HOSTNAMES=<the Host it prints>. Haven still listens on 127.0.0.1 only.
 #
+# m4a and browser-recorded webm are converted to WAV by the vLLM container's ffmpeg
+# (HAVEN_CONVERT_CMD, scripts/ffmpeg-in-container.sh): vLLM itself refused an .m4a on 2026-11-28.
+#
 # Settings (environment): HAVEN_HOSTNAMES (default 192.168.2.2:8888), HAVEN_ASR_REFINE (default 1),
 # HAVEN_PORT (default 8765). Accounts: create them first with scripts/add_user.py.
 set -u
@@ -54,4 +57,5 @@ HAVEN_HOSTNAMES="${HAVEN_HOSTNAMES:-192.168.2.2:8888}" \
 HAVEN_LLM=openai HAVEN_LLM_URL=http://127.0.0.1:8000 HAVEN_MODEL=qwen3-32b-awq \
 HAVEN_ASR=openai HAVEN_ASR_URL=http://127.0.0.1:8001 HAVEN_ASR_MODEL=whisper \
 HAVEN_ASR_REFINE="${HAVEN_ASR_REFINE:-1}" HAVEN_PORT="$PORT" \
+HAVEN_CONVERT_CMD="${HAVEN_CONVERT_CMD:-bash scripts/ffmpeg-in-container.sh}" \
 python3 -m haven 2>&1 | tee "$LOG"

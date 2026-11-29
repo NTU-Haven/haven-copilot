@@ -203,6 +203,12 @@ def drop_hallucinations(text: str) -> str:
 
 def transcribe_audio(audio_path: Path, session_id: str, client_id: str, session_no: int, date: str, simulated: bool = True) -> Transcript:
     """Speech to timestamped segments. Speakers are left "unknown" for the speaker agent."""
+    from .audio_convert import readable
+    with readable(audio_path) as path:  # a WAV copy when the server cannot read the format (haven/audio_convert.py)
+        return _transcribe(path, session_id, client_id, session_no, date, simulated)
+
+
+def _transcribe(audio_path: Path, session_id: str, client_id: str, session_no: int, date: str, simulated: bool) -> Transcript:
     raw = _openai_server(audio_path) if config.ASR_BACKEND == "openai" else _faster_whisper(audio_path)
     # Number only the segments with words, so ids stay 1, 2, 3… for citations. Known Whisper
     # hallucinations (video-caption sign-offs it writes over silence) are cut first.

@@ -57,6 +57,7 @@ B70 不接受 SSH，但已裝 `jupyter_server_proxy 4.6.0`。Haven 仍綁 127.0.
 - 網址少了 `/2` 會被導到 Intel Cloud 首頁。
 - 出現 `{"error": "unexpected Host header"}`：jupyter-server-proxy 轉發時，Host header 是 **Jupyter 自己的內部位址 `192.168.2.2:8888`**（公開名稱只在 `X-Forwarded-Host`），所以 `HAVEN_HOSTNAMES` 要設成 `192.168.2.2:8888`，而不是公開主機名稱。這個值在 JupyterLab 重啟後可能改變：用 `bash scripts/b70-haven.sh probe`，在 Chrome 開 `.../proxy/8766/`，它會印出實際的 Host，再用 `HAVEN_HOSTNAMES=<那個值> bash scripts/b70-haven.sh` 啟動。允許一個內部 IP:埠，不會削弱 DNS-rebinding 防護（外部網域無法偽造它）。
 - 主機上有監控程式每 10 秒抓一次各埠的 `/metrics`，與 Haven 無關。
+- **錄音格式**：B70 上的 vLLM 讀不了 m4a（2026-11-28 iPhone 口述回 `400 Invalid or unsupported audio file`），Chrome 網頁錄音的 webm 也一樣。主機沒有 ffmpeg，但 vLLM 容器有：`scripts/b70-haven.sh` 設定 `HAVEN_CONVERT_CMD="bash scripts/ffmpeg-in-container.sh"`，Haven 會先借容器的 ffmpeg 轉成 16 kHz WAV 再轉寫（`haven/audio_convert.py`）。轉出的暫存檔用完即刪，原檔保留供回放。wav、mp3、ogg、flac 不需要轉檔。
 
 網頁的 API、匯出、回放都用相對路徑，所以能在 `/proxy/8765/` 底下運作。HTTPS 由 JupyterLab 提供，所以是 secure context，瀏覽器錄音可用；但 cookie 沒有 Secure 旗標（Haven 自己是 HTTP），而且要先通過 Jupyter 的登入。結果表的「tunnel 方式」請寫 jupyter-server-proxy。
 

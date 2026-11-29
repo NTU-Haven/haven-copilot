@@ -24,6 +24,10 @@ ASR_TIMEOUT = float(os.environ.get("HAVEN_ASR_TIMEOUT", "900"))
 ASR_BACKEND = os.environ.get("HAVEN_ASR", "faster-whisper")
 ASR_URL = os.environ.get("HAVEN_ASR_URL", "http://127.0.0.1:8001")
 ASR_MODEL = os.environ.get("HAVEN_ASR_MODEL", "small" if ASR_BACKEND == "faster-whisper" else "whisper")
+# A command that reads a recording on stdin and writes 16 kHz WAV on stdout, for formats the
+# speech-to-text server cannot read (m4a, webm). Empty: such uploads are refused with a message.
+# On the B70: "bash scripts/ffmpeg-in-container.sh" (the vLLM container has ffmpeg, the host has not).
+CONVERT_CMD = os.environ.get("HAVEN_CONVERT_CMD", "")
 # Text given to Whisper before the audio. Empty for the vLLM server: measured on the B70
 # with whisper-large-v3-turbo, a prompt made it drop or repeat the last utterance of a clip.
 # Unset means the default for the backend (see transcript.asr_prompt).

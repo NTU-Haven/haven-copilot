@@ -24,7 +24,7 @@ from urllib.parse import parse_qs, urlparse
 from . import accounts
 from . import audio as audio_store
 from . import playback
-from . import config, crypto, export, files, human_fields, jobs, llm, recap, regenerate, signing, store, templates, transcript_edit
+from . import audio_convert, config, crypto, export, files, human_fields, jobs, llm, recap, regenerate, signing, store, templates, transcript_edit
 from .agents.verifier import VERIFIER_VERSION, Verifier
 from .models import to_dict
 from .orchestrator import Orchestrator, get_client, load_clients
@@ -1310,7 +1310,13 @@ def _transcribe_job(job: dict, audio: Path | None) -> None:
             except ImportError:
                 raise HttpError(HTTPStatus.NOT_IMPLEMENTED, "faster-whisper is not installed",
                                 "這台電腦還沒有安裝語音轉寫模組（faster-whisper）。", code="asr_not_installed") from None
+            except audio_convert.FormatError as e:
+                raise HttpError(HTTPStatus.UNPROCESSABLE_ENTITY, str(e), e.zh, code="asr_format") from None
             except ASRError as e:
+                if "unsupported audio file" in str(e).lower():  # vLLM could not decode it
+                    raise HttpError(HTTPStatus.BAD_GATEWAY, f"speech-to-text server at {config.ASR_URL}: {e}",
+                                    f"語音轉寫服務無法讀取這個錄音檔格式。請改用 {audio_convert.FORMATS_ZH} 格式上傳，"
+                                    "或請管理者設定轉檔（HAVEN_CONVERT_CMD）。", code="asr_format") from None
                 too_long = "maximum allowed duration" in str(e)
                 raise HttpError(HTTPStatus.BAD_GATEWAY, f"speech-to-text server at {config.ASR_URL}: {e}",
                                 "錄音超過本機語音轉寫服務允許的長度。請調高伺服器的 VLLM_MAX_AUDIO_DECODE_DURATION_S，或把錄音分段上傳。"
