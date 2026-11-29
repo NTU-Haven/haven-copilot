@@ -16,6 +16,11 @@
   --bad: #a3211a;
   --bad-soft: #fbe5e3;
   --hl: #fff3b0;
+  /* UX round 2, ticket 07: the three semantic colours of the draft and confirmed blocks.
+     Aliases of the checked palette, so they follow the dark scheme and its contrast checks. */
+  --success: var(--good); --success-soft: var(--good-soft);
+  --attention: var(--warn); --attention-soft: var(--warn-soft);
+  --error: var(--bad); --error-soft: var(--bad-soft);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -183,19 +188,19 @@ button.link { border: 0; background: transparent; padding: 0; text-align: left; 
 .draft-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .draft-head h3 { margin: 0; }
 .state-tag { font-size: .8rem; padding: 1px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--ink); }
-.state-tag.done { background: var(--good-soft); color: var(--good); }
+.state-tag.done { background: var(--success-soft); color: var(--success); }
 .draft-sub { margin: 2px 0 8px; font-size: .86rem; color: var(--muted); }
 .overview { margin: 8px 0 4px; }
 .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .metric { display: grid; }
 .metric-label { font-size: .82rem; color: var(--muted); }
-.metric-n { font-size: 1.6rem; font-weight: 600; color: var(--ink); line-height: 1.2; }
+.metric-n { font-size: 1.6rem; font-weight: 400; color: var(--ink); line-height: 1.2; }
 .metric-n small { font-size: .8rem; font-weight: 400; color: var(--muted); }
-.metric.good .metric-n { color: var(--good); }
-.metric.bad .metric-n { color: var(--bad); }
+.metric.good .metric-n { color: var(--success); }
+.metric.bad .metric-n { color: var(--error); }
 .ratio-bar { display: flex; gap: 3px; height: 8px; margin: 8px 0 4px; }
 .ratio-bar span { flex: 0 1 0; min-width: 6px; border-radius: 4px; }
-.ratio-bar .seg-good { background: var(--good); } .ratio-bar .seg-warn { background: var(--warn); } .ratio-bar .seg-bad { background: var(--bad); }
+.ratio-bar .seg-good { background: var(--success); } .ratio-bar .seg-warn { background: var(--attention); } .ratio-bar .seg-bad { background: var(--error); }
 .check-details { margin: 2px 0 8px; font-size: .86rem; }
 .check-details summary { cursor: pointer; color: var(--muted); }
 .check-details ul { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 2px; max-width: 22em; }
@@ -216,7 +221,7 @@ button.link { border: 0; background: transparent; color: var(--accent); text-dec
 .signed-details .hashes { font-family: ui-monospace, monospace; word-break: break-all; color: var(--muted); margin: 6px 0; }
 .archive-ref { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
 .export-status .link { margin-left: 6px; }
-.priority-box { border: 1px solid var(--line); border-left: 4px solid var(--bad); background: var(--panel); border-radius: 6px; padding: 8px 12px; margin: 6px 0; }
+.priority-box { border: 1px solid var(--line); border-left: 4px solid var(--error); background: var(--panel); border-radius: 6px; padding: 8px 12px; margin: 6px 0; }
 .priority-box[hidden] { display: none; }
 .priority-box p { margin: 0 0 4px; }
 .priority-title { font-weight: 600; }
@@ -225,10 +230,10 @@ button.link { border: 0; background: transparent; color: var(--accent); text-dec
 
 /* The panel never takes more than part of the window, however many cues a long session has. */
 .risk-panel { border-radius: 10px; padding: .75rem .9rem; margin-bottom: 14px; max-height: 45vh; overflow: auto; border: 1px solid var(--line); }
-.risk-panel.lvl-none { background: var(--good-soft); }
-.risk-panel.lvl-review { background: var(--warn-soft); }
+.risk-panel.lvl-none { background: var(--success-soft); }
+.risk-panel.lvl-review { background: var(--attention-soft); }
 .risk-panel.lvl-info { background: var(--accent-soft); }
-.risk-panel.lvl-high, .risk-panel.lvl-critical { background: var(--bad-soft); border-color: var(--bad); }
+.risk-panel.lvl-high, .risk-panel.lvl-critical { background: var(--error-soft); border-color: var(--error); }
 .risk-panel h4 { margin: 0 0 6px; font-size: .95rem; }
 .risk-panel .disclaimer { font-size: .8rem; color: var(--muted); margin-top: 8px; }
 .flag-group { margin: 2px 0; }
@@ -240,7 +245,7 @@ button.link { border: 0; background: transparent; color: var(--accent); text-dec
 .checks { display: flex; gap: 4px 12px; flex-wrap: wrap; font-size: .86rem; margin-top: 6px; }
 .checklist { display: flex; gap: 4px 12px; flex-wrap: wrap; font-size: .86rem; margin-top: 8px; }
 .checklist-title { width: 100%; font-weight: 600; }
-.checklist .missing { color: var(--warn); }
+.checklist .missing { color: var(--attention); }
 
 .section-head { display: flex; align-items: center; gap: 10px; margin: 12px 0 4px; }
 .note-section h4 { margin: 0; font-size: .95rem; color: var(--accent); }
@@ -251,7 +256,6 @@ button.add, .sentence .confirm, .sentence .del, button.ev, .gate-item button { f
   border-left: 4px solid transparent; color: var(--ink);
 }
 .sentence:hover { background: var(--accent-soft); }
-.sentence .st { flex: 0 0 auto; display: inline-flex; gap: 4px; font-size: .78rem; font-weight: 700; white-space: nowrap; padding-top: 3px; min-width: 6.8em; }
 .sentence .body { flex: 1; min-width: 0; }
 .sentence .txt { display: block; outline: none; min-height: 1.6em; border-radius: 4px; }
 .sentence .txt[contenteditable]:not([contenteditable="false"]) { cursor: text; }
@@ -268,31 +272,17 @@ button.add, .sentence .confirm, .sentence .del, button.ev, .gate-item button { f
 .ev-line { display: grid; grid-template-columns: 3rem 4.5rem minmax(0, 1fr); gap: 6px; padding: 2px 0; }
 .ev-line .t, .ev-line .who { color: var(--muted); font-size: .8rem; }
 .sentence .ev-none { font-size: .78rem; color: var(--muted); white-space: nowrap; }
-.sentence.supported { border-left-color: var(--good); }
-.sentence.supported .st { color: var(--good); }
-.sentence.weak { border-left-color: var(--warn); background: var(--warn-soft); }
-.sentence.weak .st { color: var(--warn); }
-.sentence.unsupported, .sentence.unchecked { border-left-color: var(--bad); background: var(--bad-soft); }
-.sentence.unsupported .st, .sentence.unchecked .st { color: var(--bad); }
-.sentence.dirty { border-left: 4px dashed var(--muted); }
-.sentence.dirty .st { color: var(--ink); }
-.sentence.confirmed { border-left: 4px double var(--accent); }
-.sentence.confirmed .st { color: var(--accent); }
-.sentence.measure .st { color: var(--muted); }
-.sentence.therapist { border-left: 4px solid var(--accent); }
-.sentence.therapist .st { color: var(--accent); }
+.sentence.unsupported .st, .sentence.unchecked .st { color: var(--error); }
 .template-picker { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: .85rem; margin: 4px 0 8px; }
 .sentence.empty-section { color: var(--muted); }
-.sentence.blank { background: transparent; border-left: 4px dotted var(--line); }
-.sentence.blank .st { visibility: hidden; }
 .locked .sentence .txt { cursor: default; }
 .verify-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: .9rem; }
 .verify-bar .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .verify-bar [hidden] { display: none; }
-.signed { color: var(--good); font-weight: 700; }
-.warnings { border-left: 4px solid var(--bad); background: var(--bad-soft); color: var(--ink); border-radius: 8px; padding: .6rem .9rem; margin-bottom: 12px; font-size: .93rem; font-weight: 600; }
+.signed { color: var(--success); }
+.warnings { border-left: 4px solid var(--error); background: var(--error-soft); color: var(--ink); border-radius: 8px; padding: .6rem .9rem; margin-bottom: 12px; font-size: .93rem; font-weight: 600; }
 #sign-status { margin-top: 8px; font-size: .9rem; }
-.gate-item { font-size: .88rem; padding: 6px 10px; margin-bottom: 6px; border-left: 4px solid var(--bad); background: var(--bad-soft); color: var(--ink); border-radius: 6px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.gate-item { font-size: .88rem; padding: 6px 10px; margin-bottom: 6px; border-left: 4px solid var(--error); background: var(--error-soft); color: var(--ink); border-radius: 6px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .gate-item.done { border-left-color: var(--accent); background: transparent; color: var(--muted); }
 .signed-box { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: .9rem; }
 .signed-box .hashes { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; margin-top: 2px; overflow-wrap: anywhere; }
@@ -326,8 +316,6 @@ dialog .field, dialog .check { margin: 8px 0; font-size: .93rem; }
   .workspace { grid-template-columns: minmax(0, 1fr); }
   .transcript { position: static; }
   .transcript-lines { max-height: 40vh; }
-  .sentence .st { min-width: 0; }
-  .sentence .st-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 /* ---------- accounts and recording (2026-11-18) ---------- */
@@ -343,7 +331,7 @@ body.signed-out .stepper, body.signed-out .layout { display: none; }
 .record-note { margin: 0; color: var(--muted); font-size: .86rem; }
 .record-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .record-time { font-variant-numeric: tabular-nums; font-weight: 600; }
-.record-time.live::before { content: "● "; color: var(--bad); }
+.record-time.live::before { content: "● "; color: var(--error); }
 .conflict { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .account[hidden], .login[hidden], .record-controls [hidden] { display: none; }
 body.signed-out .status { visibility: hidden; }
@@ -358,10 +346,10 @@ body.signed-out .status { visibility: hidden; }
 .admin .tbl { overflow-x: auto; }
 .admin .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .admin form.admin-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .6rem; align-items: end; margin-top: .9rem; }
-.admin .unassigned { color: var(--warn); font-weight: 600; }
+.admin .unassigned { color: var(--attention); font-weight: 600; }
 .admin .admin-msg { min-height: 1.2em; margin: .5rem 0 0; }
-.alert.access { background: var(--warn-soft); color: var(--ink); border-left-color: var(--warn); }
-.admin .access-box { margin: 1rem 0; padding: .75rem 1rem; border: 1px solid var(--warn); border-radius: 8px; background: var(--warn-soft); }
+.alert.access { background: var(--attention-soft); color: var(--ink); border-left-color: var(--attention); }
+.admin .access-box { margin: 1rem 0; padding: .75rem 1rem; border: 1px solid var(--attention); border-radius: 8px; background: var(--attention-soft); }
 .admin .access-box[hidden] { display: none; }
 .admin .access-box h3 { margin: 0 0 .5rem; }
 .admin .record h3 { margin: 0 0 .25rem; }
@@ -371,11 +359,11 @@ body.signed-out .status { visibility: hidden; }
 
 /* Transcript corrections (web/transcript_edit.js) */
 .seg .seg-edit { font-size: .75rem; padding: 0 6px; margin-left: 4px; }
-.seg .seg-edited { font-size: .75rem; color: var(--warn); background: var(--warn-soft); border-radius: 4px; padding: 0 4px; cursor: help; }
+.seg .seg-edited { font-size: .75rem; color: var(--attention); background: var(--attention-soft); border-radius: 4px; padding: 0 4px; cursor: help; }
 .seg .seg-input { display: block; padding: 2px 4px; border: 1px solid var(--accent); border-radius: 4px; background: var(--panel); }
 .seg .seg-hint { font-size: .75rem; color: var(--muted); }
-.review-banner { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin: 0 0 8px; padding: 8px 10px; border-radius: 6px; background: var(--warn-soft); color: var(--ink); font-size: .9rem; }
-.sentence .reason.source-changed { background: var(--warn-soft); color: var(--ink); border-radius: 4px; padding: 2px 6px; }
+.review-banner { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin: 0 0 8px; padding: 8px 10px; border-radius: 6px; background: var(--attention-soft); color: var(--ink); font-size: .9rem; }
+.sentence .reason.source-changed { background: var(--attention-soft); color: var(--ink); border-radius: 4px; padding: 2px 6px; }
 /* background job processing view (web/jobs.js) */
 .job-steps { display: flex; gap: .75rem; list-style: none; padding: 0; margin: .5rem 0; }
 .job-steps li { padding: .2rem .6rem; border-radius: 1rem; background: #eee; color: #666; }
@@ -395,7 +383,7 @@ body.signed-out .status { visibility: hidden; }
 /* UX round 1, ticket 04: the recording's state is one collapsed line. */
 details.audio-notice { display: block; padding: 4px 12px; font-size: .88rem; }
 details.audio-notice summary { cursor: pointer; color: var(--muted); }
-details.audio-notice.problem summary { color: var(--bad); font-weight: 600; }
+details.audio-notice.problem summary { color: var(--error); font-weight: 600; }
 details.audio-notice .audio-details { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 6px 0 2px; }
 /* UX round 1, ticket 05: the upload area. */
 .upload-form[hidden], .record-form[hidden], .sessions-empty[hidden] { display: none; }
@@ -420,7 +408,7 @@ button.rename:hover, button.rename:focus-visible { color: var(--accent); border-
 
 .input-mode { border: 0; margin: 4px 0; padding: 0; }
 .input-mode legend { font-size: .86rem; color: var(--muted); padding: 0; }
-.recap-tag { margin-left: 6px; padding: 1px 6px; border-radius: 4px; font-size: .78rem; background: var(--warn-soft); color: var(--warn); }
+.recap-tag { margin-left: 6px; padding: 1px 6px; border-radius: 4px; font-size: .78rem; background: var(--attention-soft); color: var(--attention); }
 
 .player-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 6px 4px; margin: 4px 0; background: var(--card, #fff); border-bottom: 1px solid var(--line, #ccc); }
 .player-bar audio { height: 34px; max-width: 100%; }
@@ -428,7 +416,7 @@ button.rename:hover, button.rename:focus-visible { color: var(--accent); border-
 .seg .seg-play::before { content: "▶"; }
 
 /* UX round 1, ticket 02: the guessed-speaker note is said once, above the note. */
-.speaker-banner { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; background: var(--warn-soft); color: var(--ink); border-radius: 6px; padding: 6px 10px; margin: 6px 0; font-size: .9rem; }
+.speaker-banner { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; background: var(--attention-soft); color: var(--ink); border-radius: 6px; padding: 6px 10px; margin: 6px 0; font-size: .9rem; }
 .speaker-banner[hidden] { display: none; }
 .speaker-banner .grow { flex: 1; min-width: 14em; }
 .spk-icon { position: relative; cursor: help; font-size: .9rem; }
@@ -440,25 +428,25 @@ button.rename:hover, button.rename:focus-visible { color: var(--accent); border-
 
 /* UX round 1, ticket 03: the header says 本機處理 ✓; the details open on a click. */
 .sysinfo { position: relative; }
-.sysinfo summary { cursor: pointer; padding: 2px 10px; border-radius: 999px; background: var(--good-soft); color: var(--good); list-style: none; }
+.sysinfo summary { cursor: pointer; padding: 2px 10px; border-radius: 999px; background: var(--success-soft); color: var(--success); list-style: none; }
 .sysinfo summary::-webkit-details-marker { display: none; }
-.sysinfo.warn summary { background: var(--bad-soft); color: var(--bad); font-weight: 600; }
+.sysinfo.warn summary { background: var(--error-soft); color: var(--error); font-weight: 600; }
 .sysinfo-list { position: absolute; right: 0; top: 1.9em; z-index: 20; margin: 0; padding: 8px 12px; list-style: none; width: max-content; max-width: min(36em, 90vw);
   background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 4px; font-size: .84rem; }
-.sysinfo-list .bad { color: var(--bad); font-weight: 600; }
+.sysinfo-list .bad { color: var(--error); font-weight: 600; }
 .sysinfo-list .sysinfo-head { margin-top: 4px; font-weight: 600; }
 
 /* UX round 2, ticket 05: exception-based sentence rows. */
 .sentence { display: block; padding: 8px 10px; border-left: 4px solid transparent; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
 .sentence:hover { background: transparent; }
 .sentence.normal, .sentence.supported, .sentence.confirmed, .sentence.therapist, .sentence.measure { border-left-color: transparent; background: transparent; }
-.sentence.attention { border-left: 4px solid var(--warn); background: transparent; }
-.sentence.priority { border-left: 4px solid var(--bad); background: var(--panel); }
+.sentence.attention { border-left: 4px solid var(--attention); background: transparent; }
+.sentence.priority { border-left: 4px solid var(--error); background: var(--panel); }
 .sentence.editing { box-shadow: 0 0 0 2px var(--accent); border-radius: 6px; }
 .sentence .row-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .78rem; }
 .sentence .num { color: var(--muted); font-variant-numeric: tabular-nums; }
 .ai-tag { font-size: .78rem; white-space: nowrap; cursor: help; }
-.ai-tag.good { color: var(--good); } .ai-tag.warn { color: var(--warn); } .ai-tag.bad { color: var(--bad); } .ai-tag.muted { color: var(--muted); }
+.ai-tag.good { color: var(--success); } .ai-tag.warn { color: var(--attention); } .ai-tag.bad { color: var(--error); } .ai-tag.muted { color: var(--muted); }
 .sentence .txt { margin: 2px 0; }
 .sentence .human-line { font-size: .78rem; color: var(--muted); margin-top: 2px; }
 .sentence .reason { color: var(--muted); }
@@ -468,3 +456,8 @@ button.rename:hover, button.rename:focus-visible { color: var(--accent); border-
 .sentence button.pen:hover, .sentence button.pen:focus-visible { color: var(--accent); border-color: var(--line); }
 .sentence.normal .del { display: none; }
 .sentence.normal.editing .del { display: inline-block; }
+
+/* UX round 2, ticket 07: one primary button per block; a row's 修改內容 is emphasised, not primary. */
+.sentence button.fix { border-color: var(--accent); color: var(--accent); background: var(--panel); }
+.note-card, .signed-box { font-size: .95rem; }
+.note-card .meta-row, .signed-box .export-actions { gap: 6px 8px; }

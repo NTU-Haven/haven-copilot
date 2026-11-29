@@ -233,6 +233,19 @@ class UxRound2SourceTest(unittest.TestCase):
         self.assertNotIn("noteFilter", sign)  # the filter never changes what blocks confirming
         self.assertNotIn("noteFilter", JS.split("function notePayload()")[1].split("\n}")[0])  # every sentence is sent
 
+    def test_07_semantic_colours_and_one_primary_per_block(self):
+        # The tokens are aliases of the palette that ContrastTest checks in light and dark.
+        for token, base in (("success", "good"), ("attention", "warn"), ("error", "bad")):
+            self.assertIn(f"--{token}: var(--{base});", CSS)
+            self.assertIn(f"--{token}-soft: var(--{base}-soft);", CSS)
+        self.assertIn("var(--success)", CSS)
+        self.assertIn("var(--error)", CSS)
+        self.assertNotRegex(CSS, r"\.signed \{[^}]*font-weight")  # no coloured bold status text
+        self.assertNotRegex(CSS, r"\.metric-n \{[^}]*font-weight: [67]00")
+        self.assertNotIn('class: "primary fix"', JS)  # 修改內容 is emphasised, not a second primary button
+        panel = JS.split("const notePanel = ")[1].split("const head = ")[0]
+        self.assertEqual(panel.count('class: "primary"'), 1)  # 核對完成，確認紀錄
+
     def test_02_confirmed_block_is_short_and_archive_can_be_undone(self):
         box = JS.split("function signedBox(r)")[1].split("\n}")[0]
         shown = box.split("return el(\"div\", { class: \"signed-box\" },")[1]

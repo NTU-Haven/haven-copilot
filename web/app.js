@@ -978,7 +978,7 @@ function focusNextPriority(scroll = true) {
   const row = document.querySelector(`.sentence[data-key="${next.key}"]`);
   if (!row) return;
   if (scroll) row.scrollIntoView({ block: "center", behavior: "smooth" });
-  const target = row.querySelector("button.primary, .txt[contenteditable]:not([contenteditable=\"false\"]), button, .txt");
+  const target = row.querySelector("button.fix, button.confirm, button");
   if (target) target.focus({ preventScroll: !scroll });
 }
 
@@ -1227,7 +1227,7 @@ function sentenceRow(sectionKey, s) {
   const pen = editable && !editing && kind !== "priority"
     ? el("button", { type: "button", class: "pen", "aria-label": "修改這一句", title: "修改這一句", onclick: () => startEdit(s) }, "✎") : null;
   const fix = editable && !editing && kind === "priority"
-    ? el("button", { type: "button", class: "primary fix", onclick: () => startEdit(s) }, "修改內容") : null;
+    ? el("button", { type: "button", class: "fix", onclick: () => startEdit(s) }, "修改內容") : null;
   const del = editable && (editing || kind !== "normal")
     ? el("button", { type: "button", class: "del", "aria-label": "刪除這一句", title: "刪除這一句", onclick: () => removeSentence(sectionKey, s) }, "刪除") : null;
   const number = allSentences().indexOf(s) + 1;
@@ -1325,7 +1325,7 @@ function focusNextBlocking(scroll = true) {
   const row = document.querySelector(`.sentence[data-key="${next.key}"]`);
   if (!row) return;
   if (scroll) row.scrollIntoView({ block: "center", behavior: "smooth" });
-  const target = row.querySelector("button.primary, button.confirm, button");
+  const target = row.querySelector("button.fix, button.confirm, button");
   if (target) target.focus({ preventScroll: !scroll });
 }
 
