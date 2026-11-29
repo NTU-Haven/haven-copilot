@@ -24,7 +24,7 @@ from urllib.parse import parse_qs, urlparse
 from . import accounts
 from . import audio as audio_store
 from . import playback
-from . import audio_convert, config, crypto, export, files, human_fields, jobs, llm, recap, regenerate, signing, store, templates, transcript_edit
+from . import audio_convert, config, crypto, draft_save, export, files, human_fields, jobs, llm, recap, regenerate, signing, store, templates, transcript_edit
 from .agents.verifier import VERIFIER_VERSION, Verifier
 from .models import to_dict
 from .orchestrator import Orchestrator, get_client, load_clients
@@ -730,6 +730,15 @@ class Handler(BaseHTTPRequestHandler):
         with _session_lock(sid):
             result, transcript, measures = _draft(sid)
             _check_revision(result, payload)
+            if draft_save.wants_save_only(payload):  # sign-out: keep the edits, verify at the next open
+                draft_save.save_unverified(sid, result, payload, measures)
+                regenerate.stamp_origins(result["note"], result["ai_note"])
+                transcript_edit.mark_sources(result)
+                _bump(result)
+                store.save_result(sid, result)
+                store.audit("verify", f"{sid} draft saved without verification")
+                return self._json({"note": result["note"], "verification": result["verification"], "saved_only": True,
+                                   "draft_saved_at": result["draft_saved_at"], "revision": result["revision"]})
             note, verification, _ = signing.check(sid, transcript, payload, result["note"]["template"], result["note"].get("engine", ""), measures, ORCH.verifier)
             signing.remember(sid, note, verification.get("llm_failed", False), by_model=ORCH.verifier.llm is not None)
             risk = result.get("risk") if config.CLINICAL_AIDS else None

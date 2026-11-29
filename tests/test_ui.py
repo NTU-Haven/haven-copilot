@@ -71,6 +71,13 @@ class SourceTest(unittest.TestCase):
         self.assertRegex(HTML, r'name="checked" required')
         self.assertIn('dateStyle: "long"', JS)
 
+    def test_sign_out_only_saves_the_draft(self):  # ticket 09
+        body = JS[JS.index("async function signOut"):]
+        body = body[:body.index("\n}\n")]
+        self.assertNotIn("reverify", body)
+        self.assertIn("saveDraftOnly", body)
+        self.assertIn("verify: false", JS)
+
     def test_api_paths_are_encoded(self):  # SEC-18
         for m in re.finditer(r"`/api/[^`]*\$\{([^}]+)\}", JS):
             self.assertTrue(m.group(1).startswith("encodeURIComponent(") or m.group(1) == "q", m.group(0))
