@@ -24,10 +24,11 @@ from urllib.parse import parse_qs, urlparse
 from . import accounts
 from . import audio as audio_store
 from . import playback
-from . import audio_convert, config, crypto, export, files, human_fields, jobs, llm, recap, regenerate, signing, store, templates, transcript_edit
+from . import audio_convert, bulk_keep, client_create, config, crypto, draft_save, export, files, human_fields, jobs, llm, recap, regenerate, session_title, signing, store, templates, transcript_edit
 from .agents.verifier import VERIFIER_VERSION, Verifier
 from .models import to_dict
 from .orchestrator import Orchestrator, get_client, load_clients
+from .timing import Timings
 from .transcript import ASRError, load_transcript, save_transcript, transcribe_audio
 
 ORCH: Orchestrator | None = None
@@ -263,6 +264,7 @@ def _session_view(sid: str) -> dict:
     except KeyError:
         result["client_alias"], result["therapist"] = "", ""
     result["addenda"] = store.get_addenda(sid) if signature else []
+    result["title"] = session_title.get(sid)
     result["exports"] = export.for_session(sid)
     result["export_status"] = export.status_of(result["exports"])
     result.update(playback.view(sid))  # playback_supported (ticket 09)
@@ -340,7 +342,7 @@ ACCESS_ROW = re.compile(r"^(?:\[(?P<by>[^\]]+)\] )?(?P<client>[A-Z][A-Z0-9]{1,15
 def record_access_log(client_id: str) -> list[dict]:
     """Every time an admin opened this client's records, newest first."""
     out = []
-    for row in store.audit_rows("record_access"):
+    for row in store.record_access_rows(client_id):
         m = ACCESS_ROW.match(row["detail"])
         if m and m["client"] == client_id:
             out.append({"ts": row["ts"], "by": m["by"] or "", "reason": ACCESS_REASONS.get(m["reason"], m["reason"]), "note": m["note"]})
@@ -573,12 +575,20 @@ class Handler(BaseHTTPRequestHandler):
             store.audit("list_clients", "")
             return self._json([_client_summary(c) for c in load_clients() if accounts.may_open(_user(), c)])
         if len(parts) == 4 and parts[1] == "clients" and parts[3] == "brief":
-            client = _my_client(parts[2])
+            timings = Timings()
+            with timings.step("clients_json"):
+                client = _my_client(parts[2])  # clients.json is read once; the brief gets this record
             store.audit("read_brief", client["id"])
+            out = ORCH.brief(client["id"], client=client, timings=timings)
             # The therapist sees every time an admin opened this client's records.
-            return self._json(dict(ORCH.brief(client["id"]), record_access=record_access_log(client["id"]),
-                                   jobs=jobs.for_client(client["id"]),
-                                   audio=audio_store.statuses(client.get("sessions", []))))
+            with timings.step("record_access"):
+                out["record_access"] = record_access_log(client["id"])
+            with timings.step("jobs"):
+                out["jobs"] = jobs.for_client(client["id"])
+            with timings.step("audio"):
+                out["audio"] = audio_store.statuses(client.get("sessions", []))
+            out["timings_ms"] = timings.public()  # debug only; never written to the audit log
+            return self._json(out)
         if len(parts) == 4 and parts[1] == "sessions" and parts[3] == "export":
             sid = _session_id(parts[2])
             _my_session(sid)
@@ -631,6 +641,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._logout()
         if not self._signed_in_or_401(parts):
             return
+        if parts == ["api", "clients"]:
+            return self._json(_create_own_client(self._payload()))
         if parts[:2] == ["api", "admin"]:
             return self._admin_post(parts[2:])
         if parts == ["api", "recordings"]:
@@ -651,6 +663,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._process(sid, query)
             if parts[3] == "verify":
                 return self._verify(sid)
+            if parts[3] == "keep-speaker-guessed":
+                return self._keep_speaker_guessed(sid)
+            if parts[3] == "title":
+                return self._rename(sid)
             if parts[3] == "restore":
                 return self._restore(sid)
             if parts[3] == "speakers":
@@ -730,6 +746,15 @@ class Handler(BaseHTTPRequestHandler):
         with _session_lock(sid):
             result, transcript, measures = _draft(sid)
             _check_revision(result, payload)
+            if draft_save.wants_save_only(payload):  # sign-out: keep the edits, verify at the next open
+                draft_save.save_unverified(sid, result, payload, measures)
+                regenerate.stamp_origins(result["note"], result["ai_note"])
+                transcript_edit.mark_sources(result)
+                _bump(result)
+                store.save_result(sid, result)
+                store.audit("verify", f"{sid} draft saved without verification")
+                return self._json({"note": result["note"], "verification": result["verification"], "saved_only": True,
+                                   "draft_saved_at": result["draft_saved_at"], "revision": result["revision"]})
             note, verification, _ = signing.check(sid, transcript, payload, result["note"]["template"], result["note"].get("engine", ""), measures, ORCH.verifier)
             signing.remember(sid, note, verification.get("llm_failed", False), by_model=ORCH.verifier.llm is not None)
             risk = result.get("risk") if config.CLINICAL_AIDS else None
@@ -749,6 +774,30 @@ class Handler(BaseHTTPRequestHandler):
                     + ("; local model did not answer" if verification.get("llm_failed") else ""))
         return self._json({"note": result["note"], "verification": verification, "risk_uncovered": uncovered,
                            "draft_saved_at": result["draft_saved_at"], "revision": result["revision"]})
+
+    def _rename(self, sid):
+        """Names (or, with an empty title, un-names) a session; also a confirmed one (haven/session_title.py)."""
+        payload = self._payload()
+        _transcript(sid)  # 404 for a session that does not exist
+        try:
+            title = session_title.clean(payload.get("title"))
+        except session_title.BadTitle as e:
+            raise HttpError(HTTPStatus.BAD_REQUEST, str(e), f"會談名稱最多 {session_title.MAX_LENGTH} 個字。") from None
+        return self._json({"session_id": sid, "title": session_title.set_title(sid, title)})
+
+    def _keep_speaker_guessed(self, sid):
+        """Keeps every sentence whose only problem is a model-guessed speaker (haven/bulk_keep.py)."""
+        payload = self._payload()
+        _need_base(payload)
+        with _session_lock(sid):
+            result, _, _ = _draft(sid)
+            _check_revision(result, payload)
+            kept = bulk_keep.keep_speaker_guessed(result["note"])
+            if kept:
+                _bump(result)
+                store.save_result(sid, result)
+        store.audit("bulk_keep_speaker_guessed", f"{sid} {kept} sentence(s)")
+        return self._json({"kept": kept, "note": result["note"], "revision": result.get("revision", 0)})
 
     def _speakers(self, sid):
         """The therapist sets who said each line of an uploaded recording, from
@@ -1212,32 +1261,40 @@ def _assign_client(client_id: str, username) -> dict:
 
 
 def _new_client(p: dict) -> dict:
-    client_id = _text(p, "id", 16).upper()
-    if not CLIENT_ID.match(client_id):
-        raise BadRequest("id must be a letter followed by letters or digits")
-    alias = _text(p, "alias", 40)
-    concern = _text(p, "presenting_concern", 200, required=False)
-    age = p.get("age")
-    if age in ("", None):
-        age = None
-    elif not isinstance(age, int) or isinstance(age, bool) or not 0 < age < 120:
-        raise BadRequest("age must be a whole number")
+    """The admin page: a client for any account (or none)."""
     username = p.get("username") or ""
     if username and (not isinstance(username, str) or accounts.get_user(username) is None):
         raise Refused("no such account", "沒有這個帳號。")
-    with CLIENTS_LOCK:
-        clients = load_clients()
-        if any(c["id"] == client_id for c in clients):
-            raise Refused("a client with this id exists", "這個個案編號已經有人使用。")
-        client = {"id": client_id, "alias": alias, "age": age, "presenting_concern": concern,
-                  "therapist": accounts.get_user(username)["display_name"] if username else "",
-                  "consent": {"recording": False}, "scores": {}, "sessions": []}
-        if username:
-            client["therapist_user"] = username
-        clients.append(client)
-        _write_clients(clients)
-    store.audit("client_added", f"{client_id} -> {username or '-'}")  # the alias is not written to the log
+    client = _add_client(p, username, accounts.get_user(username)["display_name"] if username else "")
+    store.audit("client_added", f"{client['id']} -> {username or '-'}")  # the alias is not written to the log
     return _admin_overview()
+
+
+def _create_own_client(p: dict) -> dict:
+    """A therapist adds a client to their own list (UX round 1, ticket 06). The owner is the
+    signed-in account; an owner named in the request is ignored. Without accounts (one
+    machine, no sign-in) the client has no owner, like the demo clients."""
+    user = _user()
+    if user and user["role"] == "admin":
+        raise HttpError(HTTPStatus.FORBIDDEN, "an admin adds clients on the admin page",
+                        "管理者請在「帳號與個案指派」頁新增個案並指派給心理師。")
+    client = _add_client(p, user["username"] if user else "", user["display_name"] if user else "")
+    store.audit("client_created", client["id"])  # the id only: the alias and concern are not logged
+    return {"client": _client_summary(client)}
+
+
+def _add_client(p: dict, username: str, display_name: str) -> dict:
+    try:
+        with CLIENTS_LOCK:
+            clients = load_clients()
+            client = client_create.build(p, clients, therapist_user=username, therapist_name=display_name)
+            clients.append(client)
+            _write_clients(clients)
+    except client_create.InvalidClient as e:
+        raise HttpError(HTTPStatus.BAD_REQUEST, str(e), e.zh) from None
+    except client_create.DuplicateClient:
+        raise Refused("a client with this id exists", "這個個案編號已經有人使用，請換一個。") from None
+    return client
 
 
 def _abandon_audio(path: str, session_id: str, e: BaseException) -> None:

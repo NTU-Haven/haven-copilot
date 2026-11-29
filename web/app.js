@@ -30,14 +30,22 @@ const LEVEL_SHORT = { critical: "優先確認", high: "高關注", review: "需�
 // Every state has a mark and words, so it never depends on colour alone.
 const STATES = {
   supported: { mark: "✓", name: "有逐字稿支持" },
-  weak: { mark: "！", name: "支持不足" },
-  unsupported: { mark: "✗", name: "未能證實" },
+  weak: { mark: "！", name: "來源不足" },
+  unsupported: { mark: "✗", name: "找不到來源" },
   unchecked: { mark: "？", name: "尚未驗證" },
   dirty: { mark: "✎", name: "已修改，尚未驗證" },
   confirmed: { mark: "✓", name: "已由您確認保留" },
   measure: { mark: "＃", name: "量表分數（系統填入）" },
   therapist: { mark: "✎", name: "心理師自行撰寫（無逐字稿引用）" },
 };
+// The long form of a short status label, shown as its tooltip (UX round 1).
+const STATE_TIPS = {
+  weak: "逐字稿內容不足以支持此句",
+  unsupported: "找不到對應的逐字稿來源",
+};
+// The verifier's reason when a sentence's only problem is a model-guessed speaker
+// (haven/agents/verifier.py SPEAKER_GUESSED). Said once in a banner, not on every sentence.
+const SPEAKER_GUESSED_REASON = "引用段落的說話者由本機模型推測，請確認是誰說的";
 const AGENT_NAMES = { asr: "載入逐字稿", writer: "撰寫", verifier: "查核", risk: "風險", outcome: "成效" };
 const SHOWN_PER_GROUP = 3;
 const SESSION_ID = /^[A-Za-z0-9-]{1,40}$/;
@@ -181,6 +189,12 @@ function fmtTime(sec) {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
+// What the page says made a draft: the model's name stays in the system info (AC-12).
+function engineLabel(engine) {
+  if (!engine || engine === "rule-based demo" || engine.startsWith("規則引擎")) return engineName(engine);
+  return "AI 本機處理";
+}
+
 function engineName(engine) {
   if (!engine || engine === "rule-based demo") return "規則引擎（未連接語言模型）";
   if (engine.startsWith("規則引擎")) return engine;
@@ -225,6 +239,7 @@ function showLogin(note) {
   document.getElementById("main").replaceChildren();
   document.getElementById("client-list").replaceChildren();
   session = null;
+  renderSysInfo();
   edited = false;
   if (note) document.getElementById("login-note").textContent = note;
   document.querySelector("#login-form [name=username]").focus();
@@ -249,8 +264,16 @@ document.getElementById("login-form").addEventListener("submit", async (e) => {
   });
 });
 
+// Sign-out only saves the edits; the server verifies the draft when it is next opened.
+async function saveDraftOnly() {
+  for (let i = 0; verifying && i < 100; i++) await new Promise((r) => setTimeout(r, 100));
+  if (!session || session.signed || session.conflict) return;
+  clearTimeout(verifyTimer);
+  syncFromDom();
+  await post(`/api/sessions/${encodeURIComponent(session.session_id)}/verify`, { ...notePayload().payload, base_revision: session.revision || 0, verify: false });
+}
 async function signOut(why) {
-  if (session && !session.signed && edited) { try { await reverify(); } catch (err) { /* saved as far as it got */ } }
+  if (session && !session.signed && edited) { try { await saveDraftOnly(); } catch (err) { /* saved as far as it got */ } }
   try { await post("/api/logout"); } catch (err) { /* signed out on the server already */ }
   leaving = true;
   location.replace(location.pathname + (why === "idle" ? "?idle=1" : ""));
@@ -267,6 +290,7 @@ const ROLE_NAMES = { therapist: "心理師", admin: "管理者" };
 async function openAdmin(message) {
   const my = ++nav;
   session = null;
+  renderSysInfo();
   edited = false;
   currentClient = null;
   markActive(null);
@@ -448,24 +472,48 @@ async function loadStatus() {
     return;
   }
   serverStatus = s;
-  // Each pill states what the server looked up just now; none is a fixed number.
+  renderSysInfo();
+}
+
+// The header says only whether processing stays on this machine; the technical details
+// (endpoints, refused connections, model name, step timings) open on a click.
+function renderSysInfo() {
+  const box = document.getElementById("status");
+  const s = serverStatus;
+  if (!box || !s) return;
   const where = (e) => !e.local ? "不是本機或區域網路位址" : e.loopback ? "本機" : "診所區域網路";
   const host = (e) => { try { return new URL(e.url).host; } catch (err) { return e.url; } };
-  const pills = [];
+  const ok = (!s.llm || s.llm.local) && (!s.asr || s.asr.local) && !s.refused_connections;
+  const open = box.querySelector("details.sysinfo");
+  const rows = [];
+  // Each line states what the server looked up just now; none is a fixed number.
   if (s.llm) {
-    pills.push(el("span", { class: `pill ${s.llm.local ? "good" : "bad"}`, title: `目前解析到：${s.llm.addresses.join("、") || "無"}` },
+    rows.push(el("li", { class: s.llm.local ? "" : "bad", title: `目前解析到：${s.llm.addresses.join("、") || "無"}` },
       `模型端點 ${host(s.llm)}（${where(s.llm)}）`));
   }
   if (s.asr) {
-    pills.push(el("span", { class: `pill ${s.asr.local ? "good" : "bad"}`, title: `目前解析到：${s.asr.addresses.join("、") || "無"}` },
+    rows.push(el("li", { class: s.asr.local ? "" : "bad", title: `目前解析到：${s.asr.addresses.join("、") || "無"}` },
       `轉寫端點 ${host(s.asr)}（${where(s.asr)}）`));
   }
-  pills.push(el("span", { class: `pill ${s.refused_connections ? "bad" : ""}`,
+  rows.push(el("li", { class: s.refused_connections ? "bad" : "",
     title: "Haven 自己的端點檢查擋下的連線次數（啟動至今）。這不是封包側錄；模型伺服器本身連到哪裡，Haven 看不到。" },
-    `已拒絕的非本機連線：${s.refused_connections} 次`));
-  pills.push(el("span", { class: "pill" }, `目前引擎：${engineName(s.engine)}`));
-  box.replaceChildren(...pills);
+  `已拒絕的非本機連線：${s.refused_connections} 次`));
+  rows.push(el("li", {}, `目前設定的模型：${engineName(s.engine)}`));
+  if (session) {
+    rows.push(el("li", { class: "sysinfo-head" }, `這次會談（${session.session_id}）`));
+    rows.push(el("li", {}, `草稿由${engineName(session.engine)}產生`));
+    const t = Object.entries(session.timings_ms || {});
+    if (t.length) {
+      rows.push(el("li", { class: "timings", title: "各步驟花的時間。「載入逐字稿」是讀取已存的逐字稿，不是語音轉寫的時間。" },
+        t.map(([k, v]) => el("span", {}, `${AGENT_NAMES[k] || k} ${v >= 1000 ? `${(v / 1000).toFixed(1)} 秒` : `${v} 毫秒`}`))));
+    }
+  }
+  box.replaceChildren(el("details", { class: `sysinfo${ok ? "" : " warn"}`, open: open && open.open },
+    el("summary", { title: "點開看系統資訊" }, ok ? "本機處理 ✓" : "本機處理 ⚠ 請點開查看"),
+    el("ul", { class: "sysinfo-list" }, rows)));
 }
+
+let knownClients = [];        // the client list as last loaded (for the next free id)
 
 async function loadClients() {
   const list = document.getElementById("client-list");
@@ -482,8 +530,46 @@ async function loadClients() {
       c.alert_count ? el("span", { class: "badge" }, `${c.alert_count} 則提醒`) : null,
     ))));
   markActive(currentClient);
+  knownClients = clients;
+  document.getElementById("new-client-btn").hidden = !!(me.user && me.user.role === "admin");
   return clients;
 }
+
+// A therapist adds a client to their own list (UX round 1, ticket 06). The server makes
+// the signed-in therapist the owner; the dialog only collects the id and the alias.
+function openNewClient() {
+  if (!leaveOk()) return;
+  const dlg = document.getElementById("client-dialog");
+  const form = document.getElementById("client-form");
+  form.reset();
+  document.getElementById("client-error").textContent = "";
+  const used = knownClients.map((c) => Number((c.id.match(/^C(\d+)$/) || [])[1] || 0));
+  form.id.value = `C${String(Math.max(0, ...used) + 1).padStart(3, "0")}`;
+  dlg.showModal();
+  form.alias.focus();
+}
+
+document.getElementById("new-client-btn").addEventListener("click", openNewClient);
+document.getElementById("client-cancel").addEventListener("click", () => document.getElementById("client-dialog").close());
+document.getElementById("client-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const err = document.getElementById("client-error");
+  const age = form.age.value.trim();
+  if (age && !/^\d{1,3}$/.test(age)) { err.textContent = "年齡請填整數，或留空。"; return; }
+  const body = { id: form.id.value.trim(), alias: form.alias.value, presenting_concern: form.presenting_concern.value,
+    age: age ? Number(age) : null };
+  await busy(form.querySelector("button[type=submit]"), "新增中", async () => {
+    try {
+      const r = await post("/api/clients", body);
+      document.getElementById("client-dialog").close();
+      await loadClients();
+      openClient(r.client.id);
+    } catch (error) {
+      err.textContent = error.message;
+    }
+  });
+});
 
 function markActive(id) {
   document.querySelectorAll("#client-list li").forEach((li) => {
@@ -496,8 +582,8 @@ function markActive(id) {
 
 function setSimNote(kind) {
   const box = document.getElementById("sim-note");
-  box.className = `sim-note${kind === "real" ? " real" : ""}`;
-  box.textContent = kind === "real" ? "含真實個案資料：受個人資料保護法保護，請勿外流或截圖分享。"
+  box.className = "sim-note"; // the privacy line at the bottom of every page says the rest
+  box.textContent = kind === "real" ? "真實個案資料。"
     : kind === "simulated" ? "目前顯示的是模擬會談，非真實個案。"
       : "選擇個案後，這裡會顯示資料是模擬會談還是真實個案。";
 }
@@ -539,15 +625,53 @@ function chart(m) {
   );
 }
 
+// A session's name: the therapist's own, or 「MM/DD 第 N 次」 (UX round 1, ticket 07).
+function sessionName(m) {
+  if (m.title) return m.title;
+  const d = /^\d{4}-(\d{2})-(\d{2})/.exec(m.date || "");
+  return `${d ? `${d[1]}/${d[2]} ` : ""}第 ${m.session_no} 次`;
+}
+
 function sessionLabel(m) {
   if (m.missing) return `${m.session_id}（找不到逐字稿）`;
   const state = m.signed ? "已確認" : m.processed ? "待確認" : "尚未產生紀錄";
-  return `第 ${m.session_no} 次・${m.date}・${state}`;
+  return `${sessionName(m)}・${state}`;
+}
+
+// Renames a session in place: the name turns into a text box; Enter saves, Esc cancels.
+// The id, the address and a confirmed note do not change.
+function renameInPlace(target, m, onSaved) {
+  const input = el("input", { type: "text", class: "rename-input", maxlength: "40", value: m.title || "",
+    placeholder: sessionName({ ...m, title: "" }), "aria-label": "會談名稱（留空就用日期和次數）" });
+  const restore = () => { input.replaceWith(target); target.focus(); };
+  let done = false;
+  const save = async () => {
+    if (done) return;
+    done = true;
+    try {
+      const r = await post(`/api/sessions/${encodeURIComponent(m.session_id)}/title`, { title: input.value });
+      m.title = r.title;
+      onSaved(r.title);
+      toast(r.title ? `會談已改名為「${r.title}」。` : "已改回預設名稱。");
+    } catch (err) {
+      toast(`無法改名：${err.message}`);
+    }
+    restore();
+  };
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); save(); }
+    if (e.key === "Escape") { done = true; restore(); }
+  });
+  input.addEventListener("blur", save);
+  target.replaceWith(input);
+  input.focus();
+  input.select();
 }
 
 async function openClient(id) {
   const my = ++nav;
   session = null;
+  renderSysInfo();
   edited = false;
   currentClient = id;
   markActive(id);
@@ -565,8 +689,8 @@ async function openClient(id) {
   if (my !== nav) return; // the therapist has moved on; this answer is for an old page
   const frag = document.getElementById("tpl-client").content.cloneNode(true);
   const c = brief.client;
-  frag.querySelector(".client-name").textContent = `${c.alias}・${c.age} 歲`;
-  frag.querySelector(".concern").textContent = `主訴：${c.presenting_concern}`;
+  frag.querySelector(".client-name").textContent = c.age ? `${c.alias}・${c.age} 歲` : c.alias;
+  frag.querySelector(".concern").textContent = c.presenting_concern ? `主訴：${c.presenting_concern}` : "";
   const meta = brief.sessions_meta || [];
   setSimNote(meta.some((m) => m.simulated === false) ? "real" : "simulated");
 
@@ -600,9 +724,14 @@ async function openClient(id) {
     );
   }
 
-  frag.querySelector(".session-buttons").append(...jobButtons(brief.jobs), ...meta.map((m) =>
-    el("button", { type: "button", title: m.session_id, disabled: !!m.missing,
-      onclick: (e) => openSession(m.session_id, null, e.currentTarget) }, sessionLabel(m))));
+  frag.querySelector(".session-buttons").append(...jobButtons(brief.jobs), ...meta.map((m) => {
+    const open = el("button", { type: "button", title: m.session_id, disabled: !!m.missing,
+      onclick: (e) => openSession(m.session_id, null, e.currentTarget) }, sessionLabel(m));
+    const rename = m.missing ? null : el("button", { type: "button", class: "rename", title: "替這次會談取名", "aria-label": `替 ${sessionName(m)} 改名`,
+      onclick: (e) => renameInPlace(e.currentTarget, m, () => { open.textContent = sessionLabel(m); }) }, "✎");
+    return el("span", { class: "session-item" }, open, rename);
+  }));
+  frag.querySelector(".sessions-empty").hidden = meta.length > 0 || (brief.jobs || []).length > 0;
 
   const upForm = frag.querySelector(".upload-form");
   const upMsg = frag.querySelector(".upload-msg");
@@ -611,6 +740,7 @@ async function openClient(id) {
   setUpRecording(frag.querySelector(".record-form"), id, upForm.session_id.value);
   bindInputMode(upForm);
   bindInputMode(frag.querySelector(".record-form"));
+  setUpDropzone(frag.querySelector(".dropzone"), upForm, frag.querySelector(".record-form"));
   upForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const file = upForm.audio.files[0];
@@ -655,6 +785,40 @@ async function openClient(id) {
   });
   main.replaceChildren(frag);
   main.querySelector(".client-name").focus({ preventScroll: true });
+}
+
+// The client page's upload area (UX round 1, ticket 05): one primary button, a drop zone,
+// and recording as the secondary choice. The upload itself is the same form and API as before.
+function setUpDropzone(zone, upForm, recForm) {
+  const show = (form) => { // the open form's button becomes the one primary action
+    upForm.hidden = form !== upForm;
+    recForm.hidden = form !== recForm;
+    zone.querySelector(".dz-pick").classList.toggle("primary", !form);
+    upForm.querySelector("button[type=submit]").classList.toggle("primary", form === upForm);
+    recForm.querySelector(".record-start").classList.toggle("primary", form === recForm);
+  };
+  const chosen = () => {
+    const file = upForm.audio.files[0];
+    if (!file) return;
+    show(upForm);
+    zone.querySelector(".dz-title").textContent = `已選擇：${file.name}`;
+    upForm.consent.focus();
+  };
+  zone.querySelector(".dz-pick").addEventListener("click", () => { show(upForm); upForm.audio.click(); });
+  zone.querySelector(".dz-record").addEventListener("click", () => {
+    show(recForm);
+    recForm.querySelector("input, button").focus();
+  });
+  upForm.audio.addEventListener("change", chosen);
+  zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("over"); });
+  zone.addEventListener("dragleave", () => zone.classList.remove("over"));
+  zone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    zone.classList.remove("over");
+    if (!e.dataTransfer || !e.dataTransfer.files.length) return;
+    upForm.audio.files = e.dataTransfer.files;
+    chosen();
+  });
 }
 
 function askResult(r) {
@@ -769,6 +933,7 @@ function counts() {
     dirty: claims.length - clean.length,
     supported: clean.filter((s) => s.status === "supported").length,
     weak: clean.filter((s) => s.status === "weak").length,
+    speaker: clean.filter((s) => s.status === "weak" && s.reason === SPEAKER_GUESSED_REASON).length,
     unsupported: clean.filter((s) => s.status === "unsupported").length,
     blocking: clean.filter(isBlocking).length,
     kept: clean.filter((s) => confirmed.has(s.key) && (s.status === "weak" || s.status === "unsupported")).length,
@@ -847,12 +1012,48 @@ function rowState(s) {
 
 function stateName(s, state) {
   if (state === "unsupported" && !(s.evidence || []).length) return "沒有引用逐字稿";
+  if (state === "weak" && s.reason === SPEAKER_GUESSED_REASON) return "說話者待確認";
   return STATES[state].name;
 }
 
 function badge(s, state) {
-  return el("span", { class: "st", title: stateName(s, state) },
+  const tip = state === "confirmed" && s.reason ? `${STATES.confirmed.name}（原本的標示：${s.reason}）`
+    : STATE_TIPS[state] && stateName(s, state) === STATES[state].name ? `${STATES[state].name}：${STATE_TIPS[state]}` : stateName(s, state);
+  return el("span", { class: "st", title: tip },
     el("span", { "aria-hidden": "true" }, STATES[state].mark), el("span", { class: "st-name" }, stateName(s, state)));
+}
+
+// Consecutive citations read as one range (#69–#78); a gap starts a new one (#3、#5).
+function evidenceRanges(ids) {
+  const sorted = [...new Set((ids || []).map(Number))].filter(Number.isFinite).sort((a, b) => a - b);
+  const out = [];
+  for (const id of sorted) {
+    const last = out[out.length - 1];
+    if (last && id === last[last.length - 1] + 1) last.push(id);
+    else out.push([id]);
+  }
+  return out;
+}
+
+function rangeLabel(ids) {
+  return ids.length > 1 ? `#${ids[0]}–#${ids[ids.length - 1]}` : `#${ids[0]}`;
+}
+
+// A citation opens the cited lines under the sentence (and marks them in the transcript).
+// A second click on the same range closes it.
+function citationPeek(row, ids, btn) {
+  const open = row.querySelector(".ev-peek");
+  const same = open && open.getAttribute("data-ids") === ids.join(",");
+  if (open) open.remove();
+  row.querySelectorAll("button.ev").forEach((b) => b.setAttribute("aria-expanded", "false"));
+  highlight(ids);
+  if (same) return;
+  const lines = ((session && session.transcript) || []).filter((t) => ids.includes(Number(t.id)));
+  btn.setAttribute("aria-expanded", "true");
+  row.querySelector(".body").append(el("div", { class: "ev-peek", "data-ids": ids.join(","), role: "group", "aria-label": `引用的逐字稿 ${rangeLabel(ids)}` },
+    lines.length ? lines.map((t) => el("div", { class: "ev-line" },
+      el("span", { class: "t" }, `#${t.id}`), el("span", { class: "who" }, speakerName(t)), el("span", { class: "said" }, t.text)))
+      : el("div", { class: "ev-line" }, "逐字稿裡找不到這幾段。")));
 }
 
 function sentenceRow(sectionKey, s) {
@@ -876,25 +1077,36 @@ function sentenceRow(sectionKey, s) {
     onblur: () => { if (editable && isDirty(s)) scheduleVerify(); },
     onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } },
   }, s.text);
-  const reason = flagged ? el("div", { class: "reason", id: reasonId },
-    state === "confirmed" ? `已由您確認保留。原因：${s.reason}` : s.reason,
-    state === "confirmed" && (locked ? s.keep_reason : keepReasons.get(s.key))
-      ? el("div", {}, `依據：${locked ? s.keep_reason : keepReasons.get(s.key)}`) : null,
-    state === "confirmed" || locked || isPlaceholder(s.text) ? null
-      : el("button", { type: "button", class: "confirm", onclick: () => keep(s) },
-        (s.evidence || []).length ? "保留此句（我已核對）" : "保留此句（寫下依據）"),
-  ) : null;
+  // A kept sentence shows only its status (and the basis written for it); a guessed
+  // speaker is one small icon here and said once in the banner above the note.
+  const basis = state === "confirmed" ? (locked ? s.keep_reason : keepReasons.get(s.key)) : null;
+  const reason = !flagged ? null
+    : state === "confirmed" ? (basis ? el("div", { class: "reason", id: reasonId }, `依據：${basis}`) : null)
+      : s.reason === SPEAKER_GUESSED_REASON
+        ? el("div", { class: "reason", id: reasonId },
+          el("span", { class: "spk-icon", tabindex: "0", role: "img", "aria-label": s.reason, title: s.reason, "data-tip": s.reason }, "🗣"))
+        : el("div", { class: "reason", id: reasonId }, s.reason);
+  if (!reason) txt.removeAttribute("aria-describedby");
+  const keepBtn = flagged && state !== "confirmed" && !locked && !isPlaceholder(s.text)
+    ? el("button", { type: "button", class: "confirm", onclick: () => keep(s) },
+      (s.evidence || []).length ? "保留此句（我已核對）" : "保留此句（寫下依據）") : null;
+  // The sentence takes the full width; citations and actions sit on one line below it and wrap.
+  const cites = isMeasure ? el("span", { class: "ev-none" }, "量表")
+    : (s.evidence || []).length
+      ? evidenceRanges(s.evidence).map((ids) => el("button", {
+        type: "button", class: "ev", "aria-expanded": "false", title: "展開引用的逐字稿段落",
+        onclick: (e) => citationPeek(row, ids, e.currentTarget),
+      }, rangeLabel(ids)))
+      : el("span", { class: "ev-none" }, "無引用");
   row.append(
     badge(s, state),
     el("div", { class: "body" }, txt, reason,
       state === "dirty" ? el("div", { class: "reason" }, "這句修改過，離開輸入框後會自動重新驗證。") : null,
-      sourceChangedNote(s)), // web/transcript_edit.js
-    el("div", { class: "side" },
-      isMeasure ? el("span", { class: "ev-none" }, "量表")
-        : (s.evidence || []).length
-          ? el("button", { type: "button", class: "ev", title: "在逐字稿中標出引用的段落", onclick: () => highlight(s.evidence) }, `#${s.evidence.join(", #")}`)
-          : el("span", { class: "ev-none" }, "無引用"),
-      editable ? el("button", { type: "button", class: "del", "aria-label": "刪除這一句", title: "刪除這一句", onclick: () => removeSentence(sectionKey, s) }, "刪除") : null,
+      sourceChangedNote(s), // web/transcript_edit.js
+      el("div", { class: "meta-row" },
+        el("span", { class: "cites" }, cites),
+        el("span", { class: "acts" }, keepBtn,
+          editable ? el("button", { type: "button", class: "del", "aria-label": "刪除這一句", title: "刪除這一句", onclick: () => removeSentence(sectionKey, s) }, "刪除") : null)),
     ),
   );
   return row;
@@ -911,8 +1123,8 @@ function onEdit(s, row) {
   if (dirty && !row.classList.contains("dirty")) {
     row.className = "sentence dirty";
     row.querySelector(".st").replaceWith(badge(s, "dirty"));
-    row.querySelectorAll(".reason").forEach((r) => r.remove());
-    row.querySelector(".body").append(el("div", { class: "reason" }, "這句修改過，離開輸入框後會自動重新驗證。"));
+    row.querySelectorAll(".reason, .meta-row .confirm").forEach((r) => r.remove());
+    row.querySelector(".body").insertBefore(el("div", { class: "reason" }, "這句修改過，離開輸入框後會自動重新驗證。"), row.querySelector(".meta-row"));
   }
   row.classList.toggle("blank", !s.text.trim());
   renderSummary();
@@ -1038,19 +1250,106 @@ function renderDemoNotices() {
   box.hidden = ![...box.children].some((d) => !d.hidden);
 }
 
+// First time on a review page: what to do, in four lines (UX round 1, ticket 05). Remembered in
+// this browser only; it holds no clinical content.
+function reviewIntro() {
+  try { if (localStorage.getItem("haven.reviewIntroSeen")) return null; } catch (err) { /* storage off: show it */ }
+  const box = el("div", { class: "review-intro", role: "note" },
+    el("p", {}, el("b", {}, "第一次審閱紀錄草稿？")),
+    el("ol", {},
+      el("li", {}, "每句下方的 #編號是它引用的逐字稿段落，點一下就能看到原文。"),
+      el("li", {}, "有標示的句子（來源不足、找不到來源、說話者待確認）請修改、刪除，或核對後按「保留此句」。"),
+      el("li", {}, "「待心理師填寫」的欄位由您自己寫。"),
+      el("li", {}, "都處理完，按「核對完成，確認紀錄」。")),
+    el("button", { type: "button", onclick: () => {
+      try { localStorage.setItem("haven.reviewIntroSeen", "1"); } catch (err) { /* fine */ }
+      box.remove();
+    } }, "知道了"));
+  return box;
+}
+
+// ----- the guessed-speaker banner and keeping those sentences in one step (UX round 1) -----
+
+function speakerGuessed() {
+  return allSentences().filter((s) => s.status === "weak" && s.reason === SPEAKER_GUESSED_REASON && s.text.trim() && !isDirty(s));
+}
+
+function renderSpeakerBanner() {
+  const box = document.getElementById("speaker-banner");
+  if (!box) return;
+  const all = session && !session.signed ? speakerGuessed() : [];
+  const open = all.filter((s) => !confirmed.has(s.key) && (s.evidence || []).length);
+  const speakerBar = !!document.querySelector(".speaker-bar");
+  const sig = `${all.length}/${open.length}/${speakerBar}`;
+  if (box.getAttribute("data-sig") === sig) return; // redrawn only when it changes: keeps focus on its buttons
+  box.setAttribute("data-sig", sig);
+  box.hidden = !all.length;
+  if (!all.length) { box.replaceChildren(); return; }
+  box.replaceChildren(...[
+    el("span", { class: "spk-icon", "aria-hidden": "true" }, "🗣"),
+    el("span", { class: "grow" }, open.length
+      ? `${open.length} 句引用的段落，說話者是本機模型推測的，請對照錄音確認是誰說的。`
+      : `${all.length} 句引用的段落說話者是推測的，您都已確認保留。`),
+    speakerBar ? el("button", { type: "button", onclick: goToSpeakers }, "確認說話者") : null,
+    open.length ? el("button", { type: "button", class: "confirm", id: "bulk-keep-btn", onclick: (e) => bulkKeep(e.currentTarget, open.length) },
+      `一次保留這 ${open.length} 句`) : null,
+  ].filter(Boolean));
+}
+
+function goToSpeakers() {
+  const bar = document.querySelector(".speaker-bar");
+  if (!bar) return;
+  bar.scrollIntoView({ block: "center", behavior: "smooth" });
+  const pick = document.querySelector("select.who-pick");
+  (pick || bar.querySelector("button")).focus({ preventScroll: true });
+}
+
+async function bulkKeep(btn, n) {
+  syncFromDom();
+  const others = allSentences().filter((s) => (s.status === "weak" || s.status === "unsupported") && s.reason !== SPEAKER_GUESSED_REASON
+    && s.text.trim() && !isDirty(s) && !confirmed.has(s.key)).length;
+  if (!confirm(`一次保留 ${n} 句「唯一問題是說話者待確認」的句子？\n\n請先對照錄音確認這些段落是誰說的。`
+    + (others ? `\n不包括另外 ${others} 句（來源不足、找不到來源或其他原因），那些仍要一句一句處理。` : ""))) return;
+  if (edited) await reverify(); // the page's own edits first; a conflict stops here
+  if (!session || session.conflict) return;
+  const my = nav, sid = session.session_id;
+  await busy(btn, "保留中", async () => {
+    try {
+      const r = await post(`/api/sessions/${encodeURIComponent(sid)}/keep-speaker-guessed`, { base_revision: session.revision || 0 });
+      if (my !== nav || !session || session.session_id !== sid) return;
+      session.revision = r.revision;
+      for (const [key, items] of Object.entries(r.note.sections)) {
+        (sentences[key] || []).filter((s) => s.text.trim()).forEach((s, i) => {
+          const v = items[i];
+          if (v && v.confirmed_by_therapist && v.text.trim() === s.text.trim()) confirmed.add(s.key);
+        });
+      }
+      renderNote();
+      focusNextBlocking();
+      showMessage(r.kept ? `已保留 ${r.kept} 句。` : "沒有可以一次保留的句子。");
+    } catch (err) {
+      if (my !== nav) return;
+      if (err.data && err.data.conflict) { showConflict(err.message); return; }
+      showMessage(`無法一次保留：${err.message}`, true);
+    }
+  });
+}
+
 function renderSummary() {
   if (!session) return;
   renderDemoNotices();
+  renderSpeakerBanner();
   const c = counts();
   const counter = document.getElementById("verify-counter");
   const bar = document.getElementById("verify-summary");
-  const who = session.signed ? "已確認紀錄" : "AI 草稿";
+  const who = session.signed ? "已確認的會談紀錄" : "AI 草稿";
   if (counter) {
     put(counter,
       el("span", { class: "n" }, `${who} ${c.total} 句`),
       el("span", { class: "n good" }, `✓ ${c.supported} 句有逐字稿支持`),
-      c.weak ? el("span", { class: "n warn" }, `！ ${c.weak} 句支持不足`) : null,
-      c.unsupported ? el("span", { class: "n bad" }, `✗ ${c.unsupported} 句未能證實`) : null,
+      c.weak - c.speaker ? el("span", { class: "n warn" }, `！ ${c.weak - c.speaker} 句來源不足`) : null,
+      c.speaker ? el("span", { class: "n warn" }, `！ ${c.speaker} 句說話者待確認`) : null,
+      c.unsupported ? el("span", { class: "n bad" }, `✗ ${c.unsupported} 句找不到來源`) : null,
       c.dirty ? el("span", { class: "n" }, `✎ ${c.dirty} 句已修改待驗證`) : null,
       !session.signed && c.blocking ? el("span", { class: "n bad strong" }, `${c.blocking} 句被攔下，擋住確認`) : null,
     );
@@ -1192,6 +1491,7 @@ function riskPanel(risk) {
 
 function renderSession(r, focusSeg) {
   session = r;
+  renderSysInfo();
   currentClient = r.client_id;
   markActive(r.client_id);
   confirmed.clear(); // confirmations belong to one note
@@ -1214,7 +1514,7 @@ function renderSession(r, focusSeg) {
 
   const unconfirmed = locked ? [] : r.transcript.filter((s) => s.speaker_source === "model" || s.speaker_source === "none");
   const transcript = el("section", { class: "card transcript", "aria-label": "逐字稿" },
-    el("h3", {}, "逐字稿 ", el("small", { lang: "en" }, "Transcript"), r.input_mode === "recap" ? el("span", { class: "recap-tag" }, " 口述") : null),
+    el("h3", {}, "逐字稿", r.input_mode === "recap" ? el("span", { class: "recap-tag" }, " 會後口述紀錄") : null),
     r.input_mode === "recap" ? el("p", { class: "muted" }, "會後口述：只有心理師一人的聲音，不需要確認說話者。") : null,
     unconfirmed.length ? el("div", { class: "speaker-bar" },
       el("span", {}, `${unconfirmed.length} 段的說話者是推測的。請對照錄音更正，再按確認；確認後${r.risk ? "風險判讀和" : ""}查核會重算。`),
@@ -1233,7 +1533,7 @@ function renderSession(r, focusSeg) {
 
   const notePanel = el("section", { class: `card note-card${locked ? " locked" : ""}`, "aria-label": "會談紀錄" },
     locked
-      ? el("h3", {}, `已確認紀錄（${r.note.template}）`, el("small", {}, "唯讀；更正請另寫補充說明"))
+      ? el("h3", {}, "已確認的會談紀錄", el("small", {}, "唯讀；需要更正時請新增補充紀錄"))
       : el("h3", {}, `紀錄草稿（${r.note.template}）`, el("small", {}, "AI 起草，逐句查核，由心理師修改後確認")),
     locked ? null : templatePicker(r),
     el("div", { class: "counter", id: "verify-counter", role: "status", "aria-live": "polite" }),
@@ -1242,6 +1542,8 @@ function renderSession(r, focusSeg) {
         el("span", { class: `key ${k}` }, el("span", { "aria-hidden": "true" }, STATES[k].mark), ` ${STATES[k].name}`))),
     r.risk ? riskPanel(r.risk) : null,
     el("div", { id: "risk-gate" }),
+    el("div", { id: "speaker-banner", class: "speaker-banner", role: "status", hidden: true }),
+    locked ? null : reviewIntro(),
     el("div", { id: "note-box" }),
     el("div", { class: "verify-bar" },
       el("span", { id: "verify-summary", role: "status", "aria-live": "polite" }),
@@ -1261,16 +1563,20 @@ function renderSession(r, focusSeg) {
     el("div", {},
       el("button", { type: "button", class: "back", onclick: () => { if (leaveOk()) openClient(r.client_id); } }, "← 回個案"),
       el("h2", { tabindex: "-1", id: "session-title" },
-        `${r.client_alias || r.client_id}・第 ${r.session_no} 次會談・${r.date}`,
-        el("span", { class: `sim-badge${r.simulated === false ? " real" : ""}` }, r.simulated === false ? "真實個案資料" : "模擬會談")),
+        `${r.client_alias || r.client_id}・`, el("span", { class: "session-name" }, sessionName(r)),
+        el("button", { type: "button", class: "rename", title: "替這次會談取名", "aria-label": "替這次會談改名",
+          onclick: (e) => renameInPlace(e.currentTarget, r, () => {
+            const n = document.querySelector("#session-title .session-name");
+            if (n) n.textContent = sessionName(r);
+          }) }, "✎"),
+        `・${r.date}`,
+        el("span", { class: "sim-badge" }, r.simulated === false ? "真實個案資料" : "模擬會談")),
       el("div", { class: "engine-line" },
-        `${r.session_id}・這份${locked ? "紀錄的草稿" : "草稿"}由${engineName(r.engine)}產生`,
+        `${r.session_id}・這份${locked ? "紀錄的草稿" : "草稿"}由${engineLabel(r.engine)}產生`,
         differs ? `（先前產生的；目前設定的引擎是${engineName(serverStatus.engine)}）` : "",
         differs ? el("button", { type: "button", class: "confirm", onclick: (e) => regenerate(e.currentTarget) }, "用目前的引擎重新產生") : null,
         !locked && r.draft_saved_at ? el("button", { type: "button", class: "confirm", title: "修改會自動存檔；這顆按鈕捨棄修改", onclick: (e) => restoreDraft(e.currentTarget) }, "還原成 AI 原稿") : null),
     ),
-    el("div", { class: "timings", title: "各步驟花的時間。「載入逐字稿」是讀取已存的逐字稿，不是語音轉寫的時間。" },
-      Object.entries(r.timings_ms || {}).map(([k, v]) => el("span", {}, `${AGENT_NAMES[k] || k} ${v >= 1000 ? `${(v / 1000).toFixed(1)} 秒` : `${v} 毫秒`}`))),
   );
 
   // How the draft was made, when it matters: the model did not answer and the rule engine wrote it.
@@ -1370,7 +1676,7 @@ function signedBox(r) {
     el("textarea", { name: "text", rows: "2", required: true, maxlength: "4000", placeholder: "補充說明（只能新增，不會改動已確認的紀錄）", "aria-label": "補充說明" }),
     el("input", { type: "text", name: "author", required: true, maxlength: "80", value: me.user ? me.user.display_name : sig.signed_by,
       readOnly: !!me.user, "aria-label": "姓名" }),
-    el("button", { type: "submit" }, "新增補充說明"),
+    el("button", { type: "submit" }, "新增補充紀錄"),
   );
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1741,7 +2047,10 @@ loadClients().then((clients) => {
   } else if (me.user && me.user.role === "admin") {
     openAdmin();
   } else if (me.user) {
-    document.getElementById("main").replaceChildren(el("div", { class: "empty" }, "目前沒有指派給您的個案。請管理者在主機的「帳號與個案指派」頁指派。"));
+    document.getElementById("main").replaceChildren(el("div", { class: "empty", id: "no-clients" },
+      el("p", {}, "您目前還沒有個案。先新增一位個案，再上傳會談錄音。"),
+      el("button", { type: "button", class: "primary", onclick: openNewClient }, "＋ 新增個案"),
+      el("p", { class: "muted" }, "也可以請管理者在主機的「帳號與個案指派」頁指派現有個案給您。")));
   }
 });
 }

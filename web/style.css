@@ -57,7 +57,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button:disabled { opacity: .55; cursor: not-allowed; }
 button[aria-busy="true"] { cursor: progress; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-input[type=text], textarea {
+input[type=text], input[type=password], textarea {
   font: inherit; padding: .35rem .6rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink);
   min-width: 0; flex: 1;
 }
@@ -109,7 +109,6 @@ input[type=text], textarea {
 .client-btn .sub { display: block; font-size: .82rem; color: var(--muted); font-weight: 400; }
 .badge { font-size: .82rem; padding: 1px 8px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); white-space: nowrap; }
 .sim-note { font-size: .82rem; color: var(--muted); margin-top: 1.5rem; }
-.sim-note.real { color: var(--bad); font-weight: 700; border: 2px solid var(--bad); border-radius: 8px; padding: .4rem .6rem; background: var(--bad-soft); }
 main { padding: 1.25rem; min-width: 0; }
 .empty { color: var(--muted); padding: 2.5rem; text-align: center; }
 .spinner {
@@ -163,7 +162,6 @@ button.link { border: 0; background: transparent; padding: 0; text-align: left; 
 .session-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
 .session-head h2 { margin: 0; font-size: 1.2rem; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .sim-badge { font-size: .8rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
-.sim-badge.real { background: var(--bad-soft); color: var(--bad); border: 1px solid var(--bad); }
 .engine-line { font-size: .82rem; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .timings { display: flex; gap: 6px; flex-wrap: wrap; font-size: .8rem; color: var(--muted); }
 .timings span { border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
@@ -223,7 +221,15 @@ button.add, .sentence .confirm, .sentence .del, button.ev, .gate-item button { f
 .sentence .txt:empty::before { content: attr(data-placeholder); color: var(--muted); }
 .sentence .txt:focus { background: var(--panel); box-shadow: 0 0 0 2px var(--accent); }
 .sentence .reason { font-size: .82rem; color: var(--ink); margin-top: 2px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.sentence .side { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; flex: 0 0 auto; }
+/* UX round 1: the sentence has the full width; citations and actions wrap on a line below it. */
+.sentence .meta-row { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 4px; }
+.sentence .cites { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.sentence .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.sentence button.ev { white-space: nowrap; }
+.sentence button.ev[aria-expanded="true"] { background: var(--accent-soft); }
+.ev-peek { margin-top: 4px; border-left: 3px solid var(--accent); background: var(--panel); border-radius: 4px; padding: 4px 8px; font-size: .86rem; }
+.ev-line { display: grid; grid-template-columns: 3rem 4.5rem minmax(0, 1fr); gap: 6px; padding: 2px 0; }
+.ev-line .t, .ev-line .who { color: var(--muted); font-size: .8rem; }
 .sentence .ev-none { font-size: .78rem; color: var(--muted); white-space: nowrap; }
 .sentence.supported { border-left-color: var(--good); }
 .sentence.supported .st { color: var(--good); }
@@ -349,6 +355,31 @@ body.signed-out .status { visibility: hidden; }
 
 .audio-notice { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--line, #ccc); border-radius: 6px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .audio-notice.problem { border-color: #b45309; }
+/* UX round 1, ticket 04: the recording's state is one collapsed line. */
+details.audio-notice { display: block; padding: 4px 12px; font-size: .88rem; }
+details.audio-notice summary { cursor: pointer; color: var(--muted); }
+details.audio-notice.problem summary { color: var(--bad); font-weight: 600; }
+details.audio-notice .audio-details { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 6px 0 2px; }
+/* UX round 1, ticket 05: the upload area. */
+.upload-form[hidden], .record-form[hidden], .sessions-empty[hidden] { display: none; }
+.upload-form { display: grid; gap: .6rem; padding: .4rem 0 .9rem; }
+.upload-form button[type=submit] { justify-self: start; }
+.dropzone { border: 2px dashed var(--line); border-radius: 10px; padding: 1.1rem 1rem; margin: 10px 0; text-align: center; background: var(--panel); }
+.dropzone.over { border-color: var(--accent); background: var(--accent-soft); }
+.dropzone .dz-title { margin: 0 0 .5rem; font-weight: 600; }
+.dropzone .dz-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.dropzone .dz-actions .primary { font-size: 1.05rem; padding: .5rem 1.4rem; }
+.dropzone .dz-formats { margin: .6rem 0 0; font-size: .82rem; color: var(--muted); }
+.sessions-empty p, .review-intro p { margin: .3rem 0; }
+.review-intro { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; padding: 6px 12px; margin: 6px 0; font-size: .88rem; }
+.review-intro ol { margin: .3rem 0 .4rem; padding-left: 1.3rem; }
+#new-client-btn { margin-top: 8px; }
+/* UX round 1, ticket 07: session names. */
+.session-item { display: inline-flex; gap: 2px; align-items: center; }
+button.rename { font-size: .8rem; padding: 0 6px; border-color: transparent; background: transparent; color: var(--muted); }
+button.rename:hover, button.rename:focus-visible { color: var(--accent); border-color: var(--line); }
+.rename-input { max-width: 16em; font-size: .95rem; }
+.privacy-note { text-align: center; font-size: .78rem; color: var(--muted); padding: .6rem 1rem 1rem; }
 
 .input-mode { border: 0; margin: 4px 0; padding: 0; }
 .input-mode legend { font-size: .86rem; color: var(--muted); padding: 0; }
@@ -358,3 +389,24 @@ body.signed-out .status { visibility: hidden; }
 .player-bar audio { height: 34px; max-width: 100%; }
 .seg .seg-play { font-size: .7rem; padding: 0 5px; margin-right: 2px; line-height: 1.4; }
 .seg .seg-play::before { content: "▶"; }
+
+/* UX round 1, ticket 02: the guessed-speaker note is said once, above the note. */
+.speaker-banner { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; background: var(--warn-soft); color: var(--ink); border-radius: 6px; padding: 6px 10px; margin: 6px 0; font-size: .9rem; }
+.speaker-banner[hidden] { display: none; }
+.speaker-banner .grow { flex: 1; min-width: 14em; }
+.spk-icon { position: relative; cursor: help; font-size: .9rem; }
+.spk-icon:focus { outline: 2px solid var(--accent); border-radius: 3px; }
+.reason .spk-icon:hover::after, .reason .spk-icon:focus::after {
+  content: attr(data-tip); position: absolute; left: 0; top: 1.5em; z-index: 5; width: max-content; max-width: 18em;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; font-size: .8rem;
+}
+
+/* UX round 1, ticket 03: the header says 本機處理 ✓; the details open on a click. */
+.sysinfo { position: relative; }
+.sysinfo summary { cursor: pointer; padding: 2px 10px; border-radius: 999px; background: var(--good-soft); color: var(--good); list-style: none; }
+.sysinfo summary::-webkit-details-marker { display: none; }
+.sysinfo.warn summary { background: var(--bad-soft); color: var(--bad); font-weight: 600; }
+.sysinfo-list { position: absolute; right: 0; top: 1.9em; z-index: 20; margin: 0; padding: 8px 12px; list-style: none; width: max-content; max-width: min(36em, 90vw);
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 4px; font-size: .84rem; }
+.sysinfo-list .bad { color: var(--bad); font-weight: 600; }
+.sysinfo-list .sysinfo-head { margin-top: 4px; font-weight: 600; }

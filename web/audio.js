@@ -11,27 +11,35 @@ function fmtAudioTime(iso) {
   return Number.isNaN(d.getTime()) ? String(iso || "") : d.toLocaleString("zh-TW", { hour12: false });
 }
 
-// Called by renderSession after the page is drawn.
+// Called by renderSession after the page is drawn. One collapsed line says the state
+// (可回放 / 已清除 / 清除失敗); the details and the delete button open on a click (UX round 1).
 function decorateAudio(r) {
   const box = document.querySelector("section.transcript");
   if (!box || !r) return;
   const old = document.getElementById("audio-notice");
+  const wasOpen = !!(old && old.open);
   if (old) old.remove();
-  let notice = null;
+  let state = null, cls = "", details = [];
   if (r.audio_status === "deleted") {
-    notice = el("div", { class: "audio-notice deleted", id: "audio-notice", role: "status" },
-      `原始錄音已於 ${fmtAudioTime(r.audio_deleted_at)} 清除（原因：${AUDIO_REASON_ZH[r.audio_delete_reason] || r.audio_delete_reason || "—"}）；逐字稿與草稿仍保留。`);
+    state = "已清除";
+    cls = " deleted";
+    details = [`原始錄音已於 ${fmtAudioTime(r.audio_deleted_at)} 清除（原因：${AUDIO_REASON_ZH[r.audio_delete_reason] || r.audio_delete_reason || "—"}）；逐字稿與草稿仍保留。`];
   } else if (r.audio_status === "cleanup_failed") {
-    notice = el("div", { class: "audio-notice problem", id: "audio-notice", role: "status" },
-      "原始錄音正在清除，但主機暫時刪不掉，Haven 會稍後自動重試。");
+    state = "清除失敗，稍後自動重試";
+    cls = " problem";
+    details = ["原始錄音正在清除，但主機暫時刪不掉，Haven 會稍後自動重試。"];
   } else if (r.audio_status === "available" || r.audio_status === "failed" || r.audio_status === "processing") {
     const left = r.audio_hours_left;
+    state = r.audio_status === "processing" ? "處理中" : `可回放（剩 ${left == null ? "—" : left} 小時）`;
     const btn = el("button", { type: "button", class: "confirm", id: "audio-delete-btn", onclick: () => deleteAudio(btn) }, "刪除原始錄音");
-    notice = el("div", { class: "audio-notice", id: "audio-notice", role: "status" },
-      el("span", {}, `主機保留著原始錄音，供核對逐字稿；${r.signed ? "" : "確認後會自動刪除；"}原音剩餘 ${left == null ? "—" : left} 小時（${fmtAudioTime(r.audio_expires_at)} 到期後刪除）。`),
-      r.audio_status === "processing" ? null : btn);
+    details = [el("span", {}, `主機保留著原始錄音，供核對逐字稿；${r.signed ? "" : "確認後會自動刪除；"}原音剩餘 ${left == null ? "—" : left} 小時（${fmtAudioTime(r.audio_expires_at)} 到期後刪除）。`),
+      r.audio_status === "processing" ? null : btn];
   }
-  if (notice) box.querySelector("h3").after(notice);
+  if (!state) return;
+  const notice = el("details", { class: `audio-notice${cls}`, id: "audio-notice", open: wasOpen },
+    el("summary", { role: "status" }, `原始錄音：${state}`),
+    el("div", { class: "audio-details" }, details));
+  box.querySelector("h3").after(notice);
 }
 
 async function deleteAudio(btn) {

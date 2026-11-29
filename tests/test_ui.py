@@ -71,6 +71,13 @@ class SourceTest(unittest.TestCase):
         self.assertRegex(HTML, r'name="checked" required')
         self.assertIn('dateStyle: "long"', JS)
 
+    def test_sign_out_only_saves_the_draft(self):  # ticket 09
+        body = JS[JS.index("async function signOut"):]
+        body = body[:body.index("\n}\n")]
+        self.assertNotIn("reverify", body)
+        self.assertIn("saveDraftOnly", body)
+        self.assertIn("verify: false", JS)
+
     def test_api_paths_are_encoded(self):  # SEC-18
         for m in re.finditer(r"`/api/[^`]*\$\{([^}]+)\}", JS):
             self.assertTrue(m.group(1).startswith("encodeURIComponent(") or m.group(1) == "q", m.group(0))
@@ -107,6 +114,91 @@ class SourceTest(unittest.TestCase):
             self.assertNotIn(old, JS + HTML, old)
         for new in ("保留此句（我已核對）", "示範：插入捏造句", "載入逐字稿", "真實個案資料", "跳到下一句待處理", "＋ 新增句子", "刪除這一句"):
             self.assertIn(new, JS + HTML, new)
+
+
+class UxRound1SourceTest(unittest.TestCase):
+    """UX round 1 (2026-11-29 developer feedback): plain wording and the review-page layout."""
+
+    def test_01_citations_sit_below_a_full_width_sentence(self):
+        self.assertNotIn(".sentence .side", CSS)  # the column that squeezed the sentence
+        self.assertRegex(CSS, r"\.sentence \.meta-row \{[^}]*flex-wrap: wrap")
+        self.assertIn("function evidenceRanges(", JS)
+        self.assertIn("function citationPeek(", JS)
+        self.assertNotIn('`#${s.evidence.join(", #")}`', JS)  # one long list of numbers
+
+    def test_01_plain_wording(self):
+        ui = JS + HTML
+        for old in ("逐字稿 Transcript", '"Transcript"', "未能證實", "已確認紀錄（", "更正請另寫補充說明", '"支持不足"'):
+            self.assertNotIn(old, ui, old)
+        for new in ("來源不足", "找不到來源", "逐字稿內容不足以支持此句", "找不到對應的逐字稿來源",
+                    "已確認的會談紀錄", "會後口述紀錄", "新增補充紀錄"):
+            self.assertIn(new, ui, new)
+
+    def test_02_guessed_speaker_is_said_once_and_kept_in_one_step(self):
+        from haven.agents.verifier import SPEAKER_GUESSED
+        self.assertIn(f'const SPEAKER_GUESSED_REASON = "{SPEAKER_GUESSED}";', JS)  # the page matches the server's words
+        self.assertIn('id: "speaker-banner"', JS)
+        self.assertIn("/keep-speaker-guessed`", JS)
+        self.assertIn("一次保留這", JS)
+        self.assertNotIn("已由您確認保留。原因：", JS)  # the long text on every kept sentence
+
+    def test_03_header_says_local_processing_and_details_open_on_click(self):
+        self.assertNotIn("目前引擎：", JS)
+        self.assertNotIn('class: `pill ${s.refused_connections', JS)  # no longer a pill in the header
+        self.assertIn('el("details", { class: `sysinfo', JS)
+        self.assertIn("本機處理 ✓", JS)
+        sysinfo = JS.split("function renderSysInfo()")[1].split("\nfunction ")[0]
+        for shown in ("模型端點", "轉寫端點", "已拒絕的非本機連線", "engineName(session.engine)", "timings_ms"):
+            self.assertIn(shown, sysinfo, shown)  # still reachable (AC-12: the model name)
+        self.assertIn('"AI 本機處理"', JS)
+        self.assertNotIn('class: "timings"', JS.split("function renderSession(")[1].split("\nfunction ")[0])
+
+    def test_04_audio_bar_privacy_line_and_one_primary_action(self):
+        audio = (REPO / "web" / "audio.js").read_text(encoding="utf-8")
+        self.assertIn('el("details", { class: `audio-notice', audio)
+        for state in ("可回放", "已清除", "清除失敗"):
+            self.assertIn(state, audio, state)
+        self.assertIn('<footer class="privacy-note">機密個案資料，請勿未經授權分享。</footer>', HTML)
+        self.assertNotIn(".sim-note.real", CSS)  # the red box
+        self.assertNotIn("sim-badge.real", CSS)
+        export = (REPO / "web" / "export.js").read_text(encoding="utf-8")
+        self.assertIn('download("md", "匯出紀錄（Markdown）", true)', export)  # the confirmed page's one primary button
+        review = JS.split("function renderSession(")[1].split("\nfunction ")[0]
+        self.assertEqual(review.count('class: "primary"'), 1)  # 核對完成，確認紀錄
+
+    def test_05_upload_area_says_what_the_server_accepts(self):
+        from haven import server
+        zone = HTML.split('class="dz-formats">')[1].split("</p>")[0]
+        listed = set(re.findall(r"[a-z0-9]+", zone.split("，")[0]))
+        self.assertEqual({f".{x}" for x in listed}, server.AUDIO_SUFFIXES)
+        self.assertIn(f"{server.MAX_UPLOAD // (1024 * 1024)} MB", zone)
+        self.assertIn('<button type="button" class="primary dz-pick">上傳晤談錄音</button>', HTML)
+        self.assertIn('<button type="button" class="dz-record">開始錄音</button>', HTML)
+        self.assertNotIn('class="primary record-start"', HTML)
+        self.assertIn('upForm.audio.files = e.dataTransfer.files', JS)  # a dropped file goes into the same form
+
+    def test_05_empty_states_say_what_to_do_next(self):
+        self.assertIn("這位個案還沒有會談。", HTML)
+        self.assertIn("您目前還沒有個案。", JS)
+        self.assertIn("第一次審閱紀錄草稿？", JS)
+
+    def test_06_therapist_can_add_a_client_from_the_list(self):
+        self.assertIn('id="new-client-btn"', HTML)
+        self.assertIn('<dialog id="client-dialog"', HTML)
+        self.assertIn('post("/api/clients", body)', JS)
+        new_client = JS.split("function openNewClient()")[1].split("function markActive(")[0]
+        self.assertNotIn("therapist_user", new_client)  # the page never names an owner; the server decides
+        self.assertNotIn("username", new_client)
+        self.assertIn("openClient(r.client.id)", JS)  # straight to the new client
+
+    def test_07_sessions_have_names_that_can_be_changed_in_place(self):
+        self.assertIn("function sessionName(m)", JS)
+        self.assertIn("/title`", JS)
+        self.assertIn("function renameInPlace(", JS)
+        self.assertNotIn("次會談・${r.date}", JS)  # the heading uses the name
+
+    def test_03_password_field_looks_like_the_username_field(self):
+        self.assertIn("input[type=text], input[type=password], textarea {", CSS)
 
 
 class DemoWalkthroughTest(ServerCase, unittest.TestCase):

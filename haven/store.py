@@ -29,6 +29,8 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS results (session_id TEXT PRIMARY KEY, payload TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS signed_notes (session_id TEXT PRIMARY KEY, note TEXT NOT NULL, signed_by TEXT NOT NULL, signed_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL);
+-- audit_rows() and the record-access log look rows up by action (idempotent: runs on every start).
+CREATE INDEX IF NOT EXISTS audit_by_action ON audit_log (action, id);
 CREATE TABLE IF NOT EXISTS addenda (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, text TEXT NOT NULL, author TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS verdicts (
     session_id TEXT NOT NULL, transcript_sha256 TEXT NOT NULL, verifier_version TEXT NOT NULL,
@@ -57,6 +59,8 @@ CREATE TABLE IF NOT EXISTS audio_assets (
     cleanup_attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT,
     deleted_at TEXT, delete_reason TEXT, last_attempt_at TEXT);
 CREATE INDEX IF NOT EXISTS audio_by_session ON audio_assets (session_id);
+-- A session's display name (haven/session_title.py), sealed like the drafts.
+CREATE TABLE IF NOT EXISTS session_titles (session_id TEXT PRIMARY KEY, title TEXT NOT NULL, updated_at TEXT NOT NULL);
 """
 # Columns added to signed_notes after the first release; older databases get them on first use.
 _SIGNED_COLUMNS = ("transcript_sha256", "note_sha256", "verifier_version")
@@ -285,6 +289,17 @@ def audit_rows(action: str, limit: int = 500) -> list[dict]:
     """The latest rows of one kind, newest first."""
     with connect() as c:
         rows = c.execute("SELECT ts, detail FROM audit_log WHERE action = ? ORDER BY id DESC LIMIT ?", (action, limit)).fetchall()
+    return [{"ts": r[0], "detail": r[1]} for r in rows]
+
+
+def record_access_rows(client_id: str, limit: int = 500) -> list[dict]:
+    """record_access rows about one client, newest first. The detail starts with the
+    client id, after the signed-in user's ``[name] `` when there is one; filtering in SQL
+    keeps the page from reading every admin access of every client."""
+    with connect() as c:
+        rows = c.execute("SELECT ts, detail FROM audit_log WHERE action = 'record_access' "
+                         "AND (detail LIKE ? OR detail LIKE ?) ORDER BY id DESC LIMIT ?",
+                         (f"{client_id} reason=%", f"[%] {client_id} reason=%", limit)).fetchall()
     return [{"ts": r[0], "detail": r[1]} for r in rows]
 
 

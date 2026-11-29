@@ -40,7 +40,7 @@ function exportBox(r) {
       done ? `（${fmtDateTime(done.archived_at)}${done.archive_ref ? `・編號 ${done.archive_ref}` : ""}）` : "");
     ref.disabled = archive.disabled = state !== "downloaded";
   };
-  const download = (fmt, label) => el("button", { type: "button", onclick: (e) => busy(e.currentTarget, "匯出中", async () => {
+  const download = (fmt, label, primary) => el("button", { type: "button", class: primary ? "primary" : null, onclick: (e) => busy(e.currentTarget, "匯出中", async () => {
     try {
       const id = await downloadExport(r.session_id, fmt);
       const now = await api(`/api/sessions/${encodeURIComponent(r.session_id)}`);
@@ -66,6 +66,6 @@ function exportBox(r) {
   draw();
   return el("div", { class: "export-box" },
     el("div", { class: "meta" }, "匯出（不含逐字稿，含確認者、時間、紀錄雜湊與「AI 輔助產生、心理師確認」聲明）"),
-    el("div", { class: "export-actions" }, download("md", "匯出 Markdown"), download("txt", "匯出純文字"), ref, archive),
+    el("div", { class: "export-actions" }, download("md", "匯出紀錄（Markdown）", true), download("txt", "匯出純文字"), ref, archive),
     status);
 }
