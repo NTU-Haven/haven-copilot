@@ -593,6 +593,12 @@ class Handler(BaseHTTPRequestHandler):
             sid = _session_id(parts[2])
             _my_session(sid)
             return self._export(sid, query)
+        if len(parts) == 4 and parts[1] == "sessions" and parts[3] == "versions":
+            sid = _session_id(parts[2])
+            _my_session(sid)
+            _transcript(sid)  # an unknown session is a 404 even with no accounts
+            store.audit("read_versions", sid)
+            return self._json({"versions": regenerate.previous_versions(store.get_result(sid))})
         if len(parts) == 3 and parts[1] == "sessions":
             sid = _session_id(parts[2])
             _my_session(sid)

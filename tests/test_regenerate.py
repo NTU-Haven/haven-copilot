@@ -96,6 +96,64 @@ class RegenerateGuardTest(ServerCase, unittest.TestCase):
         self.assertIn("第 4 版", texts[-1])
         self.assertNotIn("第 0 版", "".join(texts))
 
+    def versions(self, sid):
+        return self.call(f"/api/sessions/{sid}/versions")
+
+    def test_versions_empty_when_there_are_none(self):
+        self.open("C001-S70")
+        status, out = self.versions("C001-S70")
+        self.assertEqual((status, out), (200, {"versions": []}))
+        self.assertEqual(self.versions("C001-S98")[0], 404)
+
+    def test_versions_list_the_old_draft_and_a_read_changes_nothing(self):
+        view = self.open("C001-S71")
+        saved = self.edit_draft("C001-S71", view)
+        before = store.get_result("C001-S71")["note"]
+        status, r = self.process("C001-S71", saved["revision"], discard_edits=True)
+        self.assertEqual(status, 200, r)
+        stored = store.get_result("C001-S71")
+        status, out = self.versions("C001-S71")
+        self.assertEqual(status, 200, out)
+        self.assertEqual(len(out["versions"]), 1)
+        v = out["versions"][0]
+        self.assertEqual(v["note"], before)
+        self.assertEqual(v["revision"], saved["revision"])
+        self.assertTrue(v["superseded_at"])
+        self.assertEqual(v["template"], before["template"])
+        self.assertEqual(v["sentences"], sum(1 for items in before["sections"].values() for s in items if s["text"].strip()))
+        self.versions("C001-S71")
+        self.assertEqual(store.get_result("C001-S71"), stored)  # revision and everything else unchanged
+        self.assertEqual(store.get_result("C001-S71")["revision"], r["revision"])
+
+    def test_versions_are_newest_first_and_at_most_three(self):
+        view = self.open("C001-S72")
+        rev = view["revision"]
+        for i in range(5):
+            saved = self.edit_draft("C001-S72", {"note": store.get_result("C001-S72")["note"], "revision": rev}, f"第 {i} 版自己寫的句子。")
+            status, r = self.process("C001-S72", saved["revision"], discard_edits=True)
+            rev = r["revision"]
+        status, out = self.versions("C001-S72")
+        self.assertEqual(len(out["versions"]), 3)
+        texts = [json.dumps(v["note"], ensure_ascii=False) for v in out["versions"]]
+        self.assertIn("第 4 版", texts[0])
+        self.assertIn("第 2 版", texts[2])
+
+    def test_versions_work_on_a_signed_session_and_need_the_header(self):
+        view = self.open("C001-S73")
+        saved = self.edit_draft("C001-S73", view)
+        self.process("C001-S73", saved["revision"], discard_edits=True)
+        _, now = self.call("/api/sessions/C001-S73")
+        status, sig = self.call("/api/sessions/C001-S73/sign", {"signed_by": "王心理師", "note": plain(now), "base_revision": now["revision"]})
+        self.assertEqual(status, 200, sig)
+        status, out = self.versions("C001-S73")
+        self.assertEqual((status, len(out["versions"])), (200, 1))
+        import urllib.error
+        import urllib.request
+        with self.assertRaises(urllib.error.HTTPError) as cm:
+            urllib.request.urlopen(urllib.request.Request(self.base + "/api/sessions/C001-S73/versions"))
+        self.assertEqual(cm.exception.code, 403)
+        cm.exception.close()
+
     def test_origin_is_computed_by_the_server(self):
         view = self.open("C001-S35")
         first = view["note"]["sections"]["S"][0]
