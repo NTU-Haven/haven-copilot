@@ -103,9 +103,9 @@ python3 -c "import sqlite3; c=sqlite3.connect('data/haven.db'); print(c.execute(
 ### 結果
 
 ```
-日期／commit：
-登出是否立刻完成：
-稽核紀錄（步驟 3）：
-重新驗證次數 前／後：
-備註：
+日期／commit：2026-11-29，claude/mvp-impl-d69963 @ 3b37a86（B70，jupyter-server-proxy）
+登出是否立刻完成：✓（使用者回報）
+稽核紀錄（步驟 3）：✓ 使用者回報正常（指令輸出沒有貼回，未另外核對）
+重新驗證次數 前／後：✓ 使用者回報有增加（數字未貼回）
+備註：改過的句子重新登入後仍在，打開會談時重新驗證。
 ```
