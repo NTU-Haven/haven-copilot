@@ -109,6 +109,25 @@ class SourceTest(unittest.TestCase):
             self.assertIn(new, JS + HTML, new)
 
 
+class UxRound1SourceTest(unittest.TestCase):
+    """UX round 1 (2026-11-29 developer feedback): plain wording and the review-page layout."""
+
+    def test_01_citations_sit_below_a_full_width_sentence(self):
+        self.assertNotIn(".sentence .side", CSS)  # the column that squeezed the sentence
+        self.assertRegex(CSS, r"\.sentence \.meta-row \{[^}]*flex-wrap: wrap")
+        self.assertIn("function evidenceRanges(", JS)
+        self.assertIn("function citationPeek(", JS)
+        self.assertNotIn('`#${s.evidence.join(", #")}`', JS)  # one long list of numbers
+
+    def test_01_plain_wording(self):
+        ui = JS + HTML
+        for old in ("逐字稿 Transcript", '"Transcript"', "未能證實", "已確認紀錄（", "更正請另寫補充說明", '"支持不足"'):
+            self.assertNotIn(old, ui, old)
+        for new in ("來源不足", "找不到來源", "逐字稿內容不足以支持此句", "找不到對應的逐字稿來源",
+                    "已確認的會談紀錄", "會後口述紀錄", "新增補充紀錄"):
+            self.assertIn(new, ui, new)
+
+
 class DemoWalkthroughTest(ServerCase, unittest.TestCase):
     """6.1: UX-1, UX-I3, UX-I9. The README demo, start to finish, in demo mode."""
 

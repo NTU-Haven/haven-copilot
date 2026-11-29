@@ -30,13 +30,18 @@ const LEVEL_SHORT = { critical: "優先確認", high: "高關注", review: "需�
 // Every state has a mark and words, so it never depends on colour alone.
 const STATES = {
   supported: { mark: "✓", name: "有逐字稿支持" },
-  weak: { mark: "！", name: "支持不足" },
-  unsupported: { mark: "✗", name: "未能證實" },
+  weak: { mark: "！", name: "來源不足" },
+  unsupported: { mark: "✗", name: "找不到來源" },
   unchecked: { mark: "？", name: "尚未驗證" },
   dirty: { mark: "✎", name: "已修改，尚未驗證" },
   confirmed: { mark: "✓", name: "已由您確認保留" },
   measure: { mark: "＃", name: "量表分數（系統填入）" },
   therapist: { mark: "✎", name: "心理師自行撰寫（無逐字稿引用）" },
+};
+// The long form of a short status label, shown as its tooltip (UX round 1).
+const STATE_TIPS = {
+  weak: "逐字稿內容不足以支持此句",
+  unsupported: "找不到對應的逐字稿來源",
 };
 const AGENT_NAMES = { asr: "載入逐字稿", writer: "撰寫", verifier: "查核", risk: "風險", outcome: "成效" };
 const SHOWN_PER_GROUP = 3;
@@ -851,8 +856,42 @@ function stateName(s, state) {
 }
 
 function badge(s, state) {
-  return el("span", { class: "st", title: stateName(s, state) },
+  const tip = STATE_TIPS[state] && stateName(s, state) === STATES[state].name ? `${STATES[state].name}：${STATE_TIPS[state]}` : stateName(s, state);
+  return el("span", { class: "st", title: tip },
     el("span", { "aria-hidden": "true" }, STATES[state].mark), el("span", { class: "st-name" }, stateName(s, state)));
+}
+
+// Consecutive citations read as one range (#69–#78); a gap starts a new one (#3、#5).
+function evidenceRanges(ids) {
+  const sorted = [...new Set((ids || []).map(Number))].filter(Number.isFinite).sort((a, b) => a - b);
+  const out = [];
+  for (const id of sorted) {
+    const last = out[out.length - 1];
+    if (last && id === last[last.length - 1] + 1) last.push(id);
+    else out.push([id]);
+  }
+  return out;
+}
+
+function rangeLabel(ids) {
+  return ids.length > 1 ? `#${ids[0]}–#${ids[ids.length - 1]}` : `#${ids[0]}`;
+}
+
+// A citation opens the cited lines under the sentence (and marks them in the transcript).
+// A second click on the same range closes it.
+function citationPeek(row, ids, btn) {
+  const open = row.querySelector(".ev-peek");
+  const same = open && open.getAttribute("data-ids") === ids.join(",");
+  if (open) open.remove();
+  row.querySelectorAll("button.ev").forEach((b) => b.setAttribute("aria-expanded", "false"));
+  highlight(ids);
+  if (same) return;
+  const lines = ((session && session.transcript) || []).filter((t) => ids.includes(Number(t.id)));
+  btn.setAttribute("aria-expanded", "true");
+  row.querySelector(".body").append(el("div", { class: "ev-peek", "data-ids": ids.join(","), role: "group", "aria-label": `引用的逐字稿 ${rangeLabel(ids)}` },
+    lines.length ? lines.map((t) => el("div", { class: "ev-line" },
+      el("span", { class: "t" }, `#${t.id}`), el("span", { class: "who" }, speakerName(t)), el("span", { class: "said" }, t.text)))
+      : el("div", { class: "ev-line" }, "逐字稿裡找不到這幾段。")));
 }
 
 function sentenceRow(sectionKey, s) {
@@ -880,21 +919,27 @@ function sentenceRow(sectionKey, s) {
     state === "confirmed" ? `已由您確認保留。原因：${s.reason}` : s.reason,
     state === "confirmed" && (locked ? s.keep_reason : keepReasons.get(s.key))
       ? el("div", {}, `依據：${locked ? s.keep_reason : keepReasons.get(s.key)}`) : null,
-    state === "confirmed" || locked || isPlaceholder(s.text) ? null
-      : el("button", { type: "button", class: "confirm", onclick: () => keep(s) },
-        (s.evidence || []).length ? "保留此句（我已核對）" : "保留此句（寫下依據）"),
   ) : null;
+  const keepBtn = flagged && state !== "confirmed" && !locked && !isPlaceholder(s.text)
+    ? el("button", { type: "button", class: "confirm", onclick: () => keep(s) },
+      (s.evidence || []).length ? "保留此句（我已核對）" : "保留此句（寫下依據）") : null;
+  // The sentence takes the full width; citations and actions sit on one line below it and wrap.
+  const cites = isMeasure ? el("span", { class: "ev-none" }, "量表")
+    : (s.evidence || []).length
+      ? evidenceRanges(s.evidence).map((ids) => el("button", {
+        type: "button", class: "ev", "aria-expanded": "false", title: "展開引用的逐字稿段落",
+        onclick: (e) => citationPeek(row, ids, e.currentTarget),
+      }, rangeLabel(ids)))
+      : el("span", { class: "ev-none" }, "無引用");
   row.append(
     badge(s, state),
     el("div", { class: "body" }, txt, reason,
       state === "dirty" ? el("div", { class: "reason" }, "這句修改過，離開輸入框後會自動重新驗證。") : null,
-      sourceChangedNote(s)), // web/transcript_edit.js
-    el("div", { class: "side" },
-      isMeasure ? el("span", { class: "ev-none" }, "量表")
-        : (s.evidence || []).length
-          ? el("button", { type: "button", class: "ev", title: "在逐字稿中標出引用的段落", onclick: () => highlight(s.evidence) }, `#${s.evidence.join(", #")}`)
-          : el("span", { class: "ev-none" }, "無引用"),
-      editable ? el("button", { type: "button", class: "del", "aria-label": "刪除這一句", title: "刪除這一句", onclick: () => removeSentence(sectionKey, s) }, "刪除") : null,
+      sourceChangedNote(s), // web/transcript_edit.js
+      el("div", { class: "meta-row" },
+        el("span", { class: "cites" }, cites),
+        el("span", { class: "acts" }, keepBtn,
+          editable ? el("button", { type: "button", class: "del", "aria-label": "刪除這一句", title: "刪除這一句", onclick: () => removeSentence(sectionKey, s) }, "刪除") : null)),
     ),
   );
   return row;
@@ -911,8 +956,8 @@ function onEdit(s, row) {
   if (dirty && !row.classList.contains("dirty")) {
     row.className = "sentence dirty";
     row.querySelector(".st").replaceWith(badge(s, "dirty"));
-    row.querySelectorAll(".reason").forEach((r) => r.remove());
-    row.querySelector(".body").append(el("div", { class: "reason" }, "這句修改過，離開輸入框後會自動重新驗證。"));
+    row.querySelectorAll(".reason, .meta-row .confirm").forEach((r) => r.remove());
+    row.querySelector(".body").insertBefore(el("div", { class: "reason" }, "這句修改過，離開輸入框後會自動重新驗證。"), row.querySelector(".meta-row"));
   }
   row.classList.toggle("blank", !s.text.trim());
   renderSummary();
@@ -1044,13 +1089,13 @@ function renderSummary() {
   const c = counts();
   const counter = document.getElementById("verify-counter");
   const bar = document.getElementById("verify-summary");
-  const who = session.signed ? "已確認紀錄" : "AI 草稿";
+  const who = session.signed ? "已確認的會談紀錄" : "AI 草稿";
   if (counter) {
     put(counter,
       el("span", { class: "n" }, `${who} ${c.total} 句`),
       el("span", { class: "n good" }, `✓ ${c.supported} 句有逐字稿支持`),
-      c.weak ? el("span", { class: "n warn" }, `！ ${c.weak} 句支持不足`) : null,
-      c.unsupported ? el("span", { class: "n bad" }, `✗ ${c.unsupported} 句未能證實`) : null,
+      c.weak ? el("span", { class: "n warn" }, `！ ${c.weak} 句來源不足`) : null,
+      c.unsupported ? el("span", { class: "n bad" }, `✗ ${c.unsupported} 句找不到來源`) : null,
       c.dirty ? el("span", { class: "n" }, `✎ ${c.dirty} 句已修改待驗證`) : null,
       !session.signed && c.blocking ? el("span", { class: "n bad strong" }, `${c.blocking} 句被攔下，擋住確認`) : null,
     );
@@ -1214,7 +1259,7 @@ function renderSession(r, focusSeg) {
 
   const unconfirmed = locked ? [] : r.transcript.filter((s) => s.speaker_source === "model" || s.speaker_source === "none");
   const transcript = el("section", { class: "card transcript", "aria-label": "逐字稿" },
-    el("h3", {}, "逐字稿 ", el("small", { lang: "en" }, "Transcript"), r.input_mode === "recap" ? el("span", { class: "recap-tag" }, " 口述") : null),
+    el("h3", {}, "逐字稿", r.input_mode === "recap" ? el("span", { class: "recap-tag" }, " 會後口述紀錄") : null),
     r.input_mode === "recap" ? el("p", { class: "muted" }, "會後口述：只有心理師一人的聲音，不需要確認說話者。") : null,
     unconfirmed.length ? el("div", { class: "speaker-bar" },
       el("span", {}, `${unconfirmed.length} 段的說話者是推測的。請對照錄音更正，再按確認；確認後${r.risk ? "風險判讀和" : ""}查核會重算。`),
@@ -1233,7 +1278,7 @@ function renderSession(r, focusSeg) {
 
   const notePanel = el("section", { class: `card note-card${locked ? " locked" : ""}`, "aria-label": "會談紀錄" },
     locked
-      ? el("h3", {}, `已確認紀錄（${r.note.template}）`, el("small", {}, "唯讀；更正請另寫補充說明"))
+      ? el("h3", {}, "已確認的會談紀錄", el("small", {}, "唯讀；需要更正時請新增補充紀錄"))
       : el("h3", {}, `紀錄草稿（${r.note.template}）`, el("small", {}, "AI 起草，逐句查核，由心理師修改後確認")),
     locked ? null : templatePicker(r),
     el("div", { class: "counter", id: "verify-counter", role: "status", "aria-live": "polite" }),
@@ -1370,7 +1415,7 @@ function signedBox(r) {
     el("textarea", { name: "text", rows: "2", required: true, maxlength: "4000", placeholder: "補充說明（只能新增，不會改動已確認的紀錄）", "aria-label": "補充說明" }),
     el("input", { type: "text", name: "author", required: true, maxlength: "80", value: me.user ? me.user.display_name : sig.signed_by,
       readOnly: !!me.user, "aria-label": "姓名" }),
-    el("button", { type: "submit" }, "新增補充說明"),
+    el("button", { type: "submit" }, "新增補充紀錄"),
   );
   form.addEventListener("submit", async (e) => {
     e.preventDefault();

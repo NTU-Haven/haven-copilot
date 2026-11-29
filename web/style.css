@@ -223,7 +223,15 @@ button.add, .sentence .confirm, .sentence .del, button.ev, .gate-item button { f
 .sentence .txt:empty::before { content: attr(data-placeholder); color: var(--muted); }
 .sentence .txt:focus { background: var(--panel); box-shadow: 0 0 0 2px var(--accent); }
 .sentence .reason { font-size: .82rem; color: var(--ink); margin-top: 2px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.sentence .side { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; flex: 0 0 auto; }
+/* UX round 1: the sentence has the full width; citations and actions wrap on a line below it. */
+.sentence .meta-row { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 4px; }
+.sentence .cites { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.sentence .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.sentence button.ev { white-space: nowrap; }
+.sentence button.ev[aria-expanded="true"] { background: var(--accent-soft); }
+.ev-peek { margin-top: 4px; border-left: 3px solid var(--accent); background: var(--panel); border-radius: 4px; padding: 4px 8px; font-size: .86rem; }
+.ev-line { display: grid; grid-template-columns: 3rem 4.5rem minmax(0, 1fr); gap: 6px; padding: 2px 0; }
+.ev-line .t, .ev-line .who { color: var(--muted); font-size: .8rem; }
 .sentence .ev-none { font-size: .78rem; color: var(--muted); white-space: nowrap; }
 .sentence.supported { border-left-color: var(--good); }
 .sentence.supported .st { color: var(--good); }
