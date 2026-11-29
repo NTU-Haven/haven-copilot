@@ -189,6 +189,12 @@ function fmtTime(sec) {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
+// What the page says made a draft: the model's name stays in the system info (AC-12).
+function engineLabel(engine) {
+  if (!engine || engine === "rule-based demo" || engine.startsWith("規則引擎")) return engineName(engine);
+  return "AI 本機處理";
+}
+
 function engineName(engine) {
   if (!engine || engine === "rule-based demo") return "規則引擎（未連接語言模型）";
   if (engine.startsWith("規則引擎")) return engine;
@@ -233,6 +239,7 @@ function showLogin(note) {
   document.getElementById("main").replaceChildren();
   document.getElementById("client-list").replaceChildren();
   session = null;
+  renderSysInfo();
   edited = false;
   if (note) document.getElementById("login-note").textContent = note;
   document.querySelector("#login-form [name=username]").focus();
@@ -275,6 +282,7 @@ const ROLE_NAMES = { therapist: "心理師", admin: "管理者" };
 async function openAdmin(message) {
   const my = ++nav;
   session = null;
+  renderSysInfo();
   edited = false;
   currentClient = null;
   markActive(null);
@@ -456,23 +464,45 @@ async function loadStatus() {
     return;
   }
   serverStatus = s;
-  // Each pill states what the server looked up just now; none is a fixed number.
+  renderSysInfo();
+}
+
+// The header says only whether processing stays on this machine; the technical details
+// (endpoints, refused connections, model name, step timings) open on a click.
+function renderSysInfo() {
+  const box = document.getElementById("status");
+  const s = serverStatus;
+  if (!box || !s) return;
   const where = (e) => !e.local ? "不是本機或區域網路位址" : e.loopback ? "本機" : "診所區域網路";
   const host = (e) => { try { return new URL(e.url).host; } catch (err) { return e.url; } };
-  const pills = [];
+  const ok = (!s.llm || s.llm.local) && (!s.asr || s.asr.local) && !s.refused_connections;
+  const open = box.querySelector("details.sysinfo");
+  const rows = [];
+  // Each line states what the server looked up just now; none is a fixed number.
   if (s.llm) {
-    pills.push(el("span", { class: `pill ${s.llm.local ? "good" : "bad"}`, title: `目前解析到：${s.llm.addresses.join("、") || "無"}` },
+    rows.push(el("li", { class: s.llm.local ? "" : "bad", title: `目前解析到：${s.llm.addresses.join("、") || "無"}` },
       `模型端點 ${host(s.llm)}（${where(s.llm)}）`));
   }
   if (s.asr) {
-    pills.push(el("span", { class: `pill ${s.asr.local ? "good" : "bad"}`, title: `目前解析到：${s.asr.addresses.join("、") || "無"}` },
+    rows.push(el("li", { class: s.asr.local ? "" : "bad", title: `目前解析到：${s.asr.addresses.join("、") || "無"}` },
       `轉寫端點 ${host(s.asr)}（${where(s.asr)}）`));
   }
-  pills.push(el("span", { class: `pill ${s.refused_connections ? "bad" : ""}`,
+  rows.push(el("li", { class: s.refused_connections ? "bad" : "",
     title: "Haven 自己的端點檢查擋下的連線次數（啟動至今）。這不是封包側錄；模型伺服器本身連到哪裡，Haven 看不到。" },
-    `已拒絕的非本機連線：${s.refused_connections} 次`));
-  pills.push(el("span", { class: "pill" }, `目前引擎：${engineName(s.engine)}`));
-  box.replaceChildren(...pills);
+  `已拒絕的非本機連線：${s.refused_connections} 次`));
+  rows.push(el("li", {}, `目前設定的模型：${engineName(s.engine)}`));
+  if (session) {
+    rows.push(el("li", { class: "sysinfo-head" }, `這次會談（${session.session_id}）`));
+    rows.push(el("li", {}, `草稿由${engineName(session.engine)}產生`));
+    const t = Object.entries(session.timings_ms || {});
+    if (t.length) {
+      rows.push(el("li", { class: "timings", title: "各步驟花的時間。「載入逐字稿」是讀取已存的逐字稿，不是語音轉寫的時間。" },
+        t.map(([k, v]) => el("span", {}, `${AGENT_NAMES[k] || k} ${v >= 1000 ? `${(v / 1000).toFixed(1)} 秒` : `${v} 毫秒`}`))));
+    }
+  }
+  box.replaceChildren(el("details", { class: `sysinfo${ok ? "" : " warn"}`, open: open && open.open },
+    el("summary", { title: "點開看系統資訊" }, ok ? "本機處理 ✓" : "本機處理 ⚠ 請點開查看"),
+    el("ul", { class: "sysinfo-list" }, rows)));
 }
 
 async function loadClients() {
@@ -556,6 +586,7 @@ function sessionLabel(m) {
 async function openClient(id) {
   const my = ++nav;
   session = null;
+  renderSysInfo();
   edited = false;
   currentClient = id;
   markActive(id);
@@ -1317,6 +1348,7 @@ function riskPanel(risk) {
 
 function renderSession(r, focusSeg) {
   session = r;
+  renderSysInfo();
   currentClient = r.client_id;
   markActive(r.client_id);
   confirmed.clear(); // confirmations belong to one note
@@ -1390,13 +1422,11 @@ function renderSession(r, focusSeg) {
         `${r.client_alias || r.client_id}・第 ${r.session_no} 次會談・${r.date}`,
         el("span", { class: `sim-badge${r.simulated === false ? " real" : ""}` }, r.simulated === false ? "真實個案資料" : "模擬會談")),
       el("div", { class: "engine-line" },
-        `${r.session_id}・這份${locked ? "紀錄的草稿" : "草稿"}由${engineName(r.engine)}產生`,
+        `${r.session_id}・這份${locked ? "紀錄的草稿" : "草稿"}由${engineLabel(r.engine)}產生`,
         differs ? `（先前產生的；目前設定的引擎是${engineName(serverStatus.engine)}）` : "",
         differs ? el("button", { type: "button", class: "confirm", onclick: (e) => regenerate(e.currentTarget) }, "用目前的引擎重新產生") : null,
         !locked && r.draft_saved_at ? el("button", { type: "button", class: "confirm", title: "修改會自動存檔；這顆按鈕捨棄修改", onclick: (e) => restoreDraft(e.currentTarget) }, "還原成 AI 原稿") : null),
     ),
-    el("div", { class: "timings", title: "各步驟花的時間。「載入逐字稿」是讀取已存的逐字稿，不是語音轉寫的時間。" },
-      Object.entries(r.timings_ms || {}).map(([k, v]) => el("span", {}, `${AGENT_NAMES[k] || k} ${v >= 1000 ? `${(v / 1000).toFixed(1)} 秒` : `${v} 毫秒`}`))),
   );
 
   // How the draft was made, when it matters: the model did not answer and the rule engine wrote it.

@@ -135,6 +135,20 @@ class UxRound1SourceTest(unittest.TestCase):
         self.assertIn("一次保留這", JS)
         self.assertNotIn("已由您確認保留。原因：", JS)  # the long text on every kept sentence
 
+    def test_03_header_says_local_processing_and_details_open_on_click(self):
+        self.assertNotIn("目前引擎：", JS)
+        self.assertNotIn('class: `pill ${s.refused_connections', JS)  # no longer a pill in the header
+        self.assertIn('el("details", { class: `sysinfo', JS)
+        self.assertIn("本機處理 ✓", JS)
+        sysinfo = JS.split("function renderSysInfo()")[1].split("\nfunction ")[0]
+        for shown in ("模型端點", "轉寫端點", "已拒絕的非本機連線", "engineName(session.engine)", "timings_ms"):
+            self.assertIn(shown, sysinfo, shown)  # still reachable (AC-12: the model name)
+        self.assertIn('"AI 本機處理"', JS)
+        self.assertNotIn('class: "timings"', JS.split("function renderSession(")[1].split("\nfunction ")[0])
+
+    def test_03_password_field_looks_like_the_username_field(self):
+        self.assertIn("input[type=text], input[type=password], textarea {", CSS)
+
 
 class DemoWalkthroughTest(ServerCase, unittest.TestCase):
     """6.1: UX-1, UX-I3, UX-I9. The README demo, start to finish, in demo mode."""
