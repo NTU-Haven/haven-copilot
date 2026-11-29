@@ -1898,11 +1898,17 @@ function signedBox(r) {
       }
     });
   });
+  // The confirmed block (UX round 2, ticket 02): who and when, the addenda and the export in
+  // view; the hashes, the rules version and the archive number inside 詳細資訊.
+  const details = el("details", { class: "signed-details" }, el("summary", {}, "詳細資訊"),
+    sig.note_sha256 ? el("div", { class: "hashes", title: "確認時由伺服器計算，用來比對紀錄與逐字稿之後有沒有被改動；不是電子簽章" },
+      el("div", {}, `紀錄雜湊 ${sig.note_sha256}`), el("div", {}, `逐字稿雜湊 ${sig.transcript_sha256}`),
+      el("div", {}, `查核規則版本 ${sig.verifier_version}`)) : null);
+  const exportPart = exportBox(r, details); // web/export.js; puts the archive number into details
   return el("div", { class: "signed-box" },
     el("div", { class: "signed" }, `✓ 已由 ${sig.signed_by} 於 ${fmtDateTime(sig.signed_at)} 確認`),
-    sig.note_sha256 ? el("div", { class: "hashes", title: "確認時由伺服器計算，用來比對紀錄與逐字稿之後有沒有被改動；不是電子簽章" },
-      `紀錄雜湊 ${sig.note_sha256.slice(0, 16)}…・逐字稿雜湊 ${sig.transcript_sha256.slice(0, 16)}…・查核規則版本 ${sig.verifier_version}`) : null,
-    list, form, exportBox(r)); // web/export.js
+    el("p", { class: "signed-note" }, "已確認的紀錄不能修改，如需更正請新增補充紀錄。"),
+    list, form, exportPart, details);
 }
 
 // ----- verifying and signing -----

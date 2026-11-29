@@ -210,6 +210,12 @@ button.link { border: 0; background: transparent; color: var(--accent); text-dec
 .version-body { border-left: 3px solid var(--line); padding: 4px 10px; margin: 4px 0; }
 .version-body h6 { margin: 4px 0 2px; font-size: .8rem; color: var(--muted); }
 .version-body ol { margin: 0; padding-left: 1.2rem; }
+.signed-note { margin: 4px 0 8px; font-size: .86rem; color: var(--muted); }
+.signed-details { margin-top: 8px; font-size: .84rem; }
+.signed-details summary { cursor: pointer; color: var(--muted); }
+.signed-details .hashes { font-family: ui-monospace, monospace; word-break: break-all; color: var(--muted); margin: 6px 0; }
+.archive-ref { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+.export-status .link { margin-left: 6px; }
 .priority-box { border: 1px solid var(--line); border-left: 4px solid var(--bad); background: var(--panel); border-radius: 6px; padding: 8px 12px; margin: 6px 0; }
 .priority-box[hidden] { display: none; }
 .priority-box p { margin: 0 0 4px; }

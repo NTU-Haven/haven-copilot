@@ -233,6 +233,17 @@ class UxRound2SourceTest(unittest.TestCase):
         self.assertNotIn("noteFilter", sign)  # the filter never changes what blocks confirming
         self.assertNotIn("noteFilter", JS.split("function notePayload()")[1].split("\n}")[0])  # every sentence is sent
 
+    def test_02_confirmed_block_is_short_and_archive_can_be_undone(self):
+        box = JS.split("function signedBox(r)")[1].split("\n}")[0]
+        shown = box.split("return el(\"div\", { class: \"signed-box\" },")[1]
+        self.assertNotIn("紀錄雜湊", shown)  # inside 詳細資訊, not in view
+        self.assertIn('el("summary", {}, "詳細資訊")', box)
+        self.assertIn("已確認的紀錄不能修改，如需更正請新增補充紀錄。", box)
+        export = (REPO / "web" / "export.js").read_text(encoding="utf-8")
+        self.assertNotIn("匯出（不含逐字稿", export)
+        self.assertIn("/unarchive`", export)
+        self.assertIn('confirm("取消歸檔？', export)
+
     def test_06_regenerate_is_a_link_and_previous_versions_are_read_only(self):
         templates_js = (REPO / "web" / "templates.js").read_text(encoding="utf-8")
         self.assertIn('class: "link"', templates_js)
