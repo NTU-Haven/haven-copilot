@@ -60,6 +60,9 @@ class Field:
     hint: str = ""
     # What the page shows when a generated field has no sentence (None: the usual "no sentences" line).
     empty: str | None = None
+    # A human_only field the therapist may leave empty: it starts with no placeholder and
+    # nothing in it blocks signing (developer feedback, 2026-11-29).
+    optional: bool = False
 
 
 @dataclass(frozen=True)
@@ -82,7 +85,8 @@ class Template:
     def public(self) -> dict:
         """What the browser needs: ids, labels and hints, not the model instructions."""
         return {"id": self.id, "version": self.version, "name": self.name,
-                "fields": [{"key": f.key, "label": f.label, "ai_mode": f.ai_mode, "hint": f.hint, "empty": f.empty} for f in self.fields]}
+                "fields": [{"key": f.key, "label": f.label, "ai_mode": f.ai_mode, "hint": f.hint, "empty": f.empty,
+                            "optional": f.optional} for f in self.fields]}
 
 
 _REGISTRY: dict[str, Template] = {}
@@ -191,8 +195,8 @@ QUAL = register(Template(
               + "只整理說了什麼，保留否定語、時間和主詞；不要評估嚴重程度；沒有提到就留空陣列）",
               fallback="risk", empty="未提及",
               hint="只整理逐字稿裡說到的安全相關內容，不是風險評估；沒有內容時顯示「未提及」。"),
-        Field("FORMULATION", "心理師評估與概念化", "", ai_mode=HUMAN_ONLY,
-              hint="由心理師自行撰寫；不會送給模型。"),
+        Field("FORMULATION", "心理師評估與概念化", "", ai_mode=HUMAN_ONLY, optional=True, empty="未填寫",
+              hint="可由心理師自行撰寫，也可以留空；不會送給模型。"),
         Field("NEXT", "後續計畫", "", ai_mode=HUMAN_ONLY, hint="由心理師自行撰寫；不會送給模型。"),
     ),
 ))

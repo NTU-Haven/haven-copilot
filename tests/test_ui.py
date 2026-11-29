@@ -394,5 +394,36 @@ class ResetBackupNameTest(unittest.TestCase):
             self.assertEqual(len(list(config.DATA_DIR.glob("haven.db-backup-*"))), 3)
 
 
+class Feedback3SourceTest(unittest.TestCase):
+    """Developer feedback 2026-11-29: basis optional, 評估與概念化 optional, the confirm button explains."""
+
+    def test_basis_for_a_kept_sentence_is_optional(self):
+        keep = JS.split("function keep(s) {")[1].split("\nfunction ")[0]
+        self.assertIn("可不填", keep)
+        self.assertIn("}, true);", keep)  # askReason(..., optional)
+        ask = JS.split("function askReason(")[1].split("\nfunction ")[0]
+        self.assertIn("form.reason.required = !optional;", ask)
+        dismiss = JS.split("function dismissCue(u) {")[1].split("\n}")[0]
+        self.assertNotIn("true);", dismiss)  # a risk cue left out still needs a reason
+
+    def test_optional_field_shows_it_may_stay_empty(self):
+        tpl = (REPO / "web" / "templates.js").read_text(encoding="utf-8")
+        self.assertIn("f.optional", tpl)
+        self.assertIn("（可留空）", tpl)
+        self.assertIn("f.optional && !session.signed && isPlaceholder(s.text)", JS)
+
+    def test_confirm_button_says_what_is_missing(self):
+        todo = JS.split("function signTodo() {")[1].split("\n}")[0]
+        for word in ("正在重新查核", "紀錄是空的", "我已依目前逐字稿核對", "還沒重新查核", "需優先核對", "風險線索", "PLACEHOLDER"):
+            self.assertIn(word, todo, word)
+        self.assertIn("return signTodo().length > 0;", JS)
+        self.assertIn("確認紀錄前還要完成 ${todo.length} 項", JS)
+        btn = JS.split("function setSignButton(btn) {")[1].split("\n}")[0]
+        self.assertIn('setAttribute("aria-disabled", "true")', btn)
+        self.assertIn("btn.disabled = false;", btn)  # still focusable: a click explains
+        self.assertNotIn("signBtn.disabled = blocked", JS)
+        self.assertIn('button.primary[aria-disabled="true"]', CSS)
+
+
 if __name__ == "__main__":
     unittest.main()

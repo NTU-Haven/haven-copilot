@@ -14,6 +14,7 @@ function isPlaceholder(text) {
 // (QUAL: 未提及) shows that; everything else keeps the usual line.
 function emptyText(key, locked) {
   const f = templateField(key);
+  if (f && f.optional && f.empty) return locked ? f.empty : `${f.empty}（可留空）`;
   if (f && f.ai_mode === "generate" && f.empty) return f.empty;
   return locked ? "（無）" : "（這一欄目前沒有句子）";
 }

@@ -920,7 +920,9 @@ function markChanged() {
 function adoptNote(note) {
   sentences = {};
   for (const [key, items] of Object.entries(note.sections)) {
-    sentences[key] = items.map((s) => ({ ...s, key: nextKey++, verifiedText: s.text }));
+    const f = templateField(key);
+    const keepIt = (s) => !(f && f.optional && !session.signed && isPlaceholder(s.text)); // the server drops it too
+    sentences[key] = items.filter(keepIt).map((s) => ({ ...s, key: nextKey++, verifiedText: s.text }));
   }
 }
 
@@ -1032,8 +1034,53 @@ function openRiskCues() {
 }
 
 function signBlocked() {
+  return signTodo().length > 0;
+}
+
+// What is left before 確認紀錄, each in words and, where there is one, with a way to get
+// there (developer feedback 2026-11-29: a greyed-out button does not say what is missing).
+// The server checks everything again on signing; this only explains.
+function signTodo() {
+  if (!session || session.signed) return [];
   const c = counts();
-  return verifying || c.dirty > 0 || c.blocking > 0 || openRiskCues().length > 0 || c.total === 0;
+  const out = [];
+  if (verifying) out.push({ text: "正在重新查核，請稍候。" });
+  if (c.total === 0) out.push({ text: "紀錄是空的：請至少寫一句引用逐字稿的紀錄。" });
+  if (session.review_status === "needs_review") {
+    out.push({ text: "逐字稿修改過：對照後按「我已依目前逐字稿核對」。", label: "前往", run: () => focusFirst(".review-banner button") });
+  }
+  if (c.dirty) out.push({ text: `${c.dirty} 句修改過，還沒重新查核。`, label: "重新驗證", run: () => reverify() });
+  const open = allSentences().filter((s) => s.text.trim() && !isDirty(s) && isBlocking(s));
+  for (const [key, items] of Object.entries(sentences)) {
+    const holder = items.find((s) => open.includes(s) && isPlaceholder(s.text));
+    if (holder) {
+      out.push({ text: `「${sectionName(key)}」還是「${PLACEHOLDER}」：請改寫成您的內容，或刪除這一句。`, label: "前往",
+        run: () => focusFirst(`.sentence[data-key="${holder.key}"] button`) });
+    }
+  }
+  const others = open.filter((s) => !isPlaceholder(s.text)).length;
+  if (others) out.push({ text: `${others} 句需優先核對：請修改、刪除，或按「保留此句」。`, label: "跳到下一句", run: () => focusNextPriority() });
+  const cues = openRiskCues().length;
+  if (cues) out.push({ text: `${cues} 則風險線索還沒有寫進紀錄：請補寫，或按「不納入紀錄」並寫理由。`, label: "前往", run: () => focusFirst("#risk-gate button") });
+  return out;
+}
+
+function focusFirst(selector) {
+  const target = document.querySelector(selector);
+  if (!target) return;
+  target.scrollIntoView({ block: "center", behavior: "smooth" });
+  target.focus({ preventScroll: true });
+}
+
+// The confirm button stays focusable while something is missing (aria-disabled, not
+// disabled), so a click or Enter explains instead of doing nothing.
+function setSignButton(btn) {
+  if (!btn || btn.getAttribute("aria-busy") === "true") return;
+  btn.disabled = false;
+  const todo = signTodo();
+  if (todo.length) btn.setAttribute("aria-disabled", "true");
+  else btn.removeAttribute("aria-disabled");
+  btn.title = todo.length ? `還有 ${todo.length} 項要先完成，列在左邊` : "";
 }
 
 // ----- drawing the note -----
@@ -1195,7 +1242,7 @@ function sentenceRow(sectionKey, s) {
     role: editing ? "textbox" : null, "aria-multiline": editing ? "false" : null,
     "aria-label": editing ? `${sectionName(sectionKey)} 的紀錄句子，正在修改` : null,
     "aria-describedby": open ? reasonId : null,
-    "data-placeholder": editing ? "（輸入句子；新句子沒有引用逐字稿，保留時要寫下依據）" : null,
+    "data-placeholder": editing ? "（輸入句子；新句子沒有引用逐字稿，需要按「保留此句」）" : null,
     onpaste: editing ? pastePlain : null,
     onclick: () => highlight(s.evidence),
     oninput: () => onEdit(s, row),
@@ -1215,7 +1262,7 @@ function sentenceRow(sectionKey, s) {
   if (!reason) txt.removeAttribute("aria-describedby");
   const keepBtn = open && !locked && !isPlaceholder(s.text)
     ? el("button", { type: "button", class: "confirm", onclick: () => keep(s) },
-      (s.evidence || []).length ? "保留此句（我已核對）" : "保留此句（寫下依據）") : null;
+      (s.evidence || []).length ? "保留此句（我已核對）" : "保留此句") : null;
   // Citations (the round-1 ranges) open the cited lines; a normal sentence shows them as quiet links.
   const cites = isMeasure ? null
     : (s.evidence || []).length
@@ -1273,14 +1320,15 @@ function keep(s) {
     return;
   }
   if (!(s.evidence || []).length) {
-    askReason("保留沒有引用的句子", `「${s.text.trim()}」`, "這句的依據（例如：會談中觀察到的非語言行為、會談外取得的資訊）。會存進確認紀錄和稽核紀錄。", (reason) => {
-      keepReasons.set(s.key, reason);
+    askReason("保留沒有引用的句子", `「${s.text.trim()}」`, "這句的依據（可不填；例如：會談中觀察到的非語言行為、會談外取得的資訊）。有填寫就會存進確認紀錄和稽核紀錄。", (reason) => {
+      if (reason) keepReasons.set(s.key, reason);
+      else keepReasons.delete(s.key);
       confirmed.add(s.key);
       markChanged();
       renderNote();
       focusNextBlocking(false);
       scheduleVerify(); // saves the working draft
-    });
+    }, true);
     return;
   }
   confirmed.add(s.key);
@@ -1485,20 +1533,24 @@ function renderSummary() {
     setStep(5);
     return;
   }
-  const cues = openRiskCues().length;
-  const parts = [];
-  if (verifying) parts.push("重新驗證中…");
-  if (c.total === 0) parts.push("紀錄是空的，不能確認。");
-  if (c.dirty) parts.push(`有 ${c.dirty} 句修改過，要重新驗證後才能確認。`);
-  if (c.blocking) parts.push(`還差 ${c.blocking} 句：請修改、刪除，或按「保留此句」。`);
-  if (cues) parts.push(`還有 ${cues} 則風險線索沒有寫進紀錄。`);
-  if (!parts.length) parts.push(c.kept ? `可以確認（其中 ${c.kept} 句是您確認保留的標示句）。` : "每一句都通過查核，可以確認。");
-  if (session.draft_saved_at && !edited) parts.push(`（草稿已存檔 ${session.draft_saved_at.slice(11, 16)}）`);
-  bar.textContent = parts.join(" ");
-  const blocked = signBlocked();
-  const signBtn = document.getElementById("sign-btn");
-  if (signBtn && signBtn.getAttribute("aria-busy") !== "true") signBtn.disabled = blocked;
-  setStep(blocked ? 3 : 4);
+  const todo = signTodo();
+  const saved = session.draft_saved_at && !edited ? `（草稿已存檔 ${session.draft_saved_at.slice(11, 16)}）` : "";
+  const sig = todo.map((t) => t.text).join("|") + saved;
+  if (bar.getAttribute("data-sig") !== sig) { // redrawn only when it changes: keeps focus on its buttons
+    bar.setAttribute("data-sig", sig);
+    if (todo.length) {
+      put(bar,
+        el("span", { class: "todo-title" }, `確認紀錄前還要完成 ${todo.length} 項：`),
+        el("ul", { class: "sign-todo" }, todo.map((t) => el("li", {},
+          el("span", {}, t.text),
+          t.run ? el("button", { type: "button", class: "link", onclick: t.run }, t.label) : null))),
+        saved ? el("span", { class: "muted" }, saved) : null);
+    } else {
+      bar.textContent = (c.kept ? `都處理完了，可以確認（其中 ${c.kept} 句是您確認保留的標示句）。` : "每一句都通過查核，可以確認。") + (saved ? ` ${saved}` : "");
+    }
+  }
+  setSignButton(document.getElementById("sign-btn"));
+  setStep(todo.length ? 3 : 4);
 }
 
 // Three numbers, a proportion bar, the per-state counts behind a disclosure, and an
@@ -1589,17 +1641,21 @@ function templateTitle(id) {
 
 // ----- risk panel -----
 
-function askReason(title, quote, label, done) {
+// optional: the text may be left empty (keeping an uncited sentence); a risk cue left out
+// still needs a reason.
+function askReason(title, quote, label, done, optional = false) {
   const dlg = document.getElementById("reason-dialog");
   const form = document.getElementById("reason-form");
   document.getElementById("reason-title").textContent = title;
   document.getElementById("reason-quote").textContent = quote;
   document.getElementById("reason-label").textContent = label;
   form.reason.value = "";
+  form.reason.required = !optional;
+  form.reason.minLength = optional ? 0 : 2;
   form.onsubmit = (e) => {
     e.preventDefault();
     const reason = form.reason.value.trim();
-    if (reason.length < 2) return;
+    if (!optional && reason.length < 2) return;
     dlg.close();
     done(reason);
   };
@@ -1986,8 +2042,11 @@ async function sign() {
   // therapist the same result before a name is asked for.
   syncFromDom();
   if (counts().dirty && !(await reverify())) return;
-  if (signBlocked()) {
-    showMessage("紀錄還不能確認：請先處理標示的句子，以及還沒寫進紀錄的風險線索。", true);
+  const todo = signTodo();
+  if (todo.length) {
+    showMessage(`紀錄還不能確認，還要完成 ${todo.length} 項：${todo.map((t) => t.text).join(" ")}`, true);
+    const first = document.querySelector("#verify-summary .sign-todo button");
+    if (first) first.focus();
     return;
   }
   const dlg = document.getElementById("sign-dialog");
@@ -2042,7 +2101,7 @@ async function sign() {
       }
     } finally {
       signing = false;
-      if (btn && btn.isConnected) btn.disabled = signBlocked();
+      if (btn && btn.isConnected) setSignButton(btn);
     }
   };
   dlg.showModal();

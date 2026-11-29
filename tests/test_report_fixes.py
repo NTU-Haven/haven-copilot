@@ -58,20 +58,31 @@ class UncitedSentenceTest(ServerCase, unittest.TestCase):
         note["sections"]["S"].append(extra)
         return note
 
-    def test_one_click_is_not_enough_for_a_sentence_citing_nothing(self):
-        note = self.note_with("C002-S05", {"text": "個案表示與母親關係良好，最近常一起出遊。", "evidence": [], "confirmed_by_therapist": True})
+    def test_an_unkept_sentence_citing_nothing_blocks(self):
+        note = self.note_with("C002-S05", {"text": "個案表示與母親關係良好，最近常一起出遊。", "evidence": []})
         status, body = self.call("/api/sessions/C002-S05/sign", {"signed_by": "王", "note": note})
         self.assertEqual(status, 409)
         self.assertIn("保留此句", body["message_zh"])
         self.assertNotIn("確認無誤", body["message_zh"])
+        self.assertNotIn("依據", body["message_zh"])
         self.assertIn("個案表示與母親關係良好，最近常一起出遊。", body["blocking"])
+
+    def test_one_click_keeps_a_sentence_citing_nothing(self):
+        """Developer feedback 2026-11-29: the written basis is optional."""
+        note = self.note_with("C002-S05", {"text": "個案表示與母親關係良好，最近常一起出遊。", "evidence": [], "confirmed_by_therapist": True})
+        status, body = self.call("/api/sessions/C002-S05/sign", {"signed_by": "王", "note": note})
+        self.assertEqual(status, 200, body)
+        with sqlite3.connect(config.DB_FILE) as c:
+            rows = c.execute("SELECT detail FROM audit_log WHERE action = 'uncited_sentence_kept'").fetchall()
+        self.assertTrue(any("（未寫依據）" in r[0] for r in rows))
 
 
 
 class UncitedWithBasisTest(UncitedSentenceTest):
     """N8: the written basis lets the sentence through and is kept."""
 
-    test_one_click_is_not_enough_for_a_sentence_citing_nothing = None
+    test_an_unkept_sentence_citing_nothing_blocks = None
+    test_one_click_keeps_a_sentence_citing_nothing = None
     test_basis_is_not_needed_for_a_cited_weak_sentence = None
 
     def test_kept_with_a_written_basis_signs_and_the_basis_is_recorded(self):

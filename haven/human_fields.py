@@ -5,7 +5,8 @@ starts it with one placeholder sentence, 「待心理師填寫」. Two server-si
 follow, both decided from the sentence text and the template, never from a flag
 the browser sends:
 
-1. A sentence whose text is the placeholder cannot be signed. The therapist must
+1. A sentence whose text is the placeholder cannot be signed (an optional field,
+   ``Field.optional``, starts empty instead, and a placeholder left there is dropped). The therapist must
    rewrite or delete it (``placeholders``; the sign route refuses with 409, and
    the verifier shows it as unsupported meanwhile).
 2. A sentence in a human_only field that cites no transcript line is the
@@ -41,13 +42,17 @@ def placeholders(note: Note) -> list[NoteSentence]:
 
 def mark_therapist_authored(note: Note) -> None:
     """Sets ``source="therapist"`` on uncited, non-placeholder sentences of the
-    template's human_only fields (and clears a verdict cached for the text)."""
+    template's human_only fields (and clears a verdict cached for the text). A
+    placeholder left in an optional field (a draft made before it became optional)
+    is dropped: that field may be empty."""
     tpl = templates.find(note.template)
     if tpl is None:
         return
     for f in tpl.fields:
         if f.ai_mode != templates.HUMAN_ONLY:
             continue
+        if f.optional and f.key in note.sections:
+            note.sections[f.key] = [s for s in note.sections[f.key] if not is_placeholder(s.text)]
         for s in note.sections.get(f.key, []):
             if s.source == "measure":
                 continue

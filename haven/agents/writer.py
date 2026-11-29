@@ -281,7 +281,8 @@ class NoteWriter:
             by_id = t.by_id()
             sections[tpl.risk_field].extend(_quote(by_id[i]) for i in sorted(must_have - cited))
         # A human_only field starts with the placeholder; the therapist rewrites or deletes it.
+        # An optional one starts empty.
         for f in tpl.fields:
             if f.ai_mode == templates.HUMAN_ONLY:
-                sections[f.key] = [human_fields.placeholder_sentence()]
+                sections[f.key] = [] if f.optional else [human_fields.placeholder_sentence()]
         return Note(tpl.id, sections, engine=engine, warnings=warnings)

@@ -61,6 +61,8 @@ def sections_for_signing(r, therapist_text=None):
             if human_fields.is_placeholder(text) and therapist_text and k in therapist_text:
                 text = therapist_text[k]
             out[k].append({"text": text, "evidence": s["evidence"], "source": s["source"]})
+        if not items and therapist_text and k in therapist_text:  # an optional field starts empty
+            out[k].append({"text": therapist_text[k], "evidence": [], "source": "transcript"})
     return out
 
 
@@ -93,8 +95,8 @@ class RequestsCarryNoHumanOnlyContentTest(unittest.TestCase):
         for f in QUAL.generated:
             self.assertIn(f.instructions, sent)
         self.assertNotIn("心理師評估與概念化", SYSTEM_PROMPT)
-        # The model filled FORMULATION anyway; that was dropped and the placeholder is there.
-        self.assertEqual([s.text for s in note.sections["FORMULATION"]], [human_fields.PLACEHOLDER])
+        # The model filled FORMULATION anyway; that was dropped. It is optional, so it starts empty.
+        self.assertEqual(note.sections["FORMULATION"], [])
         self.assertEqual([s.text for s in note.sections["NEXT"]], [human_fields.PLACEHOLDER])
         self.assertTrue(note.sections["TOPIC"])
 
@@ -121,9 +123,9 @@ class QualApiTest(ServerCase, unittest.TestCase):
     def test_placeholder_cannot_be_signed_and_a_flag_does_not_help(self):
         sid = "C001-S03"
         r = self.open_qual(sid)
-        for k in ("FORMULATION", "NEXT"):
-            self.assertEqual([s["text"] for s in r["note"]["sections"][k]], [human_fields.PLACEHOLDER])
-            self.assertEqual(r["note"]["sections"][k][0]["status"], "unsupported")
+        self.assertEqual(r["note"]["sections"]["FORMULATION"], [])  # optional: no placeholder
+        self.assertEqual([s["text"] for s in r["note"]["sections"]["NEXT"]], [human_fields.PLACEHOLDER])
+        self.assertEqual(r["note"]["sections"]["NEXT"][0]["status"], "unsupported")
         self.assertFalse(r["verification"]["ready_to_sign"])
         sections = sections_for_signing(r)
         for s in sections["FORMULATION"] + sections["NEXT"]:  # forged confirmations
@@ -189,6 +191,39 @@ class QualApiTest(ServerCase, unittest.TestCase):
             self.assertFalse(any(human_fields.is_placeholder(s["text"]) for s in items))
 
 
+class QualOptionalFormulationTest(ServerCase, unittest.TestCase):
+    """Developer feedback 2026-11-29. These sign, so they have their own data."""
+
+    open_qual = QualApiTest.open_qual
+
+    def test_formulation_may_be_left_empty(self):
+        """Developer feedback 2026-11-29: 心理師評估與概念化 is not required."""
+        sid = "C001-S04"
+        r = self.open_qual(sid)
+        note = {"template": "QUAL", "sections": sections_for_signing(r, {"NEXT": "下週回診追蹤睡眠紀錄。"}), "base_revision": r["revision"]}
+        self.assertEqual(note["sections"]["FORMULATION"], [])
+        status, v = self.call(f"/api/sessions/{sid}/verify", note)
+        self.assertEqual(status, 200, v)
+        self.assertTrue(v["verification"]["ready_to_sign"], v["verification"])
+        note["base_revision"] = v["revision"]
+        status, sig = self.call(f"/api/sessions/{sid}/sign", {"signed_by": "王", "note": note})
+        self.assertEqual(status, 200, sig)
+        self.assertEqual(store.get_signed_note(sid)["sections"]["FORMULATION"], [])
+
+    def test_a_placeholder_left_in_formulation_is_dropped(self):
+        """A draft made before the field became optional still has the placeholder there."""
+        sid = "C001-S03"
+        r = self.open_qual(sid)
+        sections = sections_for_signing(r, {"NEXT": "下週回診追蹤睡眠紀錄。"})
+        sections["FORMULATION"] = [{"text": human_fields.PLACEHOLDER, "evidence": [], "source": "transcript"}]
+        status, v = self.call(f"/api/sessions/{sid}/verify", {"template": "QUAL", "sections": sections, "base_revision": r["revision"]})
+        self.assertEqual(status, 200, v)
+        self.assertEqual(v["note"]["sections"]["FORMULATION"], [])
+        status, sig = self.call(f"/api/sessions/{sid}/sign", {"signed_by": "王", "note": {"template": "QUAL", "sections": sections}, "base_revision": v["revision"]})
+        self.assertEqual(status, 200, sig)
+        self.assertEqual(store.get_signed_note(sid)["sections"]["FORMULATION"], [])
+
+
 class QualWithModelTest(ServerCase, unittest.TestCase):
     """Through the real OpenAI-compatible transport: the draft verifies and signs."""
 
@@ -209,7 +244,7 @@ class QualWithModelTest(ServerCase, unittest.TestCase):
         status, r = self.call(f"/api/sessions/{sid}/process?template=QUAL", {"discard_edits": True})  # earlier tests may have edited it (ticket 07)
         self.assertEqual(status, 200, r)
         self.assertNotIn(human_fields.PLACEHOLDER, json.dumps(FakeChat.bodies, ensure_ascii=False))
-        self.assertEqual([s["text"] for s in r["note"]["sections"]["FORMULATION"]], [human_fields.PLACEHOLDER])
+        self.assertEqual(r["note"]["sections"]["FORMULATION"], [])
         note = {"template": "QUAL", "sections": sections_for_signing(r, {"FORMULATION": "我的評估。", "NEXT": "我的計畫。"}), "base_revision": r["revision"]}
         status, v = self.call(f"/api/sessions/{sid}/verify", note)
         self.assertEqual(status, 200, v)

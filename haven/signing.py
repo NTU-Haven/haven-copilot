@@ -19,7 +19,6 @@ from .models import Note, NoteSentence, Transcript, to_dict
 GATED_LEVELS = ("high", "critical")
 MAX_TEXT = 2000
 MAX_REASON = 500
-MIN_REASON = 2
 
 
 class BadNote(ValueError):
@@ -150,21 +149,14 @@ def parse_dismissals(raw) -> list[dict]:
     return out
 
 
-def needs_reason(s: NoteSentence) -> bool:
-    """A sentence that cites no transcript line is kept only with the therapist's
-    written basis: one click would let a made-up sentence through as easily as
-    the therapist's own observation."""
-    return s.source != "measure" and not s.evidence and len(s.keep_reason) < MIN_REASON
-
-
 def blocking_sentences(note: Note) -> list[NoteSentence]:
     """Sentences that stop signing: unchecked, unsupported, or held for
-    confirmation, unless the therapist confirmed that exact sentence (and, for a
-    sentence with no citation, wrote what it is based on)."""
+    confirmation, unless the therapist confirmed that exact sentence. A kept
+    sentence with no citation may carry the therapist's basis (``keep_reason``);
+    since the third feedback round it is optional (developer feedback, 2026-11-29)."""
     return [s for s in note.sentences()
             if s.status not in ("supported", "weak", "unsupported")
-            or ((s.status == "unsupported" or s.must_confirm) and not s.confirmed_by_therapist)
-            or (s.status == "unsupported" and needs_reason(s))]
+            or ((s.status == "unsupported" or s.must_confirm) and not s.confirmed_by_therapist)]
 
 
 def summarize(note: dict) -> dict:

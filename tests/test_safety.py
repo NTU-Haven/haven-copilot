@@ -124,10 +124,8 @@ class ServerTest(unittest.TestCase):
         # The status sent by the browser is ignored: this sentence is not in the transcript.
         bad = {"S": [{"text": "個案表示與母親關係良好。", "status": "supported", "confirmed_by_therapist": False}]}
         self.assertEqual(self.call("/api/sessions/C002-S05/sign", {"signed_by": "王", "base_revision": base, "note": {"sections": bad}}, h)[0], 409)
-        clicked = {"S": [dict(bad["S"][0], confirmed_by_therapist=True)]}
-        # It cites nothing, so one click is not enough: the therapist writes what it is based on.
-        self.assertEqual(self.call("/api/sessions/C002-S05/sign", {"signed_by": "王", "base_revision": base, "note": {"sections": clicked}}, h)[0], 409)
-        kept = {"S": [dict(clicked["S"][0], keep_reason="會談後個案來訊補充")]}
+        # Kept by the therapist; a written basis is optional (developer feedback 2026-11-29) and recorded when given.
+        kept = {"S": [dict(bad["S"][0], confirmed_by_therapist=True, keep_reason="會談後個案來訊補充")]}
         self.assertEqual(self.call("/api/sessions/C002-S05/sign", {"signed_by": "王", "base_revision": base, "note": {"sections": kept}}, h)[0], 200)
         # A signed note is never overwritten.
         self.assertEqual(self.call("/api/sessions/C002-S05/sign", {"signed_by": "李", "base_revision": base, "note": {"sections": kept}}, h)[0], 409)

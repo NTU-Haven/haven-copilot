@@ -462,3 +462,12 @@ button.rename:hover, button.rename:focus-visible { color: var(--accent); border-
 .sentence button.fix { border-color: var(--accent); color: var(--accent); background: var(--panel); }
 .note-card, .signed-box { font-size: .95rem; }
 .note-card .meta-row, .signed-box .export-actions { gap: 6px 8px; }
+
+/* Developer feedback 2026-11-29: the confirm button says what is missing. It stays
+   focusable (aria-disabled) and the list beside it names each step left. */
+button.primary[aria-disabled="true"] { background: var(--bg); border-color: var(--line); color: var(--muted); font-weight: 600; cursor: not-allowed; }
+#verify-summary { flex: 1 1 320px; }
+#verify-summary .todo-title { display: block; color: var(--attention); }
+.sign-todo { margin: 4px 0 0; padding-left: 1.2em; }
+.sign-todo li { margin: 2px 0; }
+.sign-todo li button.link { margin-left: 6px; }
