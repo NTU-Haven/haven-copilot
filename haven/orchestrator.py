@@ -14,6 +14,7 @@ from .agents.verifier import VERIFIER_VERSION, Verifier
 from .agents.writer import NoteWriter
 from .llm import get_llm
 from .models import Note, NoteSentence, to_dict
+from .timing import OFF
 from .transcript import load_transcript
 
 
@@ -152,43 +153,56 @@ class Orchestrator:
         store.audit("reverify_stored_draft", f"{session_id} verifier={VERIFIER_VERSION}")
         return result
 
-    def sessions_meta(self, client: dict) -> list[dict]:
+    def sessions_meta(self, client: dict, timings=OFF) -> list[dict]:
         """One line per session for the client page: when it was, whether it is
         simulated, and how far its note has got. Read from files and the store only."""
         out = []
         for session_id in client.get("sessions", []):
             try:
-                t = load_transcript(session_id)
+                with timings.step("transcripts"):
+                    t = load_transcript(session_id)
             except (OSError, ValueError, KeyError, TypeError):
                 out.append({"session_id": session_id, "missing": True})
                 continue
-            result = store.get_result(session_id)
+            with timings.step("results"):
+                result = store.get_result(session_id)
+                signed = store.get_signature(session_id) is not None
+                export_status = export.status(session_id)
             out.append({
                 "session_id": session_id, "session_no": t.session_no, "date": t.date, "simulated": t.simulated,
-                "processed": result is not None, "signed": store.get_signature(session_id) is not None,
-                "export_status": export.status(session_id),
+                "processed": result is not None, "signed": signed,
+                "export_status": export_status,
                 "risk_level": (result.get("risk") or {}).get("level") if result and config.CLINICAL_AIDS else None,
             })
         return out
 
-    def brief(self, client_id: str) -> dict:
-        """Pre-session brief: last plan, last risk picture, outcome alerts."""
-        client = get_client(client_id)
+    def brief(self, client_id: str, client: dict | None = None, timings=OFF) -> dict:
+        """Pre-session brief: last plan, last risk picture, outcome alerts.
+        ``client`` is the record the caller already loaded: clients.json is read and
+        decrypted once per request."""
+        if client is None:
+            with timings.step("clients_json"):
+                client = get_client(client_id)
         # Uses stored results only, so opening a client never waits on the model.
         # The newest session may not have a note yet (just uploaded, never opened):
         # the brief then comes from the most recent session that has one, and says so.
         last, not_processed = None, []
         for session_id in reversed(client.get("sessions", [])):
-            last = store.get_result(session_id)
+            with timings.step("results"):
+                last = store.get_result(session_id)
             if last:
                 break
             not_processed.insert(0, session_id)
         plan = []
         if last:
             # Prefer the signed note; otherwise show only sentences the verifier backed.
-            signed = store.get_signed_note(last["session_id"])
+            with timings.step("results"):
+                signed = store.get_signed_note(last["session_id"])
             sections = (signed or last["note"])["sections"]
             plan = [s["text"] for s in sections.get("P", []) if signed or s.get("status") == "supported"]
+        sessions_meta = self.sessions_meta(client, timings)
+        with timings.step("outcome"):
+            outcome = self.outcome.run(client)
         return {
             "client": client,
             "last_session": last and {
@@ -198,7 +212,7 @@ class Orchestrator:
                 "risk_level": (last.get("risk") or {}).get("level") if config.CLINICAL_AIDS else None,
             },
             "plan": plan,
-            "sessions_meta": self.sessions_meta(client),
+            "sessions_meta": sessions_meta,
             # Sessions after ``last_session`` with no note yet; the brief does not cover them.
             "not_processed": not_processed,
             "outcome": self.outcome_report(client),

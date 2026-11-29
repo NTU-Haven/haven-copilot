@@ -29,6 +29,8 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS results (session_id TEXT PRIMARY KEY, payload TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS signed_notes (session_id TEXT PRIMARY KEY, note TEXT NOT NULL, signed_by TEXT NOT NULL, signed_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL);
+-- audit_rows() and the record-access log look rows up by action (idempotent: runs on every start).
+CREATE INDEX IF NOT EXISTS audit_by_action ON audit_log (action, id);
 CREATE TABLE IF NOT EXISTS addenda (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, text TEXT NOT NULL, author TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS verdicts (
     session_id TEXT NOT NULL, transcript_sha256 TEXT NOT NULL, verifier_version TEXT NOT NULL,
@@ -285,6 +287,17 @@ def audit_rows(action: str, limit: int = 500) -> list[dict]:
     """The latest rows of one kind, newest first."""
     with connect() as c:
         rows = c.execute("SELECT ts, detail FROM audit_log WHERE action = ? ORDER BY id DESC LIMIT ?", (action, limit)).fetchall()
+    return [{"ts": r[0], "detail": r[1]} for r in rows]
+
+
+def record_access_rows(client_id: str, limit: int = 500) -> list[dict]:
+    """record_access rows about one client, newest first. The detail starts with the
+    client id, after the signed-in user's ``[name] `` when there is one; filtering in SQL
+    keeps the page from reading every admin access of every client."""
+    with connect() as c:
+        rows = c.execute("SELECT ts, detail FROM audit_log WHERE action = 'record_access' "
+                         "AND (detail LIKE ? OR detail LIKE ?) ORDER BY id DESC LIMIT ?",
+                         (f"{client_id} reason=%", f"[%] {client_id} reason=%", limit)).fetchall()
     return [{"ts": r[0], "detail": r[1]} for r in rows]
 
 
