@@ -109,7 +109,6 @@ input[type=text], input[type=password], textarea {
 .client-btn .sub { display: block; font-size: .82rem; color: var(--muted); font-weight: 400; }
 .badge { font-size: .82rem; padding: 1px 8px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); white-space: nowrap; }
 .sim-note { font-size: .82rem; color: var(--muted); margin-top: 1.5rem; }
-.sim-note.real { color: var(--bad); font-weight: 700; border: 2px solid var(--bad); border-radius: 8px; padding: .4rem .6rem; background: var(--bad-soft); }
 main { padding: 1.25rem; min-width: 0; }
 .empty { color: var(--muted); padding: 2.5rem; text-align: center; }
 .spinner {
@@ -163,7 +162,6 @@ button.link { border: 0; background: transparent; padding: 0; text-align: left; 
 .session-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
 .session-head h2 { margin: 0; font-size: 1.2rem; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .sim-badge { font-size: .8rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
-.sim-badge.real { background: var(--bad-soft); color: var(--bad); border: 1px solid var(--bad); }
 .engine-line { font-size: .82rem; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .timings { display: flex; gap: 6px; flex-wrap: wrap; font-size: .8rem; color: var(--muted); }
 .timings span { border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
@@ -357,6 +355,12 @@ body.signed-out .status { visibility: hidden; }
 
 .audio-notice { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--line, #ccc); border-radius: 6px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .audio-notice.problem { border-color: #b45309; }
+/* UX round 1, ticket 04: the recording's state is one collapsed line. */
+details.audio-notice { display: block; padding: 4px 12px; font-size: .88rem; }
+details.audio-notice summary { cursor: pointer; color: var(--muted); }
+details.audio-notice.problem summary { color: var(--bad); font-weight: 600; }
+details.audio-notice .audio-details { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 6px 0 2px; }
+.privacy-note { text-align: center; font-size: .78rem; color: var(--muted); padding: .6rem 1rem 1rem; }
 
 .input-mode { border: 0; margin: 4px 0; padding: 0; }
 .input-mode legend { font-size: .86rem; color: var(--muted); padding: 0; }

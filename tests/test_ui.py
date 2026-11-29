@@ -146,6 +146,19 @@ class UxRound1SourceTest(unittest.TestCase):
         self.assertIn('"AI 本機處理"', JS)
         self.assertNotIn('class: "timings"', JS.split("function renderSession(")[1].split("\nfunction ")[0])
 
+    def test_04_audio_bar_privacy_line_and_one_primary_action(self):
+        audio = (REPO / "web" / "audio.js").read_text(encoding="utf-8")
+        self.assertIn('el("details", { class: `audio-notice', audio)
+        for state in ("可回放", "已清除", "清除失敗"):
+            self.assertIn(state, audio, state)
+        self.assertIn('<footer class="privacy-note">機密個案資料，請勿未經授權分享。</footer>', HTML)
+        self.assertNotIn(".sim-note.real", CSS)  # the red box
+        self.assertNotIn("sim-badge.real", CSS)
+        export = (REPO / "web" / "export.js").read_text(encoding="utf-8")
+        self.assertIn('download("md", "匯出紀錄（Markdown）", true)', export)  # the confirmed page's one primary button
+        review = JS.split("function renderSession(")[1].split("\nfunction ")[0]
+        self.assertEqual(review.count('class: "primary"'), 1)  # 核對完成，確認紀錄
+
     def test_03_password_field_looks_like_the_username_field(self):
         self.assertIn("input[type=text], input[type=password], textarea {", CSS)
 

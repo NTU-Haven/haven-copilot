@@ -534,8 +534,8 @@ function markActive(id) {
 
 function setSimNote(kind) {
   const box = document.getElementById("sim-note");
-  box.className = `sim-note${kind === "real" ? " real" : ""}`;
-  box.textContent = kind === "real" ? "含真實個案資料：受個人資料保護法保護，請勿外流或截圖分享。"
+  box.className = "sim-note"; // the privacy line at the bottom of every page says the rest
+  box.textContent = kind === "real" ? "真實個案資料。"
     : kind === "simulated" ? "目前顯示的是模擬會談，非真實個案。"
       : "選擇個案後，這裡會顯示資料是模擬會談還是真實個案。";
 }
@@ -1420,7 +1420,7 @@ function renderSession(r, focusSeg) {
       el("button", { type: "button", class: "back", onclick: () => { if (leaveOk()) openClient(r.client_id); } }, "← 回個案"),
       el("h2", { tabindex: "-1", id: "session-title" },
         `${r.client_alias || r.client_id}・第 ${r.session_no} 次會談・${r.date}`,
-        el("span", { class: `sim-badge${r.simulated === false ? " real" : ""}` }, r.simulated === false ? "真實個案資料" : "模擬會談")),
+        el("span", { class: "sim-badge" }, r.simulated === false ? "真實個案資料" : "模擬會談")),
       el("div", { class: "engine-line" },
         `${r.session_id}・這份${locked ? "紀錄的草稿" : "草稿"}由${engineLabel(r.engine)}產生`,
         differs ? `（先前產生的；目前設定的引擎是${engineName(serverStatus.engine)}）` : "",
