@@ -25,13 +25,16 @@ let templateList = null;
 function templatePicker(r) {
   const box = el("div", { class: "template-picker" }, el("span", {}, "紀錄模板："));
   const fill = (list) => {
-    if (list.length < 2) return;
+    if (list.length < 2) {
+      box.append(el("button", { type: "button", id: "template-go", class: "link", onclick: (e) => regenerate(e.currentTarget) }, "重新產生"));
+      return;
+    }
     const select = el("select", { id: "template-pick", "aria-label": "紀錄模板" },
       list.map((t) => el("option", { value: t.id, selected: t.id === r.note.template }, t.name)));
-    const go = el("button", { type: "button", id: "template-go", onclick: (e) => {
-      if (select.value === r.note.template) { showMessage("目前就是這個模板。", true); return; }
-      regenerate(e.currentTarget, select.value);
-    } }, "用此模板重新產生");
+    // A quiet text link, not a button competing with 確認紀錄 (UX round 2, ticket 06).
+    const go = el("button", { type: "button", id: "template-go", class: "link",
+      title: "用選擇的模板重新產生草稿；目前的草稿會留在查核明細的「先前版本」",
+      onclick: (e) => regenerate(e.currentTarget, select.value) }, "重新產生");
     box.append(select, go);
   };
   if (templateList) fill(templateList);

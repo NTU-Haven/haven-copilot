@@ -1556,6 +1556,37 @@ function renderOverview(c) {
   );
 }
 
+// Previous versions of the draft, read only (UX round 2, ticket 06): listed in the check
+// details; each opens to its sentences. There is no restore.
+async function loadVersions(sid) {
+  const box = document.getElementById("versions-box");
+  if (!box) return;
+  let r;
+  try {
+    r = await api(`/api/sessions/${encodeURIComponent(sid)}/versions`);
+  } catch (err) {
+    put(box, el("p", { class: "muted" }, `無法載入先前版本：${err.message}`));
+    return;
+  }
+  if (!session || session.session_id !== sid || !box.isConnected) return;
+  const versions = r.versions || [];
+  put(box,
+    el("h5", {}, "先前版本"),
+    versions.length ? versions.map((v) => el("details", { class: "version" },
+      el("summary", {}, `${fmtDateTime(v.superseded_at)} 被取代・${templateTitle(v.template)}・${v.sentences} 句`),
+      el("div", { class: "version-body", "aria-label": "先前版本（唯讀）" },
+        Object.entries((v.note && v.note.sections) || {}).map(([key, items]) => el("div", { class: "version-section" },
+          el("h6", {}, sectionName(key)),
+          items.filter((s) => (s.text || "").trim()).length
+            ? el("ol", {}, items.filter((s) => (s.text || "").trim()).map((s) => el("li", {}, s.text)))
+            : el("p", { class: "muted" }, "（空白）")))))) : el("p", { class: "muted" }, "沒有先前版本。重新產生後，被取代的草稿會列在這裡。"));
+}
+
+function templateTitle(id) {
+  const t = (typeof templateList !== "undefined" && templateList || []).find((x) => x.id === id);
+  return t ? t.name : id;
+}
+
 // ----- risk panel -----
 
 function askReason(title, quote, label, done) {
@@ -1758,6 +1789,7 @@ function renderSession(r, focusSeg) {
   const warnings = (r.warnings || []).length && !locked
     ? el("div", { class: "warnings", id: "warnings", role: "alert" }, r.warnings.map((w) => el("div", { "data-quote": demoQuote(w) }, w))) : null;
   main.replaceChildren(head, warnings || "", el("div", { class: "workspace" }, transcript, notePanel));
+  loadVersions(r.session_id); // the check details' 先前版本 (ticket 06)
   decorateTranscript(r); // web/transcript_edit.js: line editing, confirmed speakers, review banner
   decorateAudio(r); // web/audio.js: original audio notice and delete button
   decoratePlayback(r); // web/playback.js: mini player and a play button per line
@@ -1768,7 +1800,7 @@ function renderSession(r, focusSeg) {
 }
 
 async function regenerate(btn, chosen) {
-  if (!(await confirmRegenerate())) return; // web/regenerate.js: the old draft is kept under "先前版本"
+  if (!(await confirmRegenerate())) return; // web/regenerate.js: the old draft is kept; see 先前版本 in the check details
   const my = nav, sid = session.session_id, template = chosen || session.note.template;
   await busy(btn, "重新產生中", async () => {
     try {

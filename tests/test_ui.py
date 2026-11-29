@@ -233,6 +233,17 @@ class UxRound2SourceTest(unittest.TestCase):
         self.assertNotIn("noteFilter", sign)  # the filter never changes what blocks confirming
         self.assertNotIn("noteFilter", JS.split("function notePayload()")[1].split("\n}")[0])  # every sentence is sent
 
+    def test_06_regenerate_is_a_link_and_previous_versions_are_read_only(self):
+        templates_js = (REPO / "web" / "templates.js").read_text(encoding="utf-8")
+        self.assertIn('class: "link"', templates_js)
+        self.assertNotIn("用此模板重新產生", templates_js)
+        self.assertIn("先前版本可以在「查看來源查核明細」裡查看", HTML)
+        self.assertRegex(HTML, r'name="understood" required')  # the round-1 guard stays
+        versions = JS.split("async function loadVersions(")[1].split("\n}")[0]
+        self.assertIn("/versions`", versions)
+        self.assertNotIn("post(", versions)  # read only: no restore
+        self.assertNotIn("還原", versions)
+
     def test_05_rows_are_read_only_until_edited(self):
         row = JS.split("function sentenceRow(")[1].split("\n}")[0]
         self.assertIn('contenteditable: editing ? EDITABLE : "false"', row)  # read-only unless this one is being edited

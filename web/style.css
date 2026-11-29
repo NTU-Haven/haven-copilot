@@ -203,6 +203,13 @@ button.link { border: 0; background: transparent; padding: 0; text-align: left; 
 .filter-bar { display: flex; gap: 6px; margin: 8px 0 4px; flex-wrap: wrap; }
 .filter-btn { border-radius: 8px; }
 .filter-btn.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+button.link { border: 0; background: transparent; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; padding: 0 4px; }
+.check-details h5 { margin: 8px 0 4px; font-size: .86rem; }
+.check-details .version { margin: 2px 0; }
+.check-details .version summary { color: var(--ink); }
+.version-body { border-left: 3px solid var(--line); padding: 4px 10px; margin: 4px 0; }
+.version-body h6 { margin: 4px 0 2px; font-size: .8rem; color: var(--muted); }
+.version-body ol { margin: 0; padding-left: 1.2rem; }
 .priority-box { border: 1px solid var(--line); border-left: 4px solid var(--bad); background: var(--panel); border-radius: 6px; padding: 8px 12px; margin: 6px 0; }
 .priority-box[hidden] { display: none; }
 .priority-box p { margin: 0 0 4px; }
