@@ -179,7 +179,7 @@ class UxRound1SourceTest(unittest.TestCase):
         self.assertIn('id="new-client-btn"', HTML)
         self.assertIn('<dialog id="client-dialog"', HTML)
         self.assertIn('post("/api/clients", body)', JS)
-        self.assertNotIn("therapist_user", JS.split("function openNewClient()")[1].split("function markActive")[0] if "function markActive" in JS.split("function openNewClient()")[1] else JS.split("function openNewClient()")[1][:2500])
+        self.assertNotIn("therapist_user", JS)  # the page never names an owner; the server decides
         self.assertIn("openClient(r.client.id)", JS)  # straight to the new client
 
     def test_03_password_field_looks_like_the_username_field(self):
