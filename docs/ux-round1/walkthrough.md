@@ -77,8 +77,8 @@ PowerShell：`$env:HAVEN_LLM = 'demo'; python -m haven`。要看「說話者待�
 在 B70 的 JupyterLab terminal，於 `~/haven-copilot`：
 
 ```bash
-git fetch origin && git checkout ux-round1 && git pull
-bash scripts/b70-haven.sh
+git pull --autostash          # branch claude/mvp-impl-d69963 (ux-round1 is merged into it)
+bash scripts/b70-haven.sh     # stop the running Haven first (Ctrl+C)
 ```
 
 另開一個 terminal，記下目前的重新驗證次數：
