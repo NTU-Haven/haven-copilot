@@ -215,6 +215,14 @@ class UxRound2SourceTest(unittest.TestCase):
         for kept in ("會談編號：${session.session_id}", "engineName(session.engine)", "用目前的引擎重新產生", "還原成 AI 原稿"):
             self.assertIn(kept, sysinfo, kept)
 
+    def test_03_overview_and_priority(self):
+        for word in ("會談紀錄草稿", "需優先核對", "查看來源查核明細", "草稿總計", "有來源支持", "需要處理才能確認紀錄"):
+            self.assertIn(word, JS, word)
+        self.assertNotIn('class: "legend"', JS)  # the always-on legend
+        self.assertNotIn(".legend", CSS)
+        self.assertIn("return isDirty(s) || isBlocking(s);", JS)  # one definition for the metric, filter and box
+        self.assertIn("signBlocked", JS)
+
 
 class DemoWalkthroughTest(ServerCase, unittest.TestCase):
     """6.1: UX-1, UX-I3, UX-I9. The README demo, start to finish, in demo mode."""

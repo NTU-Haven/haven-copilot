@@ -937,6 +937,29 @@ function isBlocking(s) {
   return (s.status === "unsupported" || s.must_confirm || !["supported", "weak", "unsupported"].includes(s.status)) && !confirmed.has(s.key);
 }
 
+// 需優先核對 (UX round 2, ticket 03): what stops 確認紀錄 (isBlocking, the browser's copy of
+// the server's signing.blocking_sentences) plus sentences edited since the last check. A
+// 來源不足 or guessed-speaker sentence that does not block is not in it. The metric, the
+// filter and the exception box all use this one set; signing is still checked on the server.
+function needsPriority(s) {
+  if (s.source === "measure" || !s.text.trim()) return false;
+  return isDirty(s) || isBlocking(s);
+}
+
+function prioritySentences() {
+  return allSentences().filter(needsPriority);
+}
+
+function focusNextPriority(scroll = true) {
+  const next = prioritySentences()[0];
+  if (!next) return;
+  const row = document.querySelector(`.sentence[data-key="${next.key}"]`);
+  if (!row) return;
+  if (scroll) row.scrollIntoView({ block: "center", behavior: "smooth" });
+  const target = row.querySelector("button.primary, .txt[contenteditable]:not([contenteditable=\"false\"]), button, .txt");
+  if (target) target.focus({ preventScroll: !scroll });
+}
+
 function counts() {
   const claims = allSentences().filter((s) => s.source !== "measure" && !(s.source === "therapist" && !isDirty(s)) && s.text.trim());
   const clean = claims.filter((s) => !isDirty(s));
@@ -1352,20 +1375,8 @@ function renderSummary() {
   renderDemoNotices();
   renderSpeakerBanner();
   const c = counts();
-  const counter = document.getElementById("verify-counter");
+  renderOverview(c);
   const bar = document.getElementById("verify-summary");
-  const who = session.signed ? "已確認的會談紀錄" : "AI 草稿";
-  if (counter) {
-    put(counter,
-      el("span", { class: "n" }, `${who} ${c.total} 句`),
-      el("span", { class: "n good" }, `✓ ${c.supported} 句有逐字稿支持`),
-      c.weak - c.speaker ? el("span", { class: "n warn" }, `！ ${c.weak - c.speaker} 句來源不足`) : null,
-      c.speaker ? el("span", { class: "n warn" }, `！ ${c.speaker} 句說話者待確認`) : null,
-      c.unsupported ? el("span", { class: "n bad" }, `✗ ${c.unsupported} 句找不到來源`) : null,
-      c.dirty ? el("span", { class: "n" }, `✎ ${c.dirty} 句已修改待驗證`) : null,
-      !session.signed && c.blocking ? el("span", { class: "n bad strong" }, `${c.blocking} 句被攔下，擋住確認`) : null,
-    );
-  }
   if (!bar) return;
   if (session.signed) {
     bar.textContent = "以上是確認時的查核結果。";
@@ -1385,9 +1396,60 @@ function renderSummary() {
   const blocked = signBlocked();
   const signBtn = document.getElementById("sign-btn");
   if (signBtn && signBtn.getAttribute("aria-busy") !== "true") signBtn.disabled = blocked;
-  const nextBtn = document.getElementById("next-btn");
-  if (nextBtn) nextBtn.hidden = c.blocking === 0;
   setStep(blocked ? 3 : 4);
+}
+
+// Three numbers, a proportion bar, the per-state counts behind a disclosure, and an
+// exception box that appears only when something must be handled (UX round 2, ticket 03).
+function renderOverview(c) {
+  const box = document.getElementById("verify-counter");
+  if (!box) return;
+  const all = allSentences().filter((s) => s.source !== "measure" && s.text.trim());
+  const priority = session.signed ? [] : prioritySentences();
+  const supported = all.filter((s) => s.status === "supported" && !isDirty(s)).length;
+  const other = Math.max(0, all.length - supported - priority.length);
+  const metric = (label, n, cls) => el("div", { class: `metric${cls ? ` ${cls}` : ""}` },
+    el("span", { class: "metric-label" }, label), el("span", { class: "metric-n" }, String(n), el("small", {}, " 句")));
+  const seg = (n, cls, label) => n ? el("span", { class: `seg-${cls}`, style: null, "data-n": n, title: `${label} ${n} 句` }) : null;
+  const barEl = el("div", { class: "ratio-bar", role: "img", "aria-label": `有來源支持 ${supported} 句，其他 ${other} 句，需優先核對 ${priority.length} 句` },
+    seg(supported, "good", "有來源支持"), seg(other, "warn", "其他（不擋確認）"), seg(priority.length, "bad", "需優先核對"));
+  put(box,
+    el("div", { class: "metrics" },
+      metric("草稿總計", all.length),
+      metric("有來源支持", supported, "good"),
+      session.signed ? null : metric("需優先核對", priority.length, priority.length ? "bad" : "")),
+    barEl);
+  // Bar widths are set from script (the page allows no inline style attribute in markup).
+  const total = supported + other + priority.length;
+  barEl.querySelectorAll("span").forEach((sp) => { sp.style.flexGrow = String(Number(sp.dataset.n) / (total || 1)); });
+
+  const list = document.getElementById("check-detail-list");
+  if (list) {
+    const clean = all.filter((s) => !isDirty(s));
+    const rows = [
+      ["來源不足", clean.filter((s) => s.status === "weak" && s.reason !== SPEAKER_GUESSED_REASON).length],
+      ["找不到來源", clean.filter((s) => s.status === "unsupported").length],
+      ["說話者待確認", clean.filter((s) => s.status === "weak" && s.reason === SPEAKER_GUESSED_REASON).length],
+      ["已修改，待重新查核", all.filter(isDirty).length],
+      ["已由您保留", clean.filter((s) => (s.status === "weak" || s.status === "unsupported")
+        && (session.signed ? s.confirmed_by_therapist : confirmed.has(s.key))).length],
+    ];
+    put(list, rows.map(([label, n]) => el("li", {}, el("span", {}, label), el("span", { class: "n" }, `${n} 句`))));
+  }
+
+  const pbox = document.getElementById("priority-box");
+  if (!pbox) return;
+  pbox.hidden = !priority.length;
+  const sig = String(priority.length);
+  if (pbox.getAttribute("data-sig") === sig) return; // redrawn only when the number changes: keeps focus on its buttons
+  pbox.setAttribute("data-sig", sig);
+  if (!priority.length) { pbox.replaceChildren(); return; }
+  pbox.replaceChildren(
+    el("p", { class: "priority-title" }, el("span", { "aria-hidden": "true" }, "! "), `有 ${priority.length} 句需要處理才能確認紀錄`),
+    el("p", { class: "priority-hint" }, "請修改、刪除，或核對後按「保留此句」；已修改的句子重新查核後才算處理完。"),
+    el("div", { class: "priority-actions" },
+      el("button", { type: "button", id: "next-btn", onclick: () => focusNextPriority() }, "跳到下一句待處理")),
+  );
 }
 
 // ----- risk panel -----
@@ -1544,23 +1606,25 @@ function renderSession(r, focusSeg) {
   );
 
   const notePanel = el("section", { class: `card note-card${locked ? " locked" : ""}`, "aria-label": "會談紀錄" },
-    locked
-      ? el("h3", {}, "已確認的會談紀錄", el("small", {}, "唯讀；需要更正時請新增補充紀錄"))
-      : el("h3", {}, `紀錄草稿（${r.note.template}）`, el("small", {}, "AI 起草，逐句查核，由心理師修改後確認")),
+    el("div", { class: "draft-head" },
+      el("h3", {}, locked ? "已確認的會談紀錄" : "會談紀錄草稿"),
+      el("span", { class: `state-tag${locked ? " done" : ""}` }, locked ? "已確認" : "待確認")),
+    el("p", { class: "draft-sub" }, locked ? "唯讀；需要更正時請新增補充紀錄。" : "AI 輔助整理，請核對內容後確認紀錄。"),
     locked ? null : templatePicker(r),
-    el("div", { class: "counter", id: "verify-counter", role: "status", "aria-live": "polite" }),
-    el("div", { class: "legend", "aria-label": "標示說明" },
-      ["supported", "weak", "unsupported", "dirty", "confirmed"].map((k) =>
-        el("span", { class: `key ${k}` }, el("span", { "aria-hidden": "true" }, STATES[k].mark), ` ${STATES[k].name}`))),
+    el("div", { class: "overview", id: "verify-counter", role: "status", "aria-live": "polite" }),
+    el("details", { class: "check-details", id: "check-details" },
+      el("summary", {}, "查看來源查核明細"),
+      el("ul", { id: "check-detail-list" }),
+      el("div", { id: "versions-box" })),
+    el("div", { id: "speaker-banner", class: "speaker-banner", role: "status", hidden: true }),
+    locked ? null : el("div", { id: "priority-box", class: "priority-box", role: "status", hidden: true }),
     r.risk ? riskPanel(r.risk) : null,
     el("div", { id: "risk-gate" }),
-    el("div", { id: "speaker-banner", class: "speaker-banner", role: "status", hidden: true }),
     locked ? null : reviewIntro(),
     el("div", { id: "note-box" }),
     el("div", { class: "verify-bar" },
       el("span", { id: "verify-summary", role: "status", "aria-live": "polite" }),
       locked ? null : el("div", { class: "actions" },
-        el("button", { type: "button", id: "next-btn", hidden: true, onclick: () => focusNextBlocking() }, "跳到下一句待處理"),
         el("button", { type: "button", onclick: addTestSentence, title: "加入一句逐字稿中沒有的內容，示範查核會把它攔下" }, "示範：插入捏造句"),
         el("button", { type: "button", id: "verify-btn", onclick: () => reverify() }, "重新驗證"),
         el("button", { type: "button", class: "primary", id: "sign-btn", onclick: sign }, "核對完成，確認紀錄"),

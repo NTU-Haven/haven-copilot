@@ -179,11 +179,33 @@ button.link { border: 0; background: transparent; padding: 0; text-align: left; 
 .seg.risk { box-shadow: inset 4px 0 0 var(--bad); }
 .risk-tag { font-size: .75rem; font-weight: 700; color: var(--bad); border: 1px solid var(--bad); border-radius: 4px; padding: 0 4px; margin-right: 6px; white-space: nowrap; }
 
-.counter { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 1.05rem; font-weight: 700; margin-bottom: 4px; }
-.counter .n.good { color: var(--good); } .counter .n.warn { color: var(--warn); } .counter .n.bad { color: var(--bad); }
-.counter .strong { text-decoration: underline; text-underline-offset: 3px; }
-.legend { display: flex; gap: 4px 14px; flex-wrap: wrap; font-size: .8rem; color: var(--muted); margin-bottom: 10px; }
-.legend .key.supported { color: var(--good); } .legend .key.weak { color: var(--warn); } .legend .key.unsupported { color: var(--bad); }
+/* UX round 2, ticket 03: the draft overview. */
+.draft-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.draft-head h3 { margin: 0; }
+.state-tag { font-size: .8rem; padding: 1px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--ink); }
+.state-tag.done { background: var(--good-soft); color: var(--good); }
+.draft-sub { margin: 2px 0 8px; font-size: .86rem; color: var(--muted); }
+.overview { margin: 8px 0 4px; }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.metric { display: grid; }
+.metric-label { font-size: .82rem; color: var(--muted); }
+.metric-n { font-size: 1.6rem; font-weight: 600; color: var(--ink); line-height: 1.2; }
+.metric-n small { font-size: .8rem; font-weight: 400; color: var(--muted); }
+.metric.good .metric-n { color: var(--good); }
+.metric.bad .metric-n { color: var(--bad); }
+.ratio-bar { display: flex; gap: 3px; height: 8px; margin: 8px 0 4px; }
+.ratio-bar span { flex: 0 1 0; min-width: 6px; border-radius: 4px; }
+.ratio-bar .seg-good { background: var(--good); } .ratio-bar .seg-warn { background: var(--warn); } .ratio-bar .seg-bad { background: var(--bad); }
+.check-details { margin: 2px 0 8px; font-size: .86rem; }
+.check-details summary { cursor: pointer; color: var(--muted); }
+.check-details ul { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 2px; max-width: 22em; }
+.check-details li { display: flex; justify-content: space-between; }
+.priority-box { border: 1px solid var(--line); border-left: 4px solid var(--bad); background: var(--panel); border-radius: 6px; padding: 8px 12px; margin: 6px 0; }
+.priority-box[hidden] { display: none; }
+.priority-box p { margin: 0 0 4px; }
+.priority-title { font-weight: 600; }
+.priority-hint { font-size: .86rem; color: var(--muted); }
+.priority-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* The panel never takes more than part of the window, however many cues a long session has. */
 .risk-panel { border-radius: 10px; padding: .75rem .9rem; margin-bottom: 14px; max-height: 45vh; overflow: auto; border: 1px solid var(--line); }
@@ -282,7 +304,7 @@ dialog .field, dialog .check { margin: 8px 0; font-size: .93rem; }
   .client-btn .sub { display: none; }
   .sim-note { margin: 0; }
   main { padding: 1rem; }
-  .timings, .legend { display: none; } /* keep the note near the top of a short projector screen */
+  .timings { display: none; } /* keep the note near the top of a short projector screen */
 }
 @media (max-width: 720px) {
   .workspace { grid-template-columns: minmax(0, 1fr); }
