@@ -139,7 +139,8 @@ class QualApiTest(ServerCase, unittest.TestCase):
         sid = "C001-S04"
         r = self.open_qual(sid)
         mine = {"FORMULATION": "個案睡眠與情緒的關聯，待下次會談再討論。", "NEXT": "下週回診追蹤睡眠紀錄。"}
-        note = {"template": "QUAL", "sections": sections_for_signing(r, mine), "base_revision": r["revision"]}
+        note = {"template": "QUAL", "sections": sections_for_signing(r, mine), "base_revision": r["revision"],
+                "not_discussed": ["SAFETY"]}  # Design A ticket 10: an empty 安全相關敘述 is signed only with 本次會談未談及
         status, v = self.call(f"/api/sessions/{sid}/verify", note)
         self.assertEqual(status, 200, v)
         for k in mine:
@@ -200,7 +201,8 @@ class QualOptionalFormulationTest(ServerCase, unittest.TestCase):
         """Developer feedback 2026-11-29: 心理師評估與概念化 is not required."""
         sid = "C001-S04"
         r = self.open_qual(sid)
-        note = {"template": "QUAL", "sections": sections_for_signing(r, {"NEXT": "下週回診追蹤睡眠紀錄。"}), "base_revision": r["revision"]}
+        note = {"template": "QUAL", "sections": sections_for_signing(r, {"NEXT": "下週回診追蹤睡眠紀錄。"}), "base_revision": r["revision"],
+                "not_discussed": ["SAFETY"]}  # Design A ticket 10: an empty 安全相關敘述 is signed only with 本次會談未談及
         self.assertEqual(note["sections"]["FORMULATION"], [])
         status, v = self.call(f"/api/sessions/{sid}/verify", note)
         self.assertEqual(status, 200, v)
@@ -219,7 +221,8 @@ class QualOptionalFormulationTest(ServerCase, unittest.TestCase):
         status, v = self.call(f"/api/sessions/{sid}/verify", {"template": "QUAL", "sections": sections, "base_revision": r["revision"]})
         self.assertEqual(status, 200, v)
         self.assertEqual(v["note"]["sections"]["FORMULATION"], [])
-        status, sig = self.call(f"/api/sessions/{sid}/sign", {"signed_by": "王", "note": {"template": "QUAL", "sections": sections}, "base_revision": v["revision"]})
+        status, sig = self.call(f"/api/sessions/{sid}/sign", {"signed_by": "王", "note": {"template": "QUAL", "sections": sections, "not_discussed": ["SAFETY"]},
+                                                              "base_revision": v["revision"]})  # Design A ticket 10: an empty 安全相關敘述 is signed only with 本次會談未談及
         self.assertEqual(status, 200, sig)
         self.assertEqual(store.get_signed_note(sid)["sections"]["FORMULATION"], [])
 
@@ -245,7 +248,8 @@ class QualWithModelTest(ServerCase, unittest.TestCase):
         self.assertEqual(status, 200, r)
         self.assertNotIn(human_fields.PLACEHOLDER, json.dumps(FakeChat.bodies, ensure_ascii=False))
         self.assertEqual(r["note"]["sections"]["FORMULATION"], [])
-        note = {"template": "QUAL", "sections": sections_for_signing(r, {"FORMULATION": "我的評估。", "NEXT": "我的計畫。"}), "base_revision": r["revision"]}
+        note = {"template": "QUAL", "sections": sections_for_signing(r, {"FORMULATION": "我的評估。", "NEXT": "我的計畫。"}), "base_revision": r["revision"],
+                "not_discussed": ["SAFETY"]}  # Design A ticket 10: an empty 安全相關敘述 is signed only with 本次會談未談及
         status, v = self.call(f"/api/sessions/{sid}/verify", note)
         self.assertEqual(status, 200, v)
         self.assertTrue(v["verification"]["ready_to_sign"], v["verification"])

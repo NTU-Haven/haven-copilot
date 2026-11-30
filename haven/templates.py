@@ -64,6 +64,9 @@ class Field:
     # A human_only field the therapist may leave empty: it starts with no placeholder and
     # nothing in it blocks signing (developer feedback, 2026-11-29).
     optional: bool = False
+    # A generated field that may be signed empty only once the therapist has stated it was not
+    # discussed (Design A ticket 10, DESIGN.md §6.4; haven/attestation.py). QUAL 安全相關敘述.
+    attest_empty: bool = False
 
 
 @dataclass(frozen=True)
@@ -87,7 +90,7 @@ class Template:
         """What the browser needs: ids, labels and hints, not the model instructions."""
         return {"id": self.id, "version": self.version, "name": self.name,
                 "fields": [{"key": f.key, "label": f.label, "ai_mode": f.ai_mode, "hint": f.hint, "empty": f.empty,
-                            "optional": f.optional} for f in self.fields]}
+                            "optional": f.optional, "attest_empty": f.attest_empty} for f in self.fields]}
 
 
 _REGISTRY: dict[str, Template] = {}
@@ -194,7 +197,7 @@ QUAL = register(Template(
         Field("SAFETY", "安全相關敘述（僅原文整理，不評估）",
               "安全相關敘述（逐字稿中提到自殺、自傷、傷害他人、受暴或受虐、物質使用，以及保護因子與安全措施，" + _Q_COMMON
               + "只整理說了什麼，保留否定語、時間和主詞；不要評估嚴重程度；沒有提到就留空陣列）",
-              fallback="risk",
+              fallback="risk", attest_empty=True,
               hint="只整理逐字稿裡說到的安全相關內容，不是風險評估。"),
         Field("FORMULATION", "心理師評估與概念化", "", ai_mode=HUMAN_ONLY, optional=True, empty="未填寫",
               hint="可由心理師自行撰寫，也可以留空；不會送給模型。"),

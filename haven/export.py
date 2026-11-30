@@ -82,7 +82,10 @@ def render(sid: str, fmt: str) -> str:
         label = labels.get(key, key)
         out.append(f"## {label}" if md else f"【{label}】")
         texts = [s.get("text", "") for s in sections.get(key, []) if s.get("text")]
-        out += [f"- {t}" if md else t for t in texts] or ["（無）"]
+        stated = (note.get("attestations") or {}).get(key)
+        # A field the therapist stated was not discussed prints that statement (Design A ticket 10).
+        empty_line = (stated.get("statement") or "心理師確認本次會談未談及此項內容") if stated else "（無）"
+        out += [f"- {t}" if md else t for t in texts] or [empty_line]
         out.append("")
     addenda = store.get_addenda(sid)
     if addenda:

@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-from . import bulk_keep, config, human_fields, store, templates
+from . import attestation, bulk_keep, config, human_fields, store, templates
 from .agents.verifier import VERIFIER_VERSION, Verifier
 from .models import Note, NoteSentence, Transcript, to_dict
 
@@ -165,7 +165,7 @@ def blocking_sentences(note: Note) -> list[NoteSentence]:
     return [s for s in note.sentences() if needs_therapist(s.status, s.must_confirm, s.confirmed_by_therapist)]
 
 
-def pending(note: dict, review_status: str, risk_uncovered: list | None = None) -> dict:
+def pending(note: dict, review_status: str, risk_uncovered: list | None = None, attestations: dict | None = None) -> dict:
     """What needs the therapist before signing, counted once (DESIGN.md §7, Design A ticket 06):
     each sentence that stops signing (the 待心理師填寫 placeholders among them), the transcript
     when it was corrected after the last review, each high-level risk cue not yet in the note
@@ -173,7 +173,8 @@ def pending(note: dict, review_status: str, risk_uncovered: list | None = None) 
     DESIGN.md §6.3): the sentences held only because a cited line's speaker was guessed
     (bulk_keep.eligible) are not counted one by one. The page counts the same on what it shows
     (web/app.js pendingItems), plus sentences edited there since the last check, which only
-    the browser has; tests/test_priority_parity.py holds the two together."""
+    the browser has; tests/test_priority_parity.py holds the two together. An empty field the
+    therapist must state was not discussed (QUAL 安全相關敘述, ticket 10) is one more place each."""
     items = [s for v in (note.get("sections") or {}).values() for s in v]
     held = [s for s in items if bulk_keep.eligible(s)]
     sentences = sum(1 for s in items
@@ -182,14 +183,15 @@ def pending(note: dict, review_status: str, risk_uncovered: list | None = None) 
     speakers = 1 if held else 0
     review = 1 if review_status == "needs_review" else 0
     risk = len(risk_uncovered or [])
-    return {"count": sentences + speakers + review + risk, "sentences": sentences, "speakers": speakers,
-            "speaker_sentences": len(held), "review": review, "risk": risk}
+    attest = len(attestation.missing(note, attestations))
+    return {"count": sentences + speakers + review + risk + attest, "sentences": sentences, "speakers": speakers,
+            "speaker_sentences": len(held), "review": review, "risk": risk, "attest": attest}
 
 
 def pending_of_draft(result: dict, review_status: str) -> dict:
     """pending() for a stored working draft, with the risk cues the page would show."""
     cues = uncovered_risk(result.get("risk"), result["note"], result.get("draft_dismissals") or []) if config.CLINICAL_AIDS and result.get("risk") else []
-    return pending(result["note"], review_status, cues)
+    return pending(result["note"], review_status, cues, result.get("attestations"))
 
 
 def summarize(note: dict) -> dict:

@@ -614,3 +614,12 @@ html:has(> body.page-session) { scroll-padding-top: calc(var(--head-h) + var(--s
 /* A guessed line's picker needs room for 「心理師（推測）」. */
 .seg:has(select.who-pick) { grid-template-columns: 4.2rem 7.5rem minmax(0, 1fr); }
 .seg select.who-pick { width: 100%; }
+
+/* ---------- Design A ticket 10: the safety field's statement (DESIGN.md §6.4, §12) ---------- */
+.attest-row .body .empty-section { margin: 0; }
+.sentence.attest-row.attention .body { background: transparent; box-shadow: none; }
+/* 提示（臨床輔助）: a grey outline, never counted (§12). */
+.margin-note.aid { border-left-color: var(--line); background: var(--paper); }
+.margin-note.aid .note-title { color: var(--muted); }
+.margin-note.aid .cites { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.margin-note.aid button.ev { border-color: transparent; background: transparent; color: var(--evidence); padding: 0 var(--space-1); }

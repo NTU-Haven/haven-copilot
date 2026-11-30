@@ -24,7 +24,7 @@ from urllib.parse import parse_qs, urlparse
 from . import accounts
 from . import audio as audio_store
 from . import playback
-from . import audio_convert, bulk_keep, client_create, config, crypto, draft_save, export, files, human_fields, jobs, llm, recap, regenerate, session_title, signing, store, templates, transcript_edit
+from . import attestation, audio_convert, bulk_keep, client_create, config, crypto, draft_save, export, files, human_fields, jobs, llm, recap, regenerate, session_title, signing, store, templates, transcript_edit
 from .agents.verifier import VERIFIER_VERSION, Verifier
 from .models import to_dict
 from .orchestrator import Orchestrator, get_client, load_clients
@@ -83,6 +83,14 @@ def static_type(name: str) -> str:
     kind = STATIC_TYPES.get(Path(name).suffix.lower()) or mimetypes.guess_type(name)[0] or "application/octet-stream"
     text = kind.startswith("text/") or kind in ("application/javascript", "application/json", "image/svg+xml")
     return kind + "; charset=utf-8" if text else kind
+
+
+def _attest(sid: str, result: dict, payload) -> None:
+    """The 未談及 statements of a saved draft (haven/attestation.py): who is the signed-in
+    account, or nobody yet without accounts (the signer is recorded on signing)."""
+    user = _user()
+    for key in attestation.update(result, payload, user["display_name"] if user else ""):
+        store.audit("not_discussed_stated", f"{sid} {key}")  # ids only, never clinical content
 
 
 def _allowed_hosts() -> set[str]:
@@ -299,8 +307,12 @@ def _session_view(sid: str) -> dict:
         result["risk"], result["outcome"], result["risk_uncovered"] = None, None, []
     transcript_edit.annotate(sid, result, bool(signature))  # transcript_revision, review_status, source_changed
     # What needs the therapist, counted once (Design A ticket 06); the page's status line counts the same.
-    result["pending"] = ({"count": 0, "sentences": 0, "speakers": 0, "speaker_sentences": 0, "review": 0, "risk": 0} if signature
-                         else signing.pending(result["note"], result["review_status"], result["risk_uncovered"]))
+    if signature:  # the statements the signed note carries (ticket 10)
+        result["attestations"] = result["note"].get("attestations") or {}
+    else:
+        result.setdefault("attestations", {})
+    result["pending"] = ({"count": 0, "sentences": 0, "speakers": 0, "speaker_sentences": 0, "review": 0, "risk": 0, "attest": 0} if signature
+                         else signing.pending(result["note"], result["review_status"], result["risk_uncovered"], result["attestations"]))
     return result
 
 
@@ -773,13 +785,15 @@ class Handler(BaseHTTPRequestHandler):
             _check_revision(result, payload)
             if draft_save.wants_save_only(payload):  # sign-out: keep the edits, verify at the next open
                 draft_save.save_unverified(sid, result, payload, measures)
+                _attest(sid, result, payload)
                 regenerate.stamp_origins(result["note"], result["ai_note"])
                 transcript_edit.mark_sources(result)
                 _bump(result)
                 store.save_result(sid, result)
                 store.audit("verify", f"{sid} draft saved without verification")
                 return self._json({"note": result["note"], "verification": result["verification"], "saved_only": True,
-                                   "draft_saved_at": result["draft_saved_at"], "revision": result["revision"]})
+                                   "draft_saved_at": result["draft_saved_at"], "revision": result["revision"],
+                                   "attestations": result["attestations"]})
             note, verification, _ = signing.check(sid, transcript, payload, result["note"]["template"], result["note"].get("engine", ""), measures, ORCH.verifier)
             signing.remember(sid, note, verification.get("llm_failed", False), by_model=ORCH.verifier.llm is not None)
             risk = result.get("risk") if config.CLINICAL_AIDS else None
@@ -792,13 +806,15 @@ class Handler(BaseHTTPRequestHandler):
             result["risk_uncovered"] = uncovered
             result["draft_dismissals"] = [d for d in dismissals if d["segment_id"] in known]
             result["draft_saved_at"] = store.now()
+            _attest(sid, result, payload)
             transcript_edit.mark_sources(result)
             _bump(result)
             store.save_result(sid, result)
         store.audit("verify", f"{sid} {verification['supported']}/{verification['total']} supported; draft saved"
                     + ("; local model did not answer" if verification.get("llm_failed") else ""))
         return self._json({"note": result["note"], "verification": verification, "risk_uncovered": uncovered,
-                           "draft_saved_at": result["draft_saved_at"], "revision": result["revision"]})
+                           "draft_saved_at": result["draft_saved_at"], "revision": result["revision"],
+                           "attestations": result["attestations"]})
 
     def _rename(self, sid):
         """Names (or, with an empty title, un-names) a session; also a confirmed one (haven/session_title.py)."""
@@ -923,6 +939,11 @@ class Handler(BaseHTTPRequestHandler):
             raise Refused(f"{len(left)} placeholder sentence(s) are still in the note",
                           f"還有 {len(left)} 個欄位保留著「{human_fields.PLACEHOLDER}」。請改寫成您的內容，或刪除這一句，再確認。",
                           blocking=[s.text for s in left])
+        stated, unstated = attestation.for_signing(to_dict(note), payload["note"], result.get("attestations"), signed_by.strip())
+        if unstated:
+            raise Refused(f"{len(unstated)} field(s) are empty and not stated as not discussed",
+                          "「安全相關敘述」是空白的：請寫入安全相關內容，或選「本次會談未談及」，再確認。",
+                          needs_attestation=unstated)
         blocking = signing.blocking_sentences(note)
         if blocking:
             raise Refused(f"{len(blocking)} sentence(s) unverified, unsupported, or held for confirmation; re-verify, edit or confirm them first",
@@ -940,12 +961,15 @@ class Handler(BaseHTTPRequestHandler):
                           risk_uncovered=uncovered)
         kept = sum(1 for s in note.sentences() if s.status != "supported" and s.confirmed_by_therapist)
         signed = signing.signed_form(note, dismissals)
+        if stated:
+            signed["attestations"] = stated
         regenerate.stamp_origins(signed, result.get("ai_note") or result["note"])
         signed["transcript_revision"] = t_rev
         signature = store.sign_note(
             sid, signed, signed_by.strip(), kept,
             transcript_sha256=signing.transcript_sha256(sid), note_sha256=signing.note_sha256(signed), verifier_version=VERIFIER_VERSION,
             audit_rows=[("risk_cue_left_out", f"{sid} #{d['segment_id']}: {d['reason']}") for d in dismissals]
+            + [("not_discussed_signed", f"{sid} {key}") for key in stated]
             + [("uncited_sentence_kept", f"{sid} 「{s.text[:40]}」: {s.keep_reason or '（未寫依據）'}") for s in note.sentences()
                if s.confirmed_by_therapist and not s.evidence and s.source == "transcript"],
         )

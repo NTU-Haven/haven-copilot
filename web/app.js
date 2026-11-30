@@ -68,6 +68,7 @@ let rec = null;              // the recording in progress, or null
 let leaving = false;         // signing out on purpose: no "unsaved changes" prompt
 const confirmed = new Set(); // keys of flagged sentences the therapist checked and kept
 const keepReasons = new Map(); // key -> what a kept sentence with no citation is based on
+const attested = new Set(); // keys of empty fields the therapist stated were not discussed (Design A ticket 10)
 const dismissed = new Map(); // segment id -> reason, for high-level risk cues left out of the note
 
 // ---------- small helpers ----------
@@ -1148,8 +1149,29 @@ function pendingItems() {
   if (session.review_status === "needs_review") items.push({ kind: "review", key: "review" });
   // The guessed speakers are one place, at the top of the paper (Design A ticket 09).
   if (speakerHeldSentences().length) items.push({ kind: "speakers", key: "speakers" });
-  for (const s of prioritySentences()) if (!speakerHeld(s)) items.push({ kind: "sentence", key: `s${s.key}`, s });
+  for (const [key, list] of Object.entries(sentences)) {
+    if (needsAttestation(key)) items.push({ kind: "attest", key: `a${key}`, field: key });
+    for (const s of list) if (needsPriority(s) && !speakerHeld(s)) items.push({ kind: "sentence", key: `s${s.key}`, s });
+  }
   return items;
+}
+
+// A field whose emptiness the therapist must state (QUAL 安全相關敘述; DESIGN.md §6.4,
+// haven/attestation.py). The system never says "not discussed" by itself: the field stays
+// one place to handle until the therapist writes in it or chooses 本次會談未談及.
+function attestField(key) {
+  const f = templateField(key);
+  return !!(f && f.attest_empty);
+}
+function fieldEmpty(key) {
+  return !(sentences[key] || []).some((s) => s.text.trim());
+}
+function needsAttestation(key) {
+  return !!session && !session.signed && attestField(key) && fieldEmpty(key) && !attested.has(key);
+}
+const NOT_DISCUSSED = { SAFETY: "心理師確認本次會談未談及安全相關內容" };
+function notDiscussedText(key) {
+  return NOT_DISCUSSED[key] || "心理師確認本次會談未談及此項內容";
 }
 
 // A sentence held only because a cited line's speaker was guessed by the model, and not kept:
@@ -1186,6 +1208,8 @@ function focusPending(item) {
     target = document.querySelector(".review-banner button");
   } else if (item.kind === "speakers") {
     target = document.querySelector("#speaker-note button");
+  } else if (item.kind === "attest") {
+    target = document.querySelector(`#attest-${item.field} button`);
   } else {
     const n = Number(item.key.slice(1));
     target = [...document.querySelectorAll("#risk-gate .gate-item")].find((g) => g.textContent.includes(`#${n} `))?.querySelector("button.confirm")
@@ -1338,7 +1362,8 @@ function notePayload() {
     });
   }
   const risk_dismissals = [...dismissed].map(([segment_id, reason]) => ({ segment_id, reason }));
-  return { payload: { template: session.note.template, sections, risk_dismissals }, keys, texts };
+  const not_discussed = [...attested].filter((key) => !(sections[key] || []).length);
+  return { payload: { template: session.note.template, sections, risk_dismissals, not_discussed }, keys, texts };
 }
 
 function openRiskCues() {
@@ -1806,6 +1831,7 @@ function keep(s, basis = "") {
 }
 
 function addSentence(sectionKey) {
+  attested.delete(sectionKey); // writing in it is the other answer
   syncFromDom();
   const s = { key: nextKey++, text: "", verifiedText: "", evidence: [], status: "unchecked", source: "transcript", reason: "" };
   sentences[sectionKey].push(s);
@@ -1926,6 +1952,62 @@ function renderNote() {
   renderSummary();
 }
 
+// An empty 安全相關敘述 (DESIGN.md §6.4): the margin offers 〔寫入安全相關內容〕〔本次會談未談及〕;
+// once stated, the paper says 「心理師確認本次會談未談及安全相關內容」 and the statement can be
+// taken back. Signed, it shows what the signed note carries.
+function attestRow(key, locked) {
+  const signedStatement = locked && session.attestations && session.attestations[key];
+  if (locked) {
+    return signedStatement
+      ? el("div", { class: "sentence normal attest-row" }, el("div", { class: "body" }, el("span", { class: "txt" }, signedStatement.statement || notDiscussedText(key))),
+        el("div", { class: "margin pass" }, el("div", { class: "pass-line" }, el("span", { class: "human-line" },
+          `心理師表態${signedStatement.by ? `・${signedStatement.by}` : ""}${signedStatement.at ? `・${fmtDateTime(signedStatement.at)}` : ""}`))))
+      : el("p", { class: "empty-section" }, emptyText(key, locked));
+  }
+  if (attested.has(key)) {
+    return el("div", { class: "sentence normal attest-row", id: `attest-${key}` },
+      el("div", { class: "body" }, el("span", { class: "txt" }, notDiscussedText(key))),
+      el("div", { class: "margin pass" }, el("div", { class: "pass-line" },
+        el("span", { class: "human-line" }, "您已表態"),
+        el("button", { type: "button", class: "link", onclick: () => setAttested(key, false) }, "取消表態"))));
+  }
+  return el("div", { class: "sentence attention attest-row", id: `attest-${key}` },
+    el("div", { class: "body" }, el("p", { class: "empty-section" }, EMPTY_SECTION)),
+    el("div", { class: "margin has-note" },
+      el("div", { class: "margin-note attention", role: "note" },
+        el("p", { class: "note-title" }, "請表態"),
+        el("p", { class: "note-body" }, "這一段目前沒有句子。系統不會替您判斷有沒有談到；請寫入，或確認本次會談未談及。"),
+        el("div", { class: "note-actions" },
+          el("button", { type: "button", onclick: () => addSentence(key) }, "寫入安全相關內容"),
+          el("button", { type: "button", onclick: () => setAttested(key, true) }, "本次會談未談及")))));
+}
+
+function setAttested(key, on) {
+  if (!session || session.signed) return;
+  if (on) attested.add(key); else attested.delete(key);
+  markChanged();
+  renderNote();
+  const target = document.querySelector(`#attest-${key} button`);
+  if (target) target.focus({ preventScroll: true });
+  scheduleVerify(); // saves the draft with the statement
+}
+
+// With the clinical aids on only: a grey 提示（臨床輔助） beside the safety field pointing at the
+// lines the lexicon found (DESIGN.md §12). It is never a place to handle. Off (the default),
+// the page has no risk data at all to show.
+function aidHintRow(key) {
+  if (!attestField(key) || !me.clinical_aids || !session || session.signed || !session.risk) return null;
+  const ids = [...new Set((session.risk.flags || []).map((f) => f.segment_id))].sort((a, b) => a - b);
+  if (!ids.length) return null;
+  return el("div", { class: "sentence aid-row" },
+    el("div", { class: "body" }),
+    el("div", { class: "margin has-note" },
+      el("div", { class: "margin-note aid", role: "note" },
+        el("p", { class: "note-title" }, "提示（臨床輔助）"),
+        el("p", { class: "note-body" }, "關鍵詞比對找到可能相關的段落；是否寫入、怎麼寫由您決定。"),
+        el("div", { class: "cites" }, ids.map((id) => el("button", { type: "button", class: "ev", onclick: (e) => showSegments([id], e.currentTarget) }, `#${id}`))))));
+}
+
 // The one note for the guessed speakers, at the top of the paper's margin (DESIGN.md §6.3):
 // 「12 段的說話者由模型推測，8 句因此待確認〔對照逐字稿確認〕」. Not in a dictation (recap).
 function speakerNoteRow() {
@@ -1962,7 +2044,12 @@ function openSpeakerConfirm(trigger) {
 }
 
 function sectionRows(key, shown, locked) {
+  const aid = aidHintRow(key);
+  if (attestField(key) && !(sentences[key] || []).length && !(undoDelete && undoDelete.sectionKey === key)) {
+    return [aid, attestRow(key, locked)].filter(Boolean);
+  }
   const rows = shown.map((s) => sentenceRow(key, s));
+  if (aid) rows.unshift(aid);
   const u = undoDelete && undoDelete.sectionKey === key && !locked ? undoDelete : null;
   if (u) rows.splice(Math.min(u.index, rows.length), 0, deletedRow());
   return rows.length ? rows : el("p", { class: "empty-section" }, emptyText(key, locked));
@@ -2200,6 +2287,8 @@ function renderSession(r, focusSeg) {
   markActive(r.client_id);
   confirmed.clear(); // confirmations belong to one note
   keepReasons.clear();
+  attested.clear();
+  for (const key of Object.keys(r.attestations || {})) attested.add(key);
   dismissed.clear();
   edited = false;
   verifying = false;
@@ -2471,6 +2560,10 @@ async function reverify() {
   }
   session.verification = r.verification;
   session.risk_uncovered = r.risk_uncovered;
+  if (r.attestations) { // the server keeps a statement only for a field that is still empty
+    attested.clear();
+    for (const key of Object.keys(r.attestations)) attested.add(key);
+  }
   // Saved on the server: nothing is lost by leaving, unless something changed while the request was out.
   if (seqAtSend === changeSeq && !allSentences().some(isDirty)) edited = false;
   const firstSave = !session.draft_saved_at;

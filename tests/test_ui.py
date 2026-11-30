@@ -567,7 +567,7 @@ class Feedback3SourceTest(unittest.TestCase):
         for word in ("正在重新查核", "紀錄是空的", "pendingItems().length", "需要您處理", "goPending(1)"):
             self.assertIn(word, todo, word)
         items = JS.split("function pendingItems() {")[1].split("\n}")[0]
-        for kind in ("openRiskCues()", 'session.review_status === "needs_review"', "prioritySentences()"):
+        for kind in ("openRiskCues()", 'session.review_status === "needs_review"', "needsPriority(s)", "needsAttestation(key)"):
             self.assertIn(kind, items, kind)
         self.assertIn("return signTodo().length > 0;", JS)
         sign = JS.split("async function sign() {")[1].split("const dlg")[0]
@@ -895,7 +895,7 @@ class DesignA09SpeakerTest(unittest.TestCase):
     def test_one_place_for_the_guessed_speakers(self):
         items = JS.split("function pendingItems() {")[1].split("\n}")[0]
         self.assertIn('if (speakerHeldSentences().length) items.push({ kind: "speakers", key: "speakers" });', items)
-        self.assertIn("if (!speakerHeld(s)) items.push(", items)  # not counted one by one
+        self.assertIn("if (needsPriority(s) && !speakerHeld(s)) items.push(", items)  # not counted one by one
         held = JS.split("function speakerHeld(s) {")[1].split("\n}")[0]
         for part in ('session.input_mode !== "recap"', "s.reason === SPEAKER_GUESSED_REASON", "!confirmed.has(s.key)", "(s.evidence || []).length > 0"):
             self.assertIn(part, held, part)
@@ -927,6 +927,28 @@ class DesignA09ServerTest(ServerCase, unittest.TestCase):
         # a dictation never gets the guessed-speaker reason, so it has no speaker place
         status, view = self.call("/api/sessions/C001-S04/open", {})
         self.assertEqual(view["pending"]["speakers"], 0)
+
+
+class DesignA10AttestTest(unittest.TestCase):
+    """Design A ticket 10: the statement for an empty 安全相關敘述 (DESIGN.md §6.4); server side in test_attestation.py."""
+
+    def test_two_choices_and_the_statement(self):
+        row = JS.split("function attestRow(key, locked) {")[1].split("\n}")[0]
+        for part in ('"寫入安全相關內容"', '"本次會談未談及"', '"取消表態"', "notDiscussedText(key)"):
+            self.assertIn(part, row, part)
+        self.assertIn('SAFETY: "心理師確認本次會談未談及安全相關內容"', JS)
+        payload = JS.split("function notePayload()")[1].split("\n}")[0]
+        self.assertIn("const not_discussed = [...attested].filter((key) => !(sections[key] || []).length);", payload)
+        self.assertIn("attested.delete(sectionKey); // writing in it is the other answer", JS)
+        items = JS.split("function pendingItems() {")[1].split("\n}")[0]
+        self.assertIn('if (needsAttestation(key)) items.push({ kind: "attest"', items)
+
+    def test_clinical_aid_hint_only_with_the_aids_and_never_counted(self):
+        hint = JS.split("function aidHintRow(key) {")[1].split("\n}")[0]
+        self.assertIn("!me.clinical_aids", hint)
+        self.assertIn('"提示（臨床輔助）"', hint)
+        self.assertNotIn("aidHintRow", JS.split("function pendingItems() {")[1].split("\n}")[0])
+        self.assertIn(".margin-note.aid { border-left-color: var(--line);", CSS)  # grey, not amber
 
 
 class DesignA02BaselineTest(unittest.TestCase):
