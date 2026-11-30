@@ -37,7 +37,8 @@ SUPPORTED = 0.5
 WEAK = 0.25
 # Stored with every signed note and with the cached verdicts. Change it whenever
 # a rule changes, so a verdict from older rules is never reused.
-VERIFIER_VERSION = "2026.11-8"
+# 2026.11-9: each verdict also says how it was reached (check, rule, mismatch; Design A ticket 07).
+VERIFIER_VERSION = "2026.11-9"
 MEASURE_MISMATCH = "量表句與系統依量表資料產生的內容不符。量表句不可修改：請還原，或改寫成引用逐字稿的句子"
 
 _TIME = re.compile(r"這週|下週|上週|本週|今天|明天|昨天|下次|上次|每天|每週|週[一二三四五六日]")
@@ -104,18 +105,25 @@ def refers_to_client(sentence: str, source: str, client_only: bool) -> bool:
 def rule_violation(sentence: str, source: str, client_only: bool = False) -> str:
     """Returns why the sentence states a detail its source does not, or ''.
     ``client_only``: every cited line is the client's, with confirmed speakers."""
+    return rule_check(sentence, source, client_only)[1]
+
+
+def rule_check(sentence: str, source: str, client_only: bool = False) -> tuple[str, str, dict]:
+    """rule_violation with the case and the words: (rule, reason, mismatch), or ("", "", {}).
+    rule is time | number | pronoun | negation | as_fact; mismatch is
+    {"sentence": the words in the sentence, "source": the words of the same kind in the source}."""
     for word, same in _SAME_TIME.items():
         sentence, source = sentence.replace(word, same), source.replace(word, same)
     for token in _TIME.findall(sentence):
         if token not in source:
-            return f"時間詞「{token}」不在引用的逐字稿中"
+            return "time", f"時間詞「{token}」不在引用的逐字稿中", {"sentence": [token], "source": sorted(set(_TIME.findall(source)))}
     for token in _NUMBER.findall(sentence):
         if token not in source:
-            return f"數字「{token}」不在引用的逐字稿中"
+            return "number", f"數字「{token}」不在引用的逐字稿中", {"sentence": [token], "source": sorted(set(_NUMBER.findall(source)))}
     self_ref = refers_to_client(sentence, source, client_only)
     for token in set(_PRONOUN.findall(sentence)):
         if token not in source and not self_ref:
-            return f"代名詞「{token}」不在引用的逐字稿中，請確認指的是誰"
+            return "pronoun", f"代名詞「{token}」不在引用的逐字稿中，請確認指的是誰", {"sentence": [token], "source": []}
     aligned = set()
     for m in _POLAR_TERM.finditer(sentence):
         term = m.group()
@@ -127,14 +135,15 @@ def rule_violation(sentence: str, source: str, client_only: bool = False) -> str
         # The source may use the word more than once (a question, then the answer);
         # the sentence must agree with at least one use.
         if all(denied(source, i, broad=True) != said_no for i in spots):
-            return f"「{term}」的否定語與逐字稿不一致，請確認語意沒有被反轉"
+            return "negation", f"「{term}」的否定語與逐字稿不一致，請確認語意沒有被反轉", {"sentence": [term], "source": [term]}
     # A risk statement in other words than the source's: compare whether each side denies anything.
     loose = [m.group() for m in _CORE_RISK_TERM.finditer(sentence) if not any(a in m.group() or m.group() in a for a in aligned)]
     if loose and has_negation(sentence) != has_negation(source):
-        return "風險相關句的否定語與逐字稿不一致，請確認語意沒有被反轉"
-    if _AS_FACT.search(sentence) and _SELF_CRITICISM.search(sentence) and not _REPORTED.search(sentence) and _HEDGE.search(source):
-        return "個案的主觀感受被寫成事實，請改為「個案表示覺得…」"
-    return ""
+        return "negation", "風險相關句的否定語與逐字稿不一致，請確認語意沒有被反轉", {"sentence": loose[:1], "source": []}
+    fact = _AS_FACT.search(sentence)
+    if fact and _SELF_CRITICISM.search(sentence) and not _REPORTED.search(sentence) and _HEDGE.search(source):
+        return "as_fact", "個案的主觀感受被寫成事實，請改為「個案表示覺得…」", {"sentence": [fact.group()], "source": [_HEDGE.search(source).group()]}
+    return "", "", {}
 
 
 def unbacked_clause(sentence: str, source: str) -> str:
@@ -199,8 +208,10 @@ class Verifier:
         for i, s in enumerate(sentences):
             if s.status != "unchecked":  # already checked and not edited since
                 continue
+            s.check, s.rule, s.mismatch = "", "", {}
             if human_fields.is_placeholder(s.text):  # never content, whatever else is set on it
                 s.source, s.status, s.support, s.reason = "transcript", "unsupported", 0.0, human_fields.PLACEHOLDER_REASON
+                s.check, s.rule = "rule", "placeholder"
                 continue
             if s.source == human_fields.THERAPIST:  # the therapist's own words in a human_only field
                 s.status, s.support, s.reason = "supported", 1.0, ""
@@ -210,39 +221,48 @@ class Verifier:
                 continue
             if s.source == "measure":  # an edited score line, or other text passed off as one
                 s.source, s.status, s.support, s.reason = "transcript", "unsupported", 0.0, MEASURE_MISMATCH
+                s.check, s.rule = "rule", "measure"
                 continue
             if recap.is_recap(t) and recap.attributes_to_client(s.text):  # a dictation has no client voice to quote
                 s.status, s.support, s.reason = "unsupported", 0.0, recap.CLIENT_SAID_REASON
+                s.check, s.rule = "rule", "recap_client"
                 continue
             cited = [segs[e].text for e in s.evidence if e in segs]
             if not s.evidence:
                 s.status, s.support, s.reason = "unsupported", 0.0, "沒有引用任何逐字稿段落"
+                s.check, s.rule = "rule", "no_citation"
                 continue
             if len(cited) != len(s.evidence):
                 s.status, s.support, s.reason = "unsupported", 0.0, "引用了不存在的段落"
+                s.check, s.rule = "rule", "bad_citation"
                 continue
             source = "\n".join(cited)
             if _CLIENT_SAID.search(s.text) and all(segs[e].speaker == "therapist" for e in s.evidence):
                 s.status, s.support, s.reason = "unsupported", 0.0, "句子寫個案表示，但引用的都是心理師的話" + ("（說話者為模型推測）" if any(segs[e].speaker_source not in CONFIRMED for e in s.evidence) else "")
+                s.check, s.rule = "rule", "speaker_mismatch"
                 continue
             if _THERAPIST_SAID.search(s.text) and all(segs[e].speaker == "client" for e in s.evidence):
                 s.status, s.support, s.reason = "unsupported", 0.0, "句子寫心理師的看法或建議，但引用的都是個案的話" + ("（說話者為模型推測）" if any(segs[e].speaker_source not in CONFIRMED for e in s.evidence) else "")
+                s.check, s.rule = "rule", "speaker_mismatch"
                 continue
             s.support = round(max(overlap(s.text, c) for c in cited), 2)
             client_only = all(segs[e].speaker == "client" and segs[e].speaker_source in CONFIRMED for e in s.evidence)
-            violation = rule_violation(s.text, source, client_only)
+            rule, violation, mismatch = rule_check(s.text, source, client_only)
             if violation:
                 s.status, s.reason = "unsupported", violation
+                s.check, s.rule, s.mismatch = "rule", rule, mismatch
             elif s.support >= SUPPORTED and unbacked_clause(s.text, source):
                 # Most of the sentence matches, but one clause has no counterpart.
                 s.status = "weak"
                 s.reason = f"句中「{unbacked_clause(s.text, source)}」在引用段落中找不到對應內容，請確認"
+                s.check, s.rule, s.mismatch = "similarity", "unbacked_clause", {"sentence": [unbacked_clause(s.text, source)], "source": []}
                 pending.append((i, s.text, source))
             elif s.support >= SUPPORTED:
                 s.status, s.reason = "supported", ""
             else:
                 s.status = "weak" if s.support >= WEAK else "unsupported"
                 s.reason = "與引用段落的用字重疊少，請確認"
+                s.check, s.rule = "similarity", "low_overlap"
                 pending.append((i, s.text, source))
         # Paraphrases score low on overlap; let the local model rule on them.
         if pending and self.llm is not None:
@@ -260,12 +280,16 @@ class Verifier:
                     # A 7B model accepted "否認自殺意念" for a line that never said it.
                     # On risk sentences the model's yes is not enough on its own.
                     s.status, s.reason = "weak", "風險相關句只有本機模型判斷支持，請心理師對照原句確認"
+                    s.check, s.rule = "similarity", "model_only_risk"
                 elif verdicts.get(i) is True:
                     s.status, s.reason = "supported", ""
+                    s.check, s.rule, s.mismatch = "", "", {}
                 elif s.model_rejected:
                     s.reason = "本機模型判斷引用段落不足以支持此句"
+                    s.check, s.rule = "similarity", "model_rejected"
                 else:
                     s.reason = MODEL_SILENT  # no answer is not a "no"
+                    s.check, s.rule = "similarity", "model_silent"
         for s in sentences:
             if s.source in ("measure", human_fields.THERAPIST):
                 continue
@@ -274,9 +298,11 @@ class Verifier:
             guessed = any(recap.speaker_guessed(segs[e]) for e in s.evidence if e in segs)
             if guessed and s.status == "supported" and (_CLIENT_SAID.search(s.text) or _THERAPIST_SAID.search(s.text) or about_risk(s)):
                 s.status, s.reason = "weak", SPEAKER_GUESSED
+                s.check, s.rule = "similarity", "speaker_guessed"
             instructed = any(_INSTRUCTION.search(segs[e].text) for e in s.evidence if e in segs)
             if instructed and s.status == "supported":
                 s.status, s.reason = "weak", INSTRUCTION_REASON
+                s.check, s.rule = "similarity", "instruction"
             s.must_confirm = s.status == "weak" and (about_risk(s) or s.model_rejected or instructed)
         # Score lines are not claims about the session; leave them out of the ratio.
         claims = [s for s in sentences if s.source not in ("measure", human_fields.THERAPIST)]

@@ -1469,15 +1469,32 @@ function citedLines(ids) {
   return ((session && session.transcript) || []).filter((t) => want.has(Number(t.id)));
 }
 
+// The words of a quoted line, with the ones that do not agree with the sentence marked.
+function markedText(text, words) {
+  const found = (words || []).filter((w) => w && text.includes(w));
+  if (!found.length) return text;
+  const pattern = new RegExp(found.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
+  const out = [];
+  let last = 0;
+  for (const m of text.matchAll(pattern)) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    out.push(el("mark", { class: "miss" }, m[0]));
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
 // link: each line's #number opens the drawer there (a margin note shows its quote at once).
-function quoteLines(ids, max = 0, link = false) {
+// marks: words to mark in the lines (the verifier's mismatch).
+function quoteLines(ids, max = 0, link = false, marks = []) {
   const lines = citedLines(ids);
   const shown = max ? lines.slice(0, max) : lines;
   if (!lines.length) return el("div", { class: "ev-line" }, "逐字稿裡找不到這幾段。");
   return [...shown.map((t) => el("div", { class: "ev-line" },
     link ? el("button", { type: "button", class: "ev t", "aria-label": `在逐字稿中查看 #${t.id}`, title: "在逐字稿中查看",
       onclick: (e) => showSegments([Number(t.id)], e.currentTarget) }, `#${t.id}`) : el("span", { class: "t" }, `#${t.id}`),
-    el("span", { class: "who" }, speakerName(t)), el("span", { class: "said" }, t.text))),
+    el("span", { class: "who" }, speakerName(t)), el("span", { class: "said" }, markedText(t.text, marks)))),
   lines.length > shown.length ? el("button", { type: "button", class: "link ev-more", onclick: (e) => showSegments(ids, e.currentTarget) },
     `另有 ${lines.length - shown.length} 段，在逐字稿中查看`) : null];
 }
@@ -1555,6 +1572,21 @@ function sentenceRow(sectionKey, s) {
   return row;
 }
 
+// The title of a margin note (DESIGN.md §6.2): a rule verdict names the problem; a similarity
+// verdict asks to confirm. A verdict from before the verifier said how (2026.11-8 and older)
+// keeps its old title.
+const RULE_TITLES = {
+  time: "時間對不上", number: "數字對不上", pronoun: "代名詞對不上", negation: "否定語對不上",
+  as_fact: "感受被寫成事實", no_citation: "沒有引用逐字稿", bad_citation: "引用的段落不存在",
+  speaker_mismatch: "說話者對不上", measure: "量表句與資料不符", recap_client: "口述被寫成個案說的",
+  placeholder: "待心理師填寫",
+};
+function noteTitle(s, state) {
+  if (s.check === "rule") return RULE_TITLES[s.rule] || stateName(s, state);
+  if (s.check === "similarity") return "請確認";
+  return stateName(s, state);
+}
+
 // priority: blocks confirming or edited since the last check; attention: a flag left open; normal: the rest.
 function rowKind(s, state) {
   if (!session.signed && needsPriority(s)) return "priority";
@@ -1591,21 +1623,29 @@ function marginCell(sectionKey, s, row) {
     return cell;
   }
   if (open) {
-    const t = aiTag(s);
+    // Design A ticket 07 (DESIGN.md §6.2): a rule verdict (a time, a number, a pronoun, a
+    // negation, a citation) says the problem in its title, marks the words in the quote and
+    // makes 修改 the main action; a similarity verdict says 請確認 and why, and its three
+    // actions weigh the same. The two are told apart by their words, not by colour.
+    const rule = s.check === "rule";
+    const uncited = !(s.evidence || []).length;
+    const fix = editable && !editing
+      ? el("button", { type: "button", class: rule ? "primary fix" : "fix", onclick: () => startEdit(s) }, "修改") : null;
+    const basis = !locked && uncited && !isPlaceholder(s.text)
+      ? el("details", { class: "keep-basis" }, el("summary", {}, "補充依據（選填）"),
+        el("textarea", { rows: "2", maxlength: "500", "aria-label": "這句的依據（選填）",
+          placeholder: "例如：會談中觀察到的非語言行為、會談外取得的資訊。有填寫就會存進確認紀錄和稽核紀錄。" }))
+      : null;
     const keepBtn = !locked && !isPlaceholder(s.text)
-      ? el("button", { type: "button", class: "confirm", onclick: () => keep(s) },
-        (s.evidence || []).length ? "保留此句（我已核對）" : "保留此句") : null;
-    const fix = editable && !editing && kind === "priority"
-      ? el("button", { type: "button", class: "fix", onclick: () => startEdit(s) }, "修改內容") : null;
-    cell.append(el("div", { class: `margin-note ${kind}`, role: "note" },
-      el("p", { class: "note-title" }, el("span", { "aria-hidden": "true" }, `${t.mark} `), stateName(s, state)),
-      s.reason === SPEAKER_GUESSED_REASON
-        ? el("p", { class: "note-body" }, el("span", { class: "spk-icon", "aria-hidden": "true" }, "🗣 "), s.reason)
-        : el("p", { class: "note-body" }, s.reason),
-      (s.evidence || []).length
-        ? el("div", { class: "note-quote", role: "group", "aria-label": "引用的逐字稿" }, quoteLines(s.evidence, 3, true))
-        : el("p", { class: "note-quote ev-none" }, "沒有引用逐字稿"),
-      el("div", { class: "note-actions" }, keepBtn, fix || (editing ? null : pen), del)));
+      ? el("button", { type: "button", class: "confirm", onclick: () => keep(s, basis ? basis.querySelector("textarea").value : "") }, "保留此句") : null;
+    cell.append(el("div", { class: `margin-note ${kind} ${rule ? "by-rule" : "by-similarity"}`, role: "note" },
+      el("p", { class: "note-title" }, noteTitle(s, state)),
+      el("p", { class: "note-body" }, s.reason === SPEAKER_GUESSED_REASON ? el("span", { class: "spk-icon", "aria-hidden": "true" }, "🗣 ") : null, s.reason),
+      uncited ? (s.rule === "no_citation" ? null : el("p", { class: "note-quote ev-none" }, "沒有引用逐字稿"))
+        : el("div", { class: "note-quote", role: "group", "aria-label": "引用的逐字稿" },
+          quoteLines(s.evidence, 3, true, (s.mismatch && s.mismatch.source) || [])),
+      basis,
+      el("div", { class: "note-actions" }, fix, keepBtn, del)));
     return cell;
   }
   // The quiet line: ✓ #numbers for a passed sentence, the state's words for anything else.
@@ -1641,25 +1681,19 @@ function onEdit(s, row) {
   if (dirty) verifyTimer = setTimeout(() => reverify(), 2500);
 }
 
-function keep(s) {
+// Keeping never asks for a reason (DESIGN.md §6.2). A sentence with no citation may carry the
+// basis typed in its note's 補充依據（選填）; the server keeps it only for such sentences and
+// records an empty one as 未寫依據.
+function keep(s, basis = "") {
   syncFromDom();
   if (isDirty(s)) { // confirm what was checked, not what is half typed
     showMessage("這句剛修改過，先重新驗證；如果仍被標示，再按一次「保留此句」。", true);
     reverify();
     return;
   }
-  if (!(s.evidence || []).length) {
-    askReason("保留沒有引用的句子", `「${s.text.trim()}」`, "這句的依據（可不填；例如：會談中觀察到的非語言行為、會談外取得的資訊）。有填寫就會存進確認紀錄和稽核紀錄。", (reason) => {
-      if (reason) keepReasons.set(s.key, reason);
-      else keepReasons.delete(s.key);
-      confirmed.add(s.key);
-      markChanged();
-      renderNote();
-      focusNextBlocking();
-      scheduleVerify(); // saves the working draft
-    }, true);
-    return;
-  }
+  const reason = String(basis || "").trim();
+  if (!(s.evidence || []).length && reason) keepReasons.set(s.key, reason);
+  else keepReasons.delete(s.key);
   confirmed.add(s.key);
   markChanged();
   renderNote();
@@ -1675,15 +1709,52 @@ function addSentence(sectionKey) {
   startEdit(s); // a new sentence opens for typing
 }
 
+// Deleting asks nothing (DESIGN.md §6.2): the sentence goes at once and the saved draft follows;
+// for 10 seconds its place says 已刪除這一句〔復原〕, and 復原 puts back the same sentence (its
+// words, citations, check result and a keep) where it was and saves again.
+const UNDO_MS = 10000;
+let undoDelete = null;       // { sectionKey, index, s, kept, reason, timer } for the last deleted sentence
+
 function removeSentence(sectionKey, s) {
   syncFromDom();
-  if (s.text.trim() && !confirm(`刪除這一句？\n\n${s.text.trim()}`)) return;
-  sentences[sectionKey] = sentences[sectionKey].filter((x) => x.key !== s.key);
+  const list = sentences[sectionKey] || [];
+  const index = list.findIndex((x) => x.key === s.key);
+  if (index < 0) return;
+  if (undoDelete) clearTimeout(undoDelete.timer);
+  const entry = { sectionKey, index, s, kept: confirmed.has(s.key), reason: keepReasons.get(s.key) };
+  entry.timer = setTimeout(() => { if (undoDelete === entry) { undoDelete = null; renderNote(); } }, UNDO_MS);
+  undoDelete = entry;
+  sentences[sectionKey] = list.filter((x) => x.key !== s.key);
   confirmed.delete(s.key);
+  keepReasons.delete(s.key);
+  if (editingKey === s.key) editingKey = null;
   markChanged();
   renderNote();
+  const undo = document.getElementById("undo-delete");
+  if (undo) undo.focus({ preventScroll: true });
   // A deleted sentence may have been the only one citing a risk line: ask the server again.
   reverify();
+}
+
+function undoRemove() {
+  const u = undoDelete;
+  if (!u || !session || session.signed) return;
+  clearTimeout(u.timer);
+  undoDelete = null;
+  const list = sentences[u.sectionKey] || (sentences[u.sectionKey] = []);
+  list.splice(Math.min(u.index, list.length), 0, u.s);
+  if (u.kept) confirmed.add(u.s.key);
+  if (u.reason) keepReasons.set(u.s.key, u.reason);
+  markChanged();
+  renderNote();
+  const txt = document.querySelector(`.sentence[data-key="${u.s.key}"] .txt`);
+  if (txt) { txt.setAttribute("tabindex", "-1"); txt.focus({ preventScroll: true }); }
+  reverify();
+}
+
+function deletedRow() {
+  return el("div", { class: "deleted-row", role: "status" }, "已刪除這一句",
+    el("button", { type: "button", class: "link", id: "undo-delete", onclick: undoRemove }, "復原"));
 }
 
 function addTestSentence() {
@@ -1718,6 +1789,8 @@ function renderNote() {
   const active = document.activeElement && document.activeElement.closest ? document.activeElement.closest(".sentence[data-key]") : null;
   const activeKey = active ? active.dataset.key : null;
   const offset = active ? caretOffset(active.querySelector(".txt")) : null;
+  const onText = !!(active && document.activeElement.classList.contains("txt")); // put there by 下一處 or 復原
+  const onUndo = document.activeElement && document.activeElement.id === "undo-delete";
   const locked = !!session.signed;
   box.replaceChildren(
     ...Object.entries(sentences).map(([key, items]) => {
@@ -1727,8 +1800,7 @@ function renderNote() {
           el("h4", {}, sectionName(key)),
           locked ? null : el("button", { type: "button", class: "add", onclick: () => addSentence(key) }, "＋ 新增句子")),
         sectionHint(key) && !locked ? el("div", { class: "section-hint" }, sectionHint(key)) : null,
-        shown.length ? shown.map((s) => sentenceRow(key, s))
-          : el("p", { class: "empty-section" }, emptyText(key, locked)),
+        sectionRows(key, shown, locked),
       );
     }),
   );
@@ -1740,9 +1812,20 @@ function renderNote() {
         const sel = window.getSelection();
         sel.collapse(txt.firstChild, Math.min(offset, txt.firstChild.length));
       }
+    } else if (txt && onText) {
+      txt.setAttribute("tabindex", "-1");
+      txt.focus({ preventScroll: true });
     }
   }
+  if (onUndo) { const undo = document.getElementById("undo-delete"); if (undo) undo.focus({ preventScroll: true }); }
   renderSummary();
+}
+
+function sectionRows(key, shown, locked) {
+  const rows = shown.map((s) => sentenceRow(key, s));
+  const u = undoDelete && undoDelete.sectionKey === key && !locked ? undoDelete : null;
+  if (u) rows.splice(Math.min(u.index, rows.length), 0, deletedRow());
+  return rows.length ? rows : el("p", { class: "empty-section" }, emptyText(key, locked));
 }
 
 // A demo notice names the planted sentence in 「」; once it is fixed or deleted the notice goes.

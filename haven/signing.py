@@ -53,7 +53,8 @@ def remember(session_id: str, note: Note, llm_failed: bool = False, by_model: bo
         if llm_failed and s.status != "supported":
             continue  # the model did not answer: ask again next time
         verdicts[_key(s.text, s.evidence)] = {"status": s.status, "support": s.support, "reason": s.reason,
-                                              "model_rejected": s.model_rejected, "by_model": by_model and not llm_failed}
+                                              "model_rejected": s.model_rejected, "by_model": by_model and not llm_failed,
+                                              "check": s.check, "rule": s.rule, "mismatch": s.mismatch}
     if verdicts:
         store.save_verdicts(session_id, transcript_sha256(session_id), VERIFIER_VERSION, verdicts)
 
@@ -106,6 +107,7 @@ def note_from_payload(session_id: str, payload, template: str, engine: str, meas
                 s.source = "measure"  # the verifier turns it into an unsupported claim
             elif seen:
                 s.status, s.support, s.reason, s.model_rejected = seen["status"], seen["support"], seen["reason"], bool(seen.get("model_rejected"))
+                s.check, s.rule, s.mismatch = seen.get("check", ""), seen.get("rule", ""), seen.get("mismatch") or {}
             sections[key].append(s)
     note = Note(template, sections, engine)
     human_fields.mark_therapist_authored(note)

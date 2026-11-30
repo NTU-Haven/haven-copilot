@@ -539,7 +539,14 @@ body.page-session main { container: page / inline-size; }
 .note-quote button.ev { border-color: transparent; background: transparent; color: var(--evidence); padding: 0; }
 .note-quote.ev-none { color: var(--muted); }
 .note-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.note-actions button.fix { border-color: var(--ink); color: var(--ink); background: var(--paper); }
+/* Design A ticket 07: 刪除 sits apart, at the right end (DESIGN.md §6.2). */
+.note-actions .del { margin-left: auto; }
+.margin-note .keep-basis { margin: 0 0 var(--space-2); }
+.margin-note .keep-basis summary { cursor: pointer; color: var(--muted); }
+.margin-note .keep-basis textarea { display: block; width: 100%; margin-top: var(--space-1); font: inherit; }
+/* The words of the quote that do not agree with the sentence. */
+mark.miss { background: var(--attention-bg); color: var(--ink); text-decoration: underline 2px var(--attention); text-underline-offset: 3px; }
+.deleted-row { display: flex; gap: var(--space-2); align-items: center; font-size: var(--fs-ui); color: var(--muted); margin-bottom: var(--gap-sentence); }
 .ev-peek { margin-top: var(--space-1); border-left: 3px solid var(--evidence); background: var(--paper); border-radius: var(--radius); padding: var(--space-1) var(--space-2); }
 .ev-line { display: grid; grid-template-columns: 3rem 4.5rem minmax(0, 1fr); gap: var(--space-1); padding: var(--space-1) 0; }
 .ev-line .t, .ev-line .who, .ev-more { color: var(--muted); }

@@ -224,7 +224,8 @@ class SourceTest(unittest.TestCase):
         for old in ("確認無誤", "加入測試句", "用字與引用段落相符", "無法評估評估品質", "所有資料皆為模擬會談", "rule-based demo`"):
             self.assertNotIn(old, JS + HTML, old)
         # Design A ticket 06: 跳到下一句待處理 became the status line's 下一處.
-        for new in ("保留此句（我已核對）", "示範：插入捏造句", "載入逐字稿", "真實個案資料", '"下一處 "', "＋ 新增句子", "刪除這一句"):
+        # Design A ticket 07: the actions are 修改、保留此句、刪除 (DESIGN.md §6.2).
+        for new in ('"保留此句"', '"修改"', "示範：插入捏造句", "載入逐字稿", "真實個案資料", '"下一處 "', "＋ 新增句子", "刪除這一句"):
             self.assertIn(new, JS + HTML, new)
 
 
@@ -371,7 +372,10 @@ class UxRound2SourceTest(unittest.TestCase):
         self.assertNotIn(".ratio-bar", CSS)
         self.assertNotRegex(CSS, r"\.signed \{[^}]*font-weight")  # no coloured bold status text
         self.assertNotRegex(CSS, r"\.metric-n \{[^}]*font-weight: [67]00")
-        self.assertNotIn('class: "primary fix"', JS)  # 修改內容 is emphasised, not a second primary button
+        # Design A ticket 07 (DESIGN.md §6.2): 修改 is the solid-ink main action only on a rule verdict;
+        # on a similarity verdict the three actions weigh the same.
+        self.assertIn('class: rule ? "primary fix" : "fix"', JS)
+        self.assertNotIn('class: "primary fix"', JS)
         panel = JS.split("const notePanel = ")[1].split("const head = ")[0]
         self.assertEqual(panel.count('class: "primary"'), 1)  # 核對完成，確認紀錄
 
@@ -401,7 +405,7 @@ class UxRound2SourceTest(unittest.TestCase):
         # Design A ticket 05: a row is its words plus a margin cell; the actions are in the cell.
         row = JS.split("function sentenceRow(")[1].split("\n}")[0] + JS.split("function marginCell(")[1].split("\n}")[0]
         self.assertIn('contenteditable: editing ? EDITABLE : "false"', row)  # read-only unless this one is being edited
-        self.assertIn("修改內容", row)
+        self.assertIn('"修改"', row)  # Design A ticket 07: 修改內容 is 修改
         self.assertIn('"aria-label": "修改這一句"', row)  # the pen has words for screen readers
         self.assertIn("不代表臨床判斷正確", JS)
         self.assertIn('if (e.key === "Escape")', row)
@@ -528,9 +532,14 @@ class Feedback3SourceTest(unittest.TestCase):
     """Developer feedback 2026-11-29: basis optional, 評估與概念化 optional, the confirm button explains."""
 
     def test_basis_for_a_kept_sentence_is_optional(self):
-        keep = JS.split("function keep(s) {")[1].split("\nfunction ")[0]
-        self.assertIn("可不填", keep)
-        self.assertIn("}, true);", keep)  # askReason(..., optional)
+        # Design A ticket 07: no dialog at all; the basis is an optional field folded in the
+        # margin note (補充依據（選填）) of a sentence with no citation, read when 保留此句 is pressed.
+        keep = JS.split('function keep(s, basis = "") {')[1].split("\nfunction ")[0]
+        self.assertNotIn("askReason(", keep)
+        self.assertIn('if (!(s.evidence || []).length && reason) keepReasons.set(s.key, reason);', keep)
+        cell = JS.split("function marginCell(")[1].split("\n}")[0]
+        self.assertIn('el("summary", {}, "補充依據（選填）")', cell)
+        self.assertIn('onclick: () => keep(s, basis ? basis.querySelector("textarea").value : "")', cell)
         ask = JS.split("function askReason(")[1].split("\nfunction ")[0]
         self.assertIn("form.reason.required = !optional;", ask)
         dismiss = JS.split("function dismissCue(u) {")[1].split("\n}")[0]
@@ -712,7 +721,7 @@ class DesignA05PaperTest(unittest.TestCase):
 
     def test_margin_notes_and_the_quiet_check(self):
         for part in ('class: "note-title"', 'class: "note-body"', 'class: "note-quote"', 'class: "note-actions"',
-                     "keepBtn, fix || (editing ? null : pen), del", 'class: "pass-line"', 'class: "quote-first"'):
+                     "fix, keepBtn, del", 'class: "pass-line"', 'class: "quote-first"'):
             self.assertIn(part, self.CELL, part)
         self.assertIn('"aria-describedby": described ? noteId : null', self.ROW)
         self.assertIn(".sentence.attention .body, .sentence.priority .body { background: var(--attention-bg);", CSS)
@@ -792,6 +801,39 @@ class DesignA06ServerTest(ServerCase, unittest.TestCase):
         self.assertEqual(status, 200, brief)
         meta = {m["session_id"]: m for m in brief["sessions_meta"]}
         self.assertEqual(meta["C001-S04"]["pending"], p["count"])
+
+
+class DesignA07ActionsTest(unittest.TestCase):
+    """Design A ticket 07: margin-note actions by how the check reached its verdict (DESIGN.md §6.2)."""
+
+    CELL = JS.split("function marginCell(")[1].split("\n}")[0]
+
+    def test_titles_say_the_problem_or_ask_to_confirm(self):
+        titles = JS.split("const RULE_TITLES = {")[1].split("};")[0]
+        for words in ('time: "時間對不上"', 'number: "數字對不上"', 'pronoun: "代名詞對不上"', 'negation: "否定語對不上"'):
+            self.assertIn(words, titles, words)
+        title = JS.split("function noteTitle(s, state) {")[1].split("\n}")[0]
+        self.assertIn('if (s.check === "similarity") return "請確認";', title)
+        self.assertIn("by-rule", self.CELL)  # a class for the two kinds, but they differ in words first
+        self.assertNotRegex(CSS, r"\.by-(?:rule|similarity)[^{]*\{[^}]*(?:color|background)")
+
+    def test_quote_marks_the_words_that_do_not_agree(self):
+        self.assertIn("quoteLines(s.evidence, 3, true, (s.mismatch && s.mismatch.source) || [])", self.CELL)
+        self.assertIn('out.push(el("mark", { class: "miss" }, m[0]));', JS)
+        self.assertIn("mark.miss {", CSS)
+
+    def test_delete_has_no_confirm_and_can_be_undone_for_ten_seconds(self):
+        remove = JS.split("function removeSentence(sectionKey, s) {")[1].split("\n}")[0]
+        self.assertNotIn("confirm(", remove)
+        self.assertIn("const UNDO_MS = 10000;", JS)
+        self.assertIn("reverify();", remove)  # sent at once: the undo saves again
+        undo = JS.split("function undoRemove() {")[1].split("\n}")[0]
+        for part in ("list.splice(Math.min(u.index, list.length), 0, u.s);", "if (u.kept) confirmed.add(u.s.key);",
+                     "if (u.reason) keepReasons.set(u.s.key, u.reason);", "reverify();"):
+            self.assertIn(part, undo, part)
+        self.assertIn('"已刪除這一句"', JS)
+        self.assertIn('id: "undo-delete", onclick: undoRemove }, "復原")', JS)
+        self.assertIn(".note-actions .del { margin-left: auto; }", CSS)  # 刪除 at the right end
 
 
 class DesignA02BaselineTest(unittest.TestCase):

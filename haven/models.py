@@ -82,6 +82,14 @@ class NoteSentence:
     must_confirm: bool = False
     # The local model was asked and said the cited lines do not support the sentence.
     model_rejected: bool = False
+    # How the verifier reached a flag (Design A ticket 07, DESIGN.md §6.2): "rule" (a word the
+    # cited lines do not have: a time, a number, a pronoun, a negation, or a citation that
+    # cannot hold), "similarity" (the words overlap too little, or the model or the speakers
+    # leave it open) or "" (passed). ``rule`` names the case; ``mismatch`` holds the words that
+    # do not agree: {"sentence": [...], "source": [...]}, for marking them in the quote.
+    check: str = ""
+    rule: str = ""
+    mismatch: dict = field(default_factory=dict)
     # The therapist read a flagged sentence against the transcript and kept it as written.
     confirmed_by_therapist: bool = False
     # A kept sentence that cites no transcript line: what the therapist based it on.
