@@ -928,6 +928,22 @@ class DesignA09ServerTest(ServerCase, unittest.TestCase):
         status, view = self.call("/api/sessions/C001-S04/open", {})
         self.assertEqual(view["pending"]["speakers"], 0)
 
+    def test_signing_waits_for_the_speakers_and_confirming_them_clears_it(self):
+        from test_regenerate import LINES
+        sid = "C001-S72"
+        self.data.add_session(sid, LINES, session_no=72, source="model")
+        _, view = self.call(f"/api/sessions/{sid}/open", {})
+        self.assertEqual(view["pending"]["speakers"], 1)
+        plain = {k: [{"text": s["text"], "evidence": s["evidence"], "source": s["source"]} for s in v] for k, v in view["note"]["sections"].items()}
+        status, refused = self.call(f"/api/sessions/{sid}/sign", {"note": {"template": view["note"]["template"], "sections": plain},
+                                                                  "signed_by": "王心理師", "base_revision": view["revision"]})
+        self.assertEqual(status, 409, refused)
+        self.assertEqual(refused["needs_speakers"], view["pending"]["speaker_sentences"])  # enforced on the server
+        speakers = {str(t["id"]): t["speaker"] for t in view["transcript"]}
+        status, after = self.call(f"/api/sessions/{sid}/speakers", {"speakers": speakers, "base_revision": view["revision"]})
+        self.assertEqual(status, 200, after)
+        self.assertEqual((after["pending"]["speakers"], after["pending"]["speaker_sentences"]), (0, 0))
+
 
 class DesignA10AttestTest(unittest.TestCase):
     """Design A ticket 10: the statement for an empty 安全相關敘述 (DESIGN.md §6.4); server side in test_attestation.py."""

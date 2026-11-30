@@ -944,6 +944,14 @@ class Handler(BaseHTTPRequestHandler):
             raise Refused(f"{len(unstated)} field(s) are empty and not stated as not discussed",
                           "「安全相關敘述」是空白的：請寫入安全相關內容，或選「本次會談未談及」，再確認。",
                           needs_attestation=unstated)
+        # Sentences held only because a cited line's speaker was guessed (bulk_keep.eligible) are one
+        # place on the page (Design A ticket 09); signing waits for them too, decided from the
+        # checked note itself: confirm the speakers, or keep the sentences after listening.
+        held = [s for s in to_dict(note)["sections"].values() for s in s if bulk_keep.eligible(s)]
+        if held:
+            raise Refused(f"{len(held)} sentence(s) wait only for a speaker guessed by the model",
+                          f"還有 {len(held)} 句只因說話者由模型推測而待確認：請按「對照逐字稿確認」確認說話者，或聽過錄音後一次保留這些句子，再確認。",
+                          needs_speakers=len(held))
         blocking = signing.blocking_sentences(note)
         if blocking:
             raise Refused(f"{len(blocking)} sentence(s) unverified, unsupported, or held for confirmation; re-verify, edit or confirm them first",

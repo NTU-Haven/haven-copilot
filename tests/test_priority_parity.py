@@ -13,7 +13,7 @@ from pathlib import Path
 from helpers import ServerCase
 from test_regenerate import LINES
 
-from haven import store
+from haven import bulk_keep, store
 
 JS = (Path(__file__).resolve().parent.parent / "web" / "app.js").read_text(encoding="utf-8")
 NODE = shutil.which("node")
@@ -77,23 +77,35 @@ class PriorityParityTest(ServerCase, unittest.TestCase):
         status, checked = self.call(f"/api/sessions/{sid}/verify", {"template": view["note"]["template"], "sections": sections,
                                                                    "base_revision": view["revision"]})
         self.assertEqual(status, 200, checked)
-        page = [dict(s) for v in checked["note"]["sections"].values() for s in v]
-        status, refused = self.call(f"/api/sessions/{sid}/sign", {"note": {"template": view["note"]["template"], "sections": {
-            k: [{"text": s["text"], "evidence": s["evidence"], "source": s["source"],
-                 "confirmed_by_therapist": s.get("confirmed_by_therapist", False), "keep_reason": s.get("keep_reason", "")} for s in v]
-            for k, v in checked["note"]["sections"].items()}}, "signed_by": "王心理師"})
+        page = [dict(s, _section=k) for k, v in checked["note"]["sections"].items() for s in v]
+        # Design A tickets 06 and 09: the server's count for the saved draft is the page's count;
+        # sentences held only for a guessed speaker are one place, not one each.
+        status, view = self.call(f"/api/sessions/{sid}/open", {})
+        own, speakers = browser_pending(page)
+        self.assertEqual(speakers, 1)  # the case has guessed speakers
+        self.assertEqual(view["pending"]["sentences"], own)
+        self.assertEqual(view["pending"]["speakers"], speakers)
+        self.assertEqual(view["pending"]["count"], own + speakers + view["pending"]["review"] + view["pending"]["risk"])
+
+        def sign(rows):
+            return self.call(f"/api/sessions/{sid}/sign", {"note": {"template": view["note"]["template"], "sections": {
+                k: [{"text": s["text"], "evidence": s["evidence"], "source": s["source"],
+                     "confirmed_by_therapist": s.get("confirmed_by_therapist", False), "keep_reason": s.get("keep_reason", "")}
+                    for s in rows if s["_section"] == k] for k in checked["note"]["sections"]}}, "signed_by": "王心理師"})
+        # Ticket 09 (enforced on the server too): signing waits while the guessed speakers are open.
+        status, refused = sign(page)
+        self.assertEqual(status, 409, refused)
+        self.assertEqual(refused["needs_speakers"], view["pending"]["speaker_sentences"])
+        # Keep those sentences (the page's 一次保留): then the page and the server block the same ones.
+        for s in page:
+            if bulk_keep.eligible(s):
+                s["confirmed_by_therapist"] = True
+        status, refused = sign(page)
         self.assertEqual(status, 409, refused)
         server = sorted(refused["blocking"])
         self.assertTrue(server)  # the case is not trivial
         self.assertEqual(sorted(browser_priority(page)), server)
         self.assertIsNone(store.get_signature(sid))
-        # Design A tickets 06 and 09: the server's count for the saved draft is the page's count;
-        # sentences held only for a guessed speaker are one place, not one each.
-        status, view = self.call(f"/api/sessions/{sid}/open", {})
-        own, speakers = browser_pending(page)
-        self.assertEqual(view["pending"]["sentences"], own)
-        self.assertEqual(view["pending"]["speakers"], speakers)
-        self.assertEqual(view["pending"]["count"], own + speakers + view["pending"]["review"] + view["pending"]["risk"])
 
     def test_edited_sentences_count_only_in_the_browser(self):
         s = {"text": "改過的句子。", "evidence": [1], "status": "supported", "source": "transcript"}
