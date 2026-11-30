@@ -49,6 +49,15 @@
   --btn-h-lg: 2.75rem;      /* the signing area */
   --radius: 4px;            /* buttons and margin notes */
   --radius-paper: 2px;      /* the paper */
+
+  /* The paper (DESIGN.md §3, §5.3, §5.4). Sentence and section gaps are in em of the note's
+     text; the line length is a number of characters of --fs-body. */
+  --paper-pad: 4rem;        /* 64 px; 40 px below 1280 */
+  --measure: 38;            /* characters per line: 36-40 at 1280 and wider, about 32 below */
+  --margin-w: 300px;        /* the margin beside the paper: 280-320, 260 below 1280 */
+  --margin-gap: var(--space-5);
+  --gap-sentence: .5em;
+  --gap-section: 2em;
 }
 /* Dark: the existing dark palette under the new names. The dark desk with light paper
    is ticket 15 (DESIGN.md §10.2). */
@@ -324,33 +333,9 @@ button.link { border: 0; background: transparent; color: var(--evidence); text-d
 
 .section-head { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-3) 0 var(--space-1); }
 .note-section h4 { margin: 0; color: var(--ink); }
-button.add, .sentence .confirm, .sentence .del, button.ev, .gate-item button { font-size: var(--fs-ui); padding: 1px var(--space-2); }
+button.add, .sentence button, .gate-item button { font-size: var(--fs-ui); padding: 1px var(--space-2); }
 .section-hint { font-size: var(--fs-ui); color: var(--muted); margin: 0 0 var(--space-1); }
-.sentence {
-  display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-1) var(--space-1); border-radius: var(--radius); font-size: var(--fs-ui);
-  border-left: 4px solid transparent; color: var(--ink);
-}
-.sentence:hover { background: var(--desk); }
-.sentence .body { flex: 1; min-width: 0; }
-.sentence .txt { display: block; outline: none; min-height: 1.6em; border-radius: var(--radius); font-family: var(--font-serif); font-size: var(--fs-body); font-weight: 500; line-height: var(--lh-body); }
-.sentence .txt[contenteditable]:not([contenteditable="false"]) { cursor: text; }
-.sentence .txt:empty::before { content: attr(data-placeholder); color: var(--muted); }
-.sentence .txt:focus { background: var(--paper); box-shadow: 0 0 0 2px var(--ink); }
-.sentence .reason { font-size: var(--fs-ui); color: var(--ink); margin-top: var(--space-1); display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
-/* UX round 1: the sentence has the full width; citations and actions wrap on a line below it. */
-.sentence .meta-row { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); align-items: center; margin-top: var(--space-1); }
-.sentence .cites { display: flex; flex-wrap: wrap; gap: var(--space-1); min-width: 0; }
-.sentence .acts { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-left: auto; }
-.sentence button.ev { white-space: nowrap; color: var(--evidence); }
-.sentence button.ev[aria-expanded="true"] { background: var(--desk); }
-.ev-peek { margin-top: var(--space-1); border-left: 3px solid var(--evidence); background: var(--paper); border-radius: var(--radius); padding: var(--space-1) var(--space-2); font-size: var(--fs-ui); }
-.ev-line { display: grid; grid-template-columns: 3rem 4.5rem minmax(0, 1fr); gap: var(--space-1); padding: var(--space-1) 0; }
-.ev-line .t, .ev-line .who { color: var(--muted); font-size: var(--fs-ui); }
-.sentence .ev-none { font-size: var(--fs-ui); color: var(--muted); white-space: nowrap; }
-.sentence.unsupported .st, .sentence.unchecked .st { color: var(--error); }
 .template-picker { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; font-size: var(--fs-ui); margin: var(--space-1) 0 var(--space-2); }
-.sentence.empty-section { color: var(--muted); }
-.locked .sentence .txt { cursor: default; }
 .verify-bar { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); font-size: var(--fs-ui); }
 .verify-bar .actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .verify-bar [hidden] { display: none; }
@@ -508,31 +493,8 @@ button.rename:hover, button.rename:focus-visible { color: var(--ink); border-col
 .sysinfo-list .bad { color: var(--error); font-weight: 600; }
 .sysinfo-list .sysinfo-head { margin-top: var(--space-1); font-weight: 600; }
 
-/* UX round 2, ticket 05: exception-based sentence rows. */
-.sentence { display: block; padding: var(--space-2) var(--space-2); border-left: 4px solid transparent; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
-.sentence:hover { background: transparent; }
-.sentence.normal, .sentence.supported, .sentence.confirmed, .sentence.therapist, .sentence.measure { border-left-color: transparent; background: transparent; }
-.sentence.attention { border-left: 4px solid var(--attention); background: transparent; }
-.sentence.priority { border-left: 4px solid var(--error); background: var(--paper); }
-.sentence.editing { box-shadow: 0 0 0 2px var(--ink); border-radius: var(--radius); }
-.sentence .row-top { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); font-size: var(--fs-ui); }
-.sentence .num { color: var(--muted); font-variant-numeric: tabular-nums; }
-.ai-tag { font-size: var(--fs-ui); white-space: nowrap; cursor: help; }
-.ai-tag.good { color: var(--verified); } .ai-tag.warn { color: var(--attention); } .ai-tag.bad { color: var(--error); } .ai-tag.muted { color: var(--muted); }
-.sentence .txt { margin: var(--space-1) 0; }
-.sentence .human-line { font-size: var(--fs-ui); color: var(--muted); margin-top: var(--space-1); }
-.sentence .reason { color: var(--muted); }
-.sentence .cites-label { font-size: var(--fs-ui); color: var(--muted); }
-.sentence.normal button.ev { border-color: transparent; background: transparent; color: var(--evidence); padding: 0 var(--space-1); }
-.sentence button.pen { font-size: var(--fs-ui); padding: 0 var(--space-2); border-color: transparent; background: transparent; color: var(--muted); }
-.sentence button.pen:hover, .sentence button.pen:focus-visible { color: var(--ink); border-color: var(--line); }
-.sentence.normal .del { display: none; }
-.sentence.normal.editing .del { display: inline-block; }
 
-/* UX round 2, ticket 07: one primary button per block; a row's 修改內容 is emphasised, not primary. */
-.sentence button.fix { border-color: var(--ink); color: var(--ink); background: var(--paper); }
-.note-card, .signed-box { font-size: var(--fs-ui); }
-.note-card .meta-row, .signed-box .export-actions { gap: var(--space-1) var(--space-2); }
+.note-card .export-actions, .signed-box .export-actions { gap: var(--space-1) var(--space-2); }
 
 /* Developer feedback 2026-11-29: the confirm button says what is missing. It stays
    focusable (aria-disabled) and the list beside it names each step left. */
@@ -548,3 +510,88 @@ button.primary[aria-disabled="true"] { background: var(--desk); border-color: va
 button.link, button.add, button.ev, button.rename, button.pen, .sentence .confirm, .sentence .del,
 .gate-item button, .seg .seg-edit, .seg .seg-play { min-height: var(--space-5); }
 .verify-bar .actions button, .dialog-actions button { min-height: var(--btn-h-lg); }
+
+/* ---------- Design A ticket 05: the paper and its margin (DESIGN.md §3, §5.3, §5.4, §8) ----------
+   The note is a sheet of paper on the grey desk. Each sentence is a row of two cells: its words
+   on the paper and a margin cell beside it, which reaches out past the paper's edge onto the
+   desk, so a note starts level with its sentence and a tall note pushes the next row down
+   instead of covering it. The widths follow the width the page has (a container query, so a
+   pinned transcript counts too): wide (36-40 characters, 300 px margin), mid (about 32
+   characters, 260 px margin) and narrow (full width, the note under its sentence). */
+body.page-session main { container: page / inline-size; }
+.paper {
+  background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-paper);
+  padding: var(--paper-pad); margin-bottom: var(--space-4); font-size: var(--fs-ui);
+}
+.note-section { font-size: var(--fs-body); }
+.note-section + .note-section { margin-top: var(--gap-section); }
+.note-section .section-head, .note-section .section-hint, .note-section .empty-section { font-size: var(--fs-ui); }
+.empty-section { border: 1px dashed var(--line); border-radius: var(--radius); color: var(--muted); padding: var(--space-3) var(--space-4); margin: 0; }
+.sentence { margin-bottom: var(--gap-sentence); color: var(--ink); }
+.sentence .body { min-width: 0; border-radius: var(--radius); }
+.sentence .txt { display: block; outline: none; min-height: 1.6em; border-radius: var(--radius); font-family: var(--font-serif); font-size: var(--fs-body); font-weight: 500; line-height: var(--lh-body); }
+.sentence .txt[contenteditable]:not([contenteditable="false"]) { cursor: text; }
+.sentence .txt:empty::before { content: attr(data-placeholder); color: var(--muted); }
+.sentence .txt:focus, .sentence.editing .txt { background: var(--paper); box-shadow: 0 0 0 2px var(--ink); }
+.locked .sentence .txt { cursor: default; }
+/* "Needs your decision": a pale amber ground on the words (§6.2). */
+.sentence.attention .body, .sentence.priority .body { background: var(--attention-bg); box-shadow: 0 0 0 var(--space-1) var(--attention-bg); }
+.sentence.dirty .body { box-shadow: none; background: transparent; }
+.margin { font-size: var(--fs-ui); line-height: var(--lh-ui); min-width: 0; }
+.margin .pass-line { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); align-items: center; min-width: 0; }
+.ai-tag { white-space: nowrap; cursor: help; }
+.ai-tag.good { color: var(--verified); } .ai-tag.warn { color: var(--attention); } .ai-tag.bad { color: var(--error); } .ai-tag.muted { color: var(--muted); }
+.margin .human-line { color: var(--muted); }
+.margin button.ev { border-color: transparent; background: transparent; color: var(--evidence); padding: 0 var(--space-1); white-space: nowrap; }
+.margin button.ev[aria-expanded="true"] { background: var(--desk); }
+.margin button.pen { padding: 0 var(--space-2); border-color: transparent; background: transparent; color: var(--muted); }
+.margin button.pen:hover, .margin button.pen:focus-visible { color: var(--ink); border-color: var(--line); }
+/* The first quoted line fades in on hover or focus (§8). */
+.margin .quote-first { flex: 1 1 0; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity 150ms ease; }
+.sentence:hover .quote-first, .sentence:focus-within .quote-first { opacity: 1; }
+.margin-note { border: 1px solid var(--line); border-left: 3px solid var(--attention); border-radius: var(--radius); background: var(--paper); padding: var(--space-2) var(--space-3); }
+.margin-note + .margin-note { margin-top: var(--space-2); }
+.margin-note p { margin: 0 0 var(--space-1); }
+.margin-note .note-title { font-weight: 700; color: var(--attention); }
+.margin-note.dirty { border-left-color: var(--muted); }
+.margin-note.dirty .note-title { color: var(--ink); }
+/* A demo notice is grey, beside its sentence (§5.1). */
+.margin-note.demo { border-left-color: var(--muted); background: var(--desk); color: var(--ink); }
+.note-quote { border-left: 2px solid var(--line); padding-left: var(--space-2); margin: var(--space-1) 0 var(--space-2); color: var(--ink); }
+.note-quote .ev-line { display: block; padding: 0 0 var(--space-1); }
+.note-quote .ev-line .who { margin: 0 var(--space-2) 0 var(--space-1); }
+.note-quote .ev-line .said { display: block; }
+.note-quote button.ev { border-color: transparent; background: transparent; color: var(--evidence); padding: 0; }
+.note-quote.ev-none { color: var(--muted); }
+.note-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.note-actions button.fix { border-color: var(--ink); color: var(--ink); background: var(--paper); }
+.ev-peek { margin-top: var(--space-1); border-left: 3px solid var(--evidence); background: var(--paper); border-radius: var(--radius); padding: var(--space-1) var(--space-2); }
+.ev-line { display: grid; grid-template-columns: 3rem 4.5rem minmax(0, 1fr); gap: var(--space-1); padding: var(--space-1) 0; }
+.ev-line .t, .ev-line .who, .ev-more { color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .margin .quote-first { transition: none; } }
+
+/* narrow (default): the note under its sentence; a passed sentence's ✓ at the end of its words. */
+.paper, .workspace { --paper-pad: 2.5rem; }
+.margin { margin-top: var(--space-1); }
+.sentence.normal .body, .sentence.normal .txt { display: inline; }
+.sentence.normal .margin.pass { display: inline; margin: 0 0 0 var(--space-2); }
+.sentence.normal .margin.pass .pass-line { display: inline-flex; }
+.margin .quote-first { display: none; }
+/* mid: about 32 characters and a 260 px margin. */
+@container page (min-width: 940px) {
+  .paper, .workspace { --measure: 32; --margin-w: 260px; }
+  .workspace {
+    grid-template-columns: minmax(0, calc(var(--measure) * var(--fs-body) + 2 * var(--paper-pad))) var(--margin-w); column-gap: var(--margin-gap); }
+  .sentence { display: grid; grid-template-columns: minmax(0, 1fr) var(--margin-w); column-gap: calc(var(--paper-pad) + var(--margin-gap));
+    margin-right: calc(-1 * (var(--margin-w) + var(--paper-pad) + var(--margin-gap))); align-items: start; }
+  .margin { margin: 0; }
+  .sentence.normal .body, .sentence.normal .txt { display: block; }
+  .sentence.normal .margin.pass { display: block; margin: 0; }
+  .sentence.normal .margin.pass .pass-line { display: flex; }
+  .margin .quote-first { display: block; }
+  .sentence .margin.pass .pass-line { flex-wrap: nowrap; }
+}
+/* wide: 36-40 characters, a 300 px margin and 64 px of paper around the words. */
+@container page (min-width: 1180px) {
+  .paper, .workspace { --paper-pad: 4rem; --measure: 38; --margin-w: 300px; }
+}

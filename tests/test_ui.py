@@ -113,8 +113,12 @@ class TokenTest(unittest.TestCase):
         steps = [".25rem", ".5rem", ".75rem", "1rem", "1.5rem", "2rem", "3rem", "4rem"]
         for n, step in enumerate(steps, 1):
             self.assertIn(f"--space-{n}: {step};", CSS)
+        # Design A ticket 05 adds the paper's own spacing tokens (DESIGN.md §3, §5.3, §5.4); a calc()
+        # may only combine tokens.
+        tokens = r"var\(--(?:space-[1-8]|paper-pad|margin-w|margin-gap|gap-sentence|gap-section)\)"
         for prop, value in re.findall(r"(?<![\w-])((?:padding|margin)(?:-[a-z]+)?|gap|row-gap|column-gap):\s*([^;}]+)", self.RULES):
-            rest = re.sub(r"var\(--space-[1-8]\)|\b0\b|1px|auto", "", value).strip()
+            rest = re.sub(tokens + r"|\b0\b|1px|auto", "", value)
+            rest = re.sub(r"calc\(|[()*+]|-1\b|\s", "", rest)
             self.assertEqual(rest, "", f"{prop}: {value}")
 
     def test_buttons_and_radii(self):
@@ -228,7 +232,9 @@ class UxRound1SourceTest(unittest.TestCase):
 
     def test_01_citations_sit_below_a_full_width_sentence(self):
         self.assertNotIn(".sentence .side", CSS)  # the column that squeezed the sentence
-        self.assertRegex(CSS, r"\.sentence \.meta-row \{[^}]*flex-wrap: wrap")
+        # Design A ticket 05: the citations are in the margin beside the paper (below the sentence
+        # under 1100 px); they still wrap rather than squeeze the sentence.
+        self.assertRegex(CSS, r"\.margin \.pass-line \{[^}]*flex-wrap: wrap")
         self.assertIn("function evidenceRanges(", JS)
         self.assertIn("function citationPeek(", JS)
         self.assertNotIn('`#${s.evidence.join(", #")}`', JS)  # one long list of numbers
@@ -382,7 +388,8 @@ class UxRound2SourceTest(unittest.TestCase):
         self.assertNotIn("還原", versions)
 
     def test_05_rows_are_read_only_until_edited(self):
-        row = JS.split("function sentenceRow(")[1].split("\n}")[0]
+        # Design A ticket 05: a row is its words plus a margin cell; the actions are in the cell.
+        row = JS.split("function sentenceRow(")[1].split("\n}")[0] + JS.split("function marginCell(")[1].split("\n}")[0]
         self.assertIn('contenteditable: editing ? EDITABLE : "false"', row)  # read-only unless this one is being edited
         self.assertIn("修改內容", row)
         self.assertIn('"aria-label": "修改這一句"', row)  # the pen has words for screen readers
@@ -653,6 +660,63 @@ class DesignA04DrawerTest(unittest.TestCase):
         self.assertIn('box.querySelector(".drawer-head")', audio)
         playback = (REPO / "web" / "playback.js").read_text(encoding="utf-8")
         self.assertIn('document.querySelector("section.transcript .transcript-lines")', playback)
+
+
+class DesignA05PaperTest(unittest.TestCase):
+    """Design A ticket 05: the paper and its margin notes (DESIGN.md §3, §5.3, §5.4, §8)."""
+
+    ROW = JS.split("function sentenceRow(")[1].split("\n}")[0]
+    CELL = JS.split("function marginCell(")[1].split("\n}")[0]
+
+    def test_one_sentence_one_paragraph_without_numbers(self):
+        self.assertNotIn("padStart", self.ROW + self.CELL)
+        self.assertNotIn('class: "num"', JS)
+        self.assertNotIn(".sentence .num", CSS)
+        self.assertNotIn("row-top", JS + CSS)
+        for token in ("--gap-sentence: .5em;", "--gap-section: 2em;", "--paper-pad: 4rem;", "--measure: 38;", "--margin-w: 300px;"):
+            self.assertIn(token, CSS, token)
+        self.assertIn(".sentence { margin-bottom: var(--gap-sentence);", CSS)
+        self.assertIn(".note-section + .note-section { margin-top: var(--gap-section); }", CSS)
+        self.assertIn(".note-section { font-size: var(--fs-body); }", CSS)  # the em of both gaps is the note's text
+
+    def test_line_length_and_margin_follow_the_width(self):
+        self.assertIn("body.page-session main { container: page / inline-size; }", CSS)
+        mid = CSS.split("@container page (min-width: 940px) {")[1].split("\n}")[0]
+        self.assertIn("--measure: 32; --margin-w: 260px;", mid)
+        self.assertIn("calc(var(--measure) * var(--fs-body) + 2 * var(--paper-pad))", mid)
+        self.assertIn("grid-template-columns: minmax(0, 1fr) var(--margin-w)", mid)  # a row: words, then the margin
+        self.assertIn("margin-right: calc(-1 * (var(--margin-w) + var(--paper-pad) + var(--margin-gap)))", mid)
+        self.assertIn("align-items: start", mid)  # a note starts level with its sentence; a tall one pushes the next row
+        wide = CSS.split("@container page (min-width: 1180px) {")[1].split("\n}")[0]
+        self.assertIn("--paper-pad: 4rem; --measure: 38; --margin-w: 300px;", wide)
+        self.assertIn(".paper, .workspace { --paper-pad: 2.5rem; }", CSS)  # narrow default: 40 px
+        self.assertIn(".sentence.normal .margin.pass { display: inline;", CSS)  # under 1100: ✓ at the end of the words
+
+    def test_margin_notes_and_the_quiet_check(self):
+        for part in ('class: "note-title"', 'class: "note-body"', 'class: "note-quote"', 'class: "note-actions"',
+                     "keepBtn, fix || (editing ? null : pen), del", 'class: "pass-line"', 'class: "quote-first"'):
+            self.assertIn(part, self.CELL, part)
+        self.assertIn('"aria-describedby": described ? noteId : null', self.ROW)
+        self.assertIn(".sentence.attention .body, .sentence.priority .body { background: var(--attention-bg);", CSS)
+        self.assertIn(".sentence:hover .quote-first, .sentence:focus-within .quote-first { opacity: 1; }", CSS)
+        self.assertIn("@media (prefers-reduced-motion: reduce) { .margin .quote-first { transition: none; } }", CSS)
+        self.assertIn('el("span", { "aria-hidden": "true" }, "✓"), el("span", { class: "sr-only" }, t.name)', self.CELL)
+
+    def test_number_peeks_then_opens_the_drawer(self):
+        peek = JS.split("function citationPeek(")[1].split("\n}")[0]
+        self.assertIn('if (open && open.getAttribute("data-ids") === ids.join(",")) { showSegments(ids, btn); return; }', peek)
+        self.assertIn('row.querySelector(".margin").append(', peek)
+
+    def test_demo_notice_is_a_grey_note_beside_its_sentence(self):
+        self.assertNotIn("data-quote", JS)
+        self.assertNotIn("renderDemoNotices", JS)
+        self.assertIn("const engineWarnings = (r.warnings || []).filter((w) => !demoQuote(w));", JS)
+        self.assertIn('el("div", { class: "margin-note demo", role: "note" }, w)', self.CELL)
+        self.assertIn(".margin-note.demo { border-left-color: var(--muted); background: var(--desk);", CSS)
+
+    def test_empty_section_is_a_dashed_box(self):
+        self.assertIn('el("p", { class: "empty-section" }', JS)
+        self.assertIn(".empty-section { border: 1px dashed var(--line);", CSS)
 
 
 class DesignA02BaselineTest(unittest.TestCase):

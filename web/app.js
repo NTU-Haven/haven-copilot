@@ -1365,21 +1365,37 @@ function rangeLabel(ids) {
   return ids.length > 1 ? `#${ids[0]}–#${ids[ids.length - 1]}` : `#${ids[0]}`;
 }
 
-// A citation opens the cited lines under the sentence (and marks them in the transcript).
-// A second click on the same range closes it.
+// A #number opens the cited lines in the margin (DESIGN.md §8); a second click on the same
+// number opens the transcript drawer at them (Design A ticket 05). With the drawer already
+// open, the first click also marks the lines there.
 function citationPeek(row, ids, btn) {
   const open = row.querySelector(".ev-peek");
-  const same = open && open.getAttribute("data-ids") === ids.join(",");
+  if (open && open.getAttribute("data-ids") === ids.join(",")) { showSegments(ids, btn); return; }
   if (open) open.remove();
   row.querySelectorAll("button.ev").forEach((b) => b.setAttribute("aria-expanded", "false"));
-  showSegments(ids, btn);
-  if (same) return;
-  const lines = ((session && session.transcript) || []).filter((t) => ids.includes(Number(t.id)));
+  if (drawerOpen) highlight(ids);
   btn.setAttribute("aria-expanded", "true");
-  row.querySelector(".body").append(el("div", { class: "ev-peek", "data-ids": ids.join(","), role: "group", "aria-label": `引用的逐字稿 ${rangeLabel(ids)}` },
-    lines.length ? lines.map((t) => el("div", { class: "ev-line" },
-      el("span", { class: "t" }, `#${t.id}`), el("span", { class: "who" }, speakerName(t)), el("span", { class: "said" }, t.text)))
-      : el("div", { class: "ev-line" }, "逐字稿裡找不到這幾段。")));
+  row.querySelector(".margin").append(el("div", { class: "ev-peek", "data-ids": ids.join(","), role: "group", "aria-label": `引用的逐字稿 ${rangeLabel(ids)}` },
+    quoteLines(ids),
+    el("button", { type: "button", class: "link", onclick: (e) => showSegments(ids, e.currentTarget) }, "在逐字稿中查看")));
+}
+
+function citedLines(ids) {
+  const want = new Set((ids || []).map(Number));
+  return ((session && session.transcript) || []).filter((t) => want.has(Number(t.id)));
+}
+
+// link: each line's #number opens the drawer there (a margin note shows its quote at once).
+function quoteLines(ids, max = 0, link = false) {
+  const lines = citedLines(ids);
+  const shown = max ? lines.slice(0, max) : lines;
+  if (!lines.length) return el("div", { class: "ev-line" }, "逐字稿裡找不到這幾段。");
+  return [...shown.map((t) => el("div", { class: "ev-line" },
+    link ? el("button", { type: "button", class: "ev t", "aria-label": `在逐字稿中查看 #${t.id}`, title: "在逐字稿中查看",
+      onclick: (e) => showSegments([Number(t.id)], e.currentTarget) }, `#${t.id}`) : el("span", { class: "t" }, `#${t.id}`),
+    el("span", { class: "who" }, speakerName(t)), el("span", { class: "said" }, t.text))),
+  lines.length > shown.length ? el("button", { type: "button", class: "link ev-more", onclick: (e) => showSegments(ids, e.currentTarget) },
+    `另有 ${lines.length - shown.length} 段，在逐字稿中查看`) : null];
 }
 
 // Sentences are read-only until the pen or 修改內容 is pressed; one sentence is edited at a time.
@@ -1417,23 +1433,27 @@ function endEdit(s, row, cancel) {
   if (isDirty(s)) scheduleVerify();
 }
 
+// Design A ticket 05 (DESIGN.md §5.4, §6.2, §8). One sentence is one paragraph on the paper,
+// with no number. Beside it, level with its first line, is a margin cell (below 1100 px it sits
+// under the sentence; CSS). A passed sentence shows only ✓ and its #numbers; the first quoted
+// line fades in on hover or focus, a #number opens the quote in the margin and a second click
+// opens the drawer. A flagged sentence has a pale amber ground and a margin note: a title, the
+// reason, the quoted lines and its actions. A demo notice is a grey note beside its sentence.
 function sentenceRow(sectionKey, s) {
   const locked = !!session.signed;
   const state = rowState(s);
-  const isMeasure = s.source === "measure";
-  const editable = !locked && !isMeasure;
-  const editing = editable && editingKey === s.key;
-  const priority = !locked && needsPriority(s);
-  const flagged = (s.status === "weak" || s.status === "unsupported") && state !== "dirty";
-  const open = flagged && state !== "confirmed"; // a flag the therapist has not dealt with
-  const kind = priority ? "priority" : open ? "attention" : "normal";
-  const reasonId = `reason-${s.key}`;
-  const row = el("div", { class: `sentence ${state} ${kind}${editing ? " editing" : ""}${s.text.trim() ? "" : " blank"}`, "data-key": s.key });
+  const editing = !locked && s.source !== "measure" && editingKey === s.key;
+  const kind = rowKind(s, state);
+  const noteId = `note-${s.key}`;
+  const row = el("div", { class: `sentence ${state} ${kind}${editing ? " editing" : ""}${s.text.trim() ? "" : " blank"}`,
+    "data-key": s.key, "data-section": sectionKey });
+  const margin = marginCell(sectionKey, s, row);
+  const described = !!margin.querySelector(".margin-note");
   const txt = el("span", {
     class: "txt", contenteditable: editing ? EDITABLE : "false",
     role: editing ? "textbox" : null, "aria-multiline": editing ? "false" : null,
     "aria-label": editing ? `${sectionName(sectionKey)} 的紀錄句子，正在修改` : null,
-    "aria-describedby": open ? reasonId : null,
+    "aria-describedby": described ? noteId : null,
     "data-placeholder": editing ? "（輸入句子；新句子沒有引用逐字稿，需要按「保留此句」）" : null,
     onpaste: editing ? pastePlain : null,
     onclick: () => highlight(s.evidence),
@@ -1444,43 +1464,76 @@ function sentenceRow(sectionKey, s) {
       if (e.key === "Escape") { e.preventDefault(); endEdit(s, row, true); }
     },
   }, s.text);
-  // The reason is shown only while a flag is open; a guessed speaker is one small icon
-  // here and said once in the banner above the note.
-  const reason = !open ? null
-    : s.reason === SPEAKER_GUESSED_REASON
-      ? el("div", { class: "reason", id: reasonId },
-        el("span", { class: "spk-icon", tabindex: "0", role: "img", "aria-label": s.reason, title: s.reason, "data-tip": s.reason }, "🗣"))
-      : el("div", { class: "reason", id: reasonId }, s.reason);
-  if (!reason) txt.removeAttribute("aria-describedby");
-  const keepBtn = open && !locked && !isPlaceholder(s.text)
-    ? el("button", { type: "button", class: "confirm", onclick: () => keep(s) },
-      (s.evidence || []).length ? "保留此句（我已核對）" : "保留此句") : null;
-  // Citations (the round-1 ranges) open the cited lines; a normal sentence shows them as quiet links.
-  const cites = isMeasure ? null
-    : (s.evidence || []).length
-      ? [el("span", { class: "cites-label" }, "查看來源"), ...evidenceRanges(s.evidence).map((ids) => el("button", {
-        type: "button", class: "ev", "aria-expanded": "false", title: "展開引用的逐字稿段落", "aria-label": `查看來源 ${rangeLabel(ids)}`,
-        onclick: (e) => citationPeek(row, ids, e.currentTarget),
-      }, rangeLabel(ids)))]
-      : el("span", { class: "ev-none" }, "無引用");
-  const pen = editable && !editing && kind !== "priority"
-    ? el("button", { type: "button", class: "pen", "aria-label": "修改這一句", title: "修改這一句", onclick: () => startEdit(s) }, "✎") : null;
-  const fix = editable && !editing && kind === "priority"
-    ? el("button", { type: "button", class: "fix", onclick: () => startEdit(s) }, "修改內容") : null;
-  const del = editable && (editing || kind !== "normal")
-    ? el("button", { type: "button", class: "del", "aria-label": "刪除這一句", title: "刪除這一句", onclick: () => removeSentence(sectionKey, s) }, "刪除") : null;
-  const number = allSentences().indexOf(s) + 1;
   row.append(
-    el("div", { class: "body" },
-      el("div", { class: "row-top" }, el("span", { class: "num" }, String(number).padStart(2, "0")), tagEl(s)),
-      txt, reason, humanLine(s),
-      sourceChangedNote(s), // web/transcript_edit.js
-      el("div", { class: "meta-row" },
-        el("span", { class: "cites" }, cites),
-        el("span", { class: "acts" }, keepBtn, del, pen, fix)),
-    ),
+    el("div", { class: "body" }, txt, sourceChangedNote(s)), // web/transcript_edit.js
+    margin,
   );
   return row;
+}
+
+// priority: blocks confirming or edited since the last check; attention: a flag left open; normal: the rest.
+function rowKind(s, state) {
+  if (!session.signed && needsPriority(s)) return "priority";
+  const flagged = (s.status === "weak" || s.status === "unsupported") && state !== "dirty";
+  return flagged && state !== "confirmed" ? "attention" : "normal";
+}
+
+function evButtons(row, s) {
+  return evidenceRanges(s.evidence).map((ids) => el("button", {
+    type: "button", class: "ev", "aria-expanded": "false", title: "展開引用的逐字稿段落；再點一次開啟逐字稿", "aria-label": `查看來源 ${rangeLabel(ids)}`,
+    onclick: (e) => citationPeek(row, ids, e.currentTarget),
+  }, rangeLabel(ids)));
+}
+
+// The margin cell of one sentence: a note when something needs the therapist, else the quiet ✓ line.
+function marginCell(sectionKey, s, row) {
+  const locked = !!session.signed;
+  const state = rowState(s);
+  const isMeasure = s.source === "measure";
+  const editable = !locked && !isMeasure;
+  const editing = editable && editingKey === s.key;
+  const kind = rowKind(s, state);
+  const open = kind !== "normal" && state !== "dirty";
+  const cell = el("div", { class: `margin ${open || state === "dirty" ? "has-note" : "pass"}`, id: `note-${s.key}` });
+  const del = editable ? el("button", { type: "button", class: "del", "aria-label": "刪除這一句", title: "刪除這一句", onclick: () => removeSentence(sectionKey, s) }, "刪除") : null;
+  const pen = editable && !editing ? el("button", { type: "button", class: "pen", "aria-label": "修改這一句", title: "修改這一句", onclick: () => startEdit(s) }, "✎") : null;
+  const demo = demoNotes(s);
+  if (demo.length) cell.append(...demo.map((w) => el("div", { class: "margin-note demo", role: "note" }, w)));
+  if (!locked && state === "dirty") {
+    cell.append(el("div", { class: "margin-note dirty" },
+      el("p", { class: "note-title" }, "已修改，待重新查核"),
+      el("p", { class: "note-body" }, "按 Enter 或點別處就會重新查核；Esc 放棄這次修改。"),
+      el("div", { class: "note-actions" }, del)));
+    return cell;
+  }
+  if (open) {
+    const t = aiTag(s);
+    const keepBtn = !locked && !isPlaceholder(s.text)
+      ? el("button", { type: "button", class: "confirm", onclick: () => keep(s) },
+        (s.evidence || []).length ? "保留此句（我已核對）" : "保留此句") : null;
+    const fix = editable && !editing && kind === "priority"
+      ? el("button", { type: "button", class: "fix", onclick: () => startEdit(s) }, "修改內容") : null;
+    cell.append(el("div", { class: `margin-note ${kind}`, role: "note" },
+      el("p", { class: "note-title" }, el("span", { "aria-hidden": "true" }, `${t.mark} `), stateName(s, state)),
+      s.reason === SPEAKER_GUESSED_REASON
+        ? el("p", { class: "note-body" }, el("span", { class: "spk-icon", "aria-hidden": "true" }, "🗣 "), s.reason)
+        : el("p", { class: "note-body" }, s.reason),
+      (s.evidence || []).length
+        ? el("div", { class: "note-quote", role: "group", "aria-label": "引用的逐字稿" }, quoteLines(s.evidence, 3, true))
+        : el("p", { class: "note-quote ev-none" }, "沒有引用逐字稿"),
+      el("div", { class: "note-actions" }, keepBtn, fix || (editing ? null : pen), del)));
+    return cell;
+  }
+  // The quiet line: ✓ #numbers for a passed sentence, the state's words for anything else.
+  const t = aiTag(s);
+  const mark = s.status === "supported" && !isDirty(s) && s.source !== "therapist"
+    ? el("span", { class: "ai-tag good", title: t.tip }, el("span", { "aria-hidden": "true" }, "✓"), el("span", { class: "sr-only" }, t.name))
+    : tagEl(s);
+  const first = citedLines(s.evidence)[0];
+  // The first quoted line shares the ✓ line (cut short), so it adds no height to the row.
+  cell.append(el("div", { class: "pass-line" }, mark, isMeasure ? null : evButtons(row, s), humanLine(s), pen, editing ? del : null,
+    first ? el("span", { class: "quote-first", "aria-hidden": "true" }, first.text) : null));
+  return cell;
 }
 
 // Typing changes one row in place (the caret must not move); nothing is rebuilt.
@@ -1493,9 +1546,9 @@ function onEdit(s, row) {
   const dirty = isDirty(s);
   if (dirty && !row.classList.contains("dirty")) {
     row.className = `sentence dirty priority${editingKey === s.key ? " editing" : ""}`;
-    row.querySelector(".ai-tag").replaceWith(tagEl(s));
-    row.querySelectorAll(".reason, .human-line, .meta-row .confirm").forEach((r) => r.remove());
-    row.querySelector(".body").insertBefore(el("div", { class: "human-line" }, "已修改，待重新查核（按 Enter 或點別處就會重新查核；Esc 放棄這次修改）"), row.querySelector(".meta-row"));
+    row.querySelector(".margin").replaceWith(marginCell(row.dataset.section, s, row));
+    const txt2 = row.querySelector(".txt");
+    if (txt2) txt2.setAttribute("aria-describedby", `note-${s.key}`);
   }
   row.classList.toggle("blank", !s.text.trim());
   renderSummary();
@@ -1596,7 +1649,7 @@ function renderNote() {
           locked ? null : el("button", { type: "button", class: "add", onclick: () => addSentence(key) }, "＋ 新增句子")),
         sectionHint(key) && !locked && !only ? el("div", { class: "section-hint" }, sectionHint(key)) : null,
         shown.length ? shown.map((s) => sentenceRow(key, s))
-          : el("div", { class: "sentence empty-section" }, only && items.length ? "這一段沒有需要處理的句子" : emptyText(key, locked)),
+          : el("p", { class: "empty-section" }, only && items.length ? "這一段沒有需要處理的句子" : emptyText(key, locked)),
       );
     }),
   );
@@ -1619,12 +1672,11 @@ function demoQuote(w) {
   return m ? m[1] : null;
 }
 
-function renderDemoNotices() {
-  const box = document.getElementById("warnings");
-  if (!box) return;
-  const texts = new Set(allSentences().map((s) => s.text.trim()));
-  box.querySelectorAll("[data-quote]").forEach((d) => { d.hidden = !texts.has(d.dataset.quote); });
-  box.hidden = ![...box.children].some((d) => !d.hidden);
+// The demo notices of a sentence (Design A ticket 05): grey margin notes beside it. Once the
+// sentence is fixed or deleted its words no longer match and the notice goes with it.
+function demoNotes(s) {
+  if (!session || session.signed) return [];
+  return (session.warnings || []).filter((w) => demoQuote(w) && demoQuote(w) === s.text.trim());
 }
 
 // First time on a review page: what to do, in four lines (UX round 1, ticket 05). Remembered in
@@ -1714,7 +1766,6 @@ async function bulkKeep(btn, n) {
 
 function renderSummary() {
   if (!session) return;
-  renderDemoNotices();
   renderSpeakerBanner();
   const c = counts();
   renderOverview(c);
@@ -1994,7 +2045,7 @@ function renderSession(r, focusSeg) {
       ))),
   );
 
-  const notePanel = el("section", { class: `card note-card${locked ? " locked" : ""}`, "aria-label": "會談紀錄" },
+  const notePanel = el("section", { class: `paper note-card${locked ? " locked" : ""}`, "aria-label": "會談紀錄" },
     el("div", { class: "draft-head" },
       el("h3", {}, locked ? "已確認的會談紀錄" : "會談紀錄草稿"),
       el("span", { class: `state-tag${locked ? " done" : ""}` }, locked ? "已確認" : "待確認")),
@@ -2035,8 +2086,10 @@ function renderSession(r, focusSeg) {
   );
 
   // How the draft was made, when it matters: the model did not answer and the rule engine wrote it.
-  const warnings = (r.warnings || []).length && !locked
-    ? el("div", { class: "warnings", id: "warnings", role: "alert" }, r.warnings.map((w) => el("div", { "data-quote": demoQuote(w) }, w))) : null;
+  // Demo notices are margin notes beside their sentence (ticket 05); only the engine's own warnings stay up here.
+  const engineWarnings = (r.warnings || []).filter((w) => !demoQuote(w));
+  const warnings = engineWarnings.length && !locked
+    ? el("div", { class: "warnings", id: "warnings", role: "alert" }, engineWarnings.map((w) => el("div", {}, w))) : null;
   const keepOpen = (drawerOpen && drawerSid === r.session_id) || pinnedNow(); // before setPage clears it
   const oldDrawer = document.getElementById("transcript");
   const linesTop = oldDrawer && drawerSid === r.session_id ? oldDrawer.querySelector(".transcript-lines").scrollTop : 0;
