@@ -24,3 +24,13 @@ data/audio/*
 # Written on the B70 copy by the sync, so results there name the commit they ran on.
 SYNCED_COMMIT
 batch9.log
+
+# Local working material, kept out of git: design tickets, browser-tool logs, review notes and feedback.
+.scratch/
+.playwright-mcp/
+REPORT-*.md
+docs/22_Grillme_result.md
+docs/review/
+firsst_round_feedback/
+second_round_feedback/
+second_round_review.zip
