@@ -73,6 +73,18 @@ SECURITY_HEADERS = {
 }
 
 
+# Types the platform's mimetypes table may not know (Python 3.11 has no .woff2). With
+# nosniff on every response the browser refuses a font served as octet-stream.
+STATIC_TYPES = {".woff2": "font/woff2", ".txt": "text/plain"}
+
+
+def static_type(name: str) -> str:
+    """The Content-Type of a file under web/; only text gets a charset."""
+    kind = STATIC_TYPES.get(Path(name).suffix.lower()) or mimetypes.guess_type(name)[0] or "application/octet-stream"
+    text = kind.startswith("text/") or kind in ("application/javascript", "application/json", "image/svg+xml")
+    return kind + "; charset=utf-8" if text else kind
+
+
 def _allowed_hosts() -> set[str]:
     names = {config.HOST, "localhost", "127.0.0.1", "[::1]", *config.HOSTNAMES}
     return {f"{n}:{config.PORT}" for n in names} | names
@@ -536,7 +548,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(HTTPStatus.NOT_FOUND, "not found")
         data = file.read_bytes()
         self.send_response(HTTPStatus.OK)
-        self.send_header("Content-Type", (mimetypes.guess_type(file.name)[0] or "application/octet-stream") + "; charset=utf-8")
+        self.send_header("Content-Type", static_type(file.name))
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)

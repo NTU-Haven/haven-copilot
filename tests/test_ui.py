@@ -40,25 +40,128 @@ def contrast(a: str, b: str) -> float:
 
 
 class ContrastTest(unittest.TestCase):
-    """6.7: UX-19. Text on its background, 4.5:1 or better, in both themes."""
+    """6.7: UX-19, rewritten for Design A ticket 01 (DESIGN.md §10.1). Every text colour on every
+    background it is used on, 4.5:1 or better, in both themes."""
 
-    PAIRS = [("ink", "bg"), ("ink", "panel"), ("muted", "panel"), ("muted", "bg"), ("accent", "panel"), ("accent", "accent-soft"),
-             ("on-accent", "accent"), ("good", "good-soft"), ("good", "panel"), ("warn", "warn-soft"), ("warn", "panel"),
-             ("bad", "bad-soft"), ("bad", "panel"), ("ink", "warn-soft"), ("ink", "bad-soft"), ("ink", "accent-soft"), ("ink", "hl"),
-             ("muted", "accent-soft"), ("muted", "warn-soft"), ("muted", "bad-soft"), ("muted", "good-soft")]
+    TOKENS = {"desk", "paper", "ink", "muted", "line", "evidence", "attention", "attention-bg",
+              "verified", "error", "error-bg", "brand"}
+    PAIRS = [("ink", "paper"), ("ink", "desk"), ("muted", "paper"), ("muted", "desk"),
+             ("evidence", "paper"), ("evidence", "desk"), ("evidence", "attention-bg"),
+             ("attention", "paper"), ("attention", "desk"), ("attention", "attention-bg"),
+             ("ink", "attention-bg"), ("muted", "attention-bg"),
+             ("verified", "paper"), ("verified", "desk"),
+             ("error", "paper"), ("error", "desk"), ("error", "error-bg"), ("ink", "error-bg"), ("muted", "error-bg"),
+             ("paper", "ink"),  # the primary button: solid ink
+             ("brand", "paper")]
+
+    @staticmethod
+    def themes():
+        light, rest = CSS.split("@media (prefers-color-scheme: dark)", 1)
+        return {"light": palette(light.split(":root {", 1)[1]), "dark": palette(rest.split("}\n}")[0])}
 
     def test_light_and_dark(self):
-        light, dark = CSS.split("@media (prefers-color-scheme: dark)")[0], CSS.split("@media (prefers-color-scheme: dark)")[1].split("}\n}")[0]
-        for name, colours in (("light", palette(light)), ("dark", palette(dark))):
-            self.assertEqual(len(colours), 15, name)
+        for name, colours in self.themes().items():
+            self.assertEqual(set(colours), self.TOKENS, name)
             for fg, bg in self.PAIRS:
                 ratio = contrast(colours[fg], colours[bg])
                 self.assertGreaterEqual(ratio, 4.5, f"{name}: --{fg} on --{bg} is {ratio:.2f}")
 
+    def test_light_values_are_the_design(self):
+        light = self.themes()["light"]
+        self.assertEqual({k: v.upper() for k, v in light.items()}, {
+            "desk": "#E6E8EB", "paper": "#FFFFFF", "ink": "#1E2630", "muted": "#4F5966", "line": "#C7CCD2",
+            "evidence": "#2A5599", "attention": "#8A4B00", "attention-bg": "#FFF4E0", "verified": "#2E6B4F",
+            "error": "#A3211A", "error-bg": "#FBE5E3", "brand": "#25605B"})
+
     def test_borders_are_visible(self):
-        # The card border was 1.32:1 on white and vanished on a projector.
-        light = palette(CSS.split("@media (prefers-color-scheme: dark)")[0])
-        self.assertGreaterEqual(contrast(light["line"], light["panel"]), 1.9)
+        # The card border was 1.32:1 on white and vanished on a projector. DESIGN.md sets --line to
+        # #C7CCD2 (1.62:1 on the paper); the floor stays well above the old 1.32.
+        light = self.themes()["light"]
+        self.assertGreaterEqual(contrast(light["line"], light["paper"]), 1.6)
+
+
+class TokenTest(unittest.TestCase):
+    """Design A ticket 01: every colour, type size and space in the stylesheet is a token."""
+
+    RULES = CSS.split("* { box-sizing: border-box; }", 1)[1]
+    # html sets the scalable root; the chart labels are SVG user units of the clinical aids (off by default).
+    ALLOWED_SIZES = {"clamp(15px, 0.55vw + 9px, 19px)"}
+    SVG_SIZES = {"9px", "10px"}
+
+    def test_type_sizes_are_the_four_tokens(self):
+        for name, size in (("title", "1.75rem"), ("section", "1.25rem"), ("body", "1.125rem")):
+            self.assertIn(f"--fs-{name}: {size};", CSS)
+        self.assertIn("--fs-ui: max(14px, .875rem);", CSS)  # never below 14 px on the 15 px root
+        sizes = set()
+        for selector, block in re.findall(r"([^{}]+)\{([^{}]*)\}", self.RULES):
+            for size in re.findall(r"(?<![\w-])font-size:\s*([^;}]+)", block):
+                if selector.strip().startswith("svg ") and size.strip() in self.SVG_SIZES:
+                    continue
+                sizes.add(size.strip())
+        self.assertEqual(sizes - self.ALLOWED_SIZES, {"var(--fs-title)", "var(--fs-section)", "var(--fs-body)", "var(--fs-ui)"})
+        # UA defaults for headings and <small> would add sizes of their own.
+        self.assertIn("h1, h2, h3, h4, h5, h6 { font-size: var(--fs-ui); }", CSS)
+        self.assertRegex(CSS, r"\nsmall \{[^}]*font-size: var\(--fs-ui\)")
+
+    def test_no_colour_outside_the_tokens(self):
+        self.assertEqual(re.findall(r"#[0-9a-fA-F]{3,6}\b|rgba?\(", self.RULES), [])
+        for old in ("--bg", "--panel", "--accent", "--good", "--warn", "--bad", "--hl", "--success", "--card"):
+            self.assertNotIn(f"var({old}", self.RULES, old)
+        self.assertNotRegex(self.RULES, r"var\(--[a-z]+-soft\)")
+
+    def test_spacing_is_the_scale(self):
+        steps = [".25rem", ".5rem", ".75rem", "1rem", "1.5rem", "2rem", "3rem", "4rem"]
+        for n, step in enumerate(steps, 1):
+            self.assertIn(f"--space-{n}: {step};", CSS)
+        for prop, value in re.findall(r"(?<![\w-])((?:padding|margin)(?:-[a-z]+)?|gap|row-gap|column-gap):\s*([^;}]+)", self.RULES):
+            rest = re.sub(r"var\(--space-[1-8]\)|\b0\b|1px|auto", "", value).strip()
+            self.assertEqual(rest, "", f"{prop}: {value}")
+
+    def test_buttons_and_radii(self):
+        self.assertIn("--btn-h: 2.25rem;", CSS)
+        self.assertIn("--btn-h-lg: 2.75rem;", CSS)
+        self.assertIn("--radius: 4px;", CSS)
+        self.assertIn("--radius-paper: 2px;", CSS)
+        radii = {r.strip() for r in re.findall(r"border-radius:\s*([^;}]+)", self.RULES)}
+        self.assertLessEqual(radii, {"var(--radius)", "var(--radius-paper)", "50%", "0"})
+        self.assertRegex(CSS, r"\nbutton \{[^}]*min-height: var\(--btn-h\)")
+        self.assertRegex(CSS, r"\.verify-bar \.actions button[^{]*\{ min-height: var\(--btn-h-lg\)")
+
+    def test_brand_colour_only_on_the_wordmark(self):
+        users = [s.strip() for s, b in re.findall(r"([^{}]+)\{([^{}]*)\}", self.RULES) if "var(--brand)" in b]
+        self.assertEqual(users, [".brand"])
+        self.assertIn("button.primary { background: var(--ink);", CSS)  # the primary button is solid ink
+
+    def test_fonts_are_served_by_haven(self):
+        faces = re.findall(r"@font-face \{([^}]*)\}", CSS)
+        self.assertEqual(len(faces), 2)
+        for face, weight in zip(faces, ("500", "700")):
+            self.assertIn(f"font-weight: {weight}", face)
+            self.assertIn(f'url("fonts/haven-serif-{weight}.woff2")', face)  # relative: from 'self'
+            self.assertIn("font-display: swap", face)
+            self.assertTrue((REPO / "web" / "fonts" / f"haven-serif-{weight}.woff2").is_file())
+        self.assertNotRegex(CSS + HTML, r"https?://")  # nothing from another origin
+        self.assertIn("SIL OPEN FONT LICENSE", (REPO / "web" / "fonts" / "OFL.txt").read_text(encoding="utf-8"))
+        self.assertTrue((REPO / "scripts" / "make_serif_subset.py").is_file())
+        self.assertIn('--font-serif: "Haven Serif"', CSS)
+        self.assertIn('--font-sans: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, sans-serif;', CSS)
+        self.assertRegex(CSS, r"\.sentence \.txt \{[^}]*font-family: var\(--font-serif\)[^}]*font-size: var\(--fs-body\)")
+
+    def test_numbers_are_tabular(self):
+        self.assertRegex(CSS, r"html \{[^}]*font-variant-numeric: tabular-nums")
+
+
+class FontServingTest(ServerCase, unittest.TestCase):
+    """Design A ticket 01: the 明體 subset comes from Haven itself, typed so nosniff lets it load."""
+
+    def test_woff2_is_served_as_a_font_under_the_strict_policy(self):
+        import urllib.request
+        with urllib.request.urlopen(self.base + "/fonts/haven-serif-500.woff2") as r:
+            self.assertEqual(r.headers["Content-Type"], "font/woff2")
+            self.assertTrue(r.headers["Content-Security-Policy"].startswith("default-src 'self';"))
+            self.assertEqual(r.read(4), b"wOF2")
+        with urllib.request.urlopen(self.base + "/style.css") as r:
+            self.assertEqual(r.headers["Content-Type"], "text/css; charset=utf-8")
 
 
 class SourceTest(unittest.TestCase):
@@ -234,12 +337,11 @@ class UxRound2SourceTest(unittest.TestCase):
         self.assertNotIn("noteFilter", JS.split("function notePayload()")[1].split("\n}")[0])  # every sentence is sent
 
     def test_07_semantic_colours_and_one_primary_per_block(self):
-        # The tokens are aliases of the palette that ContrastTest checks in light and dark.
-        for token, base in (("success", "good"), ("attention", "warn"), ("error", "bad")):
-            self.assertIn(f"--{token}: var(--{base});", CSS)
-            self.assertIn(f"--{token}-soft: var(--{base}-soft);", CSS)
-        self.assertIn("var(--success)", CSS)
-        self.assertIn("var(--error)", CSS)
+        # Design A ticket 01: the three semantic colours are now the DESIGN.md tokens that
+        # ContrastTest checks in light and dark (--verified, --attention, --error).
+        self.assertIn(".metric.good .metric-n { color: var(--verified); }", CSS)
+        self.assertIn(".metric.bad .metric-n { color: var(--error); }", CSS)
+        self.assertIn(".ratio-bar .seg-warn { background: var(--attention); }", CSS)
         self.assertNotRegex(CSS, r"\.signed \{[^}]*font-weight")  # no coloured bold status text
         self.assertNotRegex(CSS, r"\.metric-n \{[^}]*font-weight: [67]00")
         self.assertNotIn('class: "primary fix"', JS)  # 修改內容 is emphasised, not a second primary button
