@@ -169,10 +169,14 @@ class Orchestrator:
                 signed = store.get_signature(session_id) is not None
                 export_status = export.status(session_id)
                 title = session_title.get(session_id)
+                # The same count as the session page's status line (Design A ticket 06).
+                pending = None
+                if result is not None and not signed:
+                    pending = signing.pending_of_draft(result, transcript_edit.review_status(result, transcript_edit.revision(session_id), False))["count"]
             out.append({
                 "session_id": session_id, "session_no": t.session_no, "date": t.date, "simulated": t.simulated,
                 "title": title,
-                "processed": result is not None, "signed": signed,
+                "processed": result is not None, "signed": signed, "pending": pending,
                 "export_status": export_status,
                 "risk_level": (result.get("risk") or {}).get("level") if result and config.CLINICAL_AIDS else None,
             })

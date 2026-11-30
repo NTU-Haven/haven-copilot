@@ -544,8 +544,22 @@ function setPage(kind) {
     drawerOpen = false;
     drawerSid = null;
     document.body.classList.remove("drawer-open");
+    pendingAt = null;
+    renderStatusLine();
   }
 }
+
+// Where the therapist was in each session (the page scroll), for this browser tab: opening the
+// session again comes back there (Design A ticket 06). Only a number per session id is kept.
+function savePlace() {
+  if (!session || !document.body.classList.contains("page-session")) return;
+  try { sessionStorage.setItem(`haven.place.${session.session_id}`, String(Math.round(window.scrollY))); } catch (err) { /* fine */ }
+}
+function lastPlace(sid) {
+  try { return Number(sessionStorage.getItem(`haven.place.${sid}`)) || 0; } catch (err) { return 0; }
+}
+let placeTimer = null;
+window.addEventListener("scroll", () => { clearTimeout(placeTimer); placeTimer = setTimeout(savePlace, 300); }, { passive: true });
 
 function crumbName(r) {
   return r.title || `第 ${r.session_no} 次會談`;
@@ -1111,10 +1125,9 @@ function isBlocking(s) {
   return (s.status === "unsupported" || s.must_confirm || !["supported", "weak", "unsupported"].includes(s.status)) && !confirmed.has(s.key);
 }
 
-// 需優先核對 (UX round 2, ticket 03): what stops 確認紀錄 (isBlocking, the browser's copy of
-// the server's signing.blocking_sentences) plus sentences edited since the last check. A
-// 來源不足 or guessed-speaker sentence that does not block is not in it. The metric, the
-// filter and the exception box all use this one set; signing is still checked on the server.
+// A sentence that needs the therapist: what stops 確認紀錄 (isBlocking, the browser's copy of
+// the server's signing.needs_therapist) plus sentences edited since the last check. A 來源不足
+// or guessed-speaker sentence that does not block is not in it.
 function needsPriority(s) {
   if (s.source === "measure" || !s.text.trim()) return false;
   return isDirty(s) || isBlocking(s);
@@ -1124,36 +1137,118 @@ function prioritySentences() {
   return allSentences().filter(needsPriority);
 }
 
-// 全部紀錄 / 需優先核對 (UX round 2, ticket 04): only what is drawn; signing still checks
-// every sentence on the server. Remembered per browser when storage works.
-let noteFilter = (() => { try { return localStorage.getItem("haven.noteFilter") === "priority" ? "priority" : "all"; } catch (err) { return "all"; } })();
-
-function setNoteFilter(value) {
-  noteFilter = value === "priority" ? "priority" : "all";
-  try { localStorage.setItem("haven.noteFilter", noteFilter); } catch (err) { /* storage off: still works for this page */ }
-  syncFromDom();
-  renderNote();
+// ---------- what needs the therapist, counted once (Design A ticket 06, DESIGN.md §7) ----------
+// The status line, the 下一處 order and the confirm button all read this list; the server
+// counts the same on the saved draft (signing.pending, the session's "pending"), apart from
+// sentences edited here since the last check. Its order is the page's: the risk cues and the
+// transcript review sit above the note, then the sentences top to bottom.
+function pendingItems() {
+  if (!session || session.signed) return [];
+  const items = openRiskCues().map((u) => ({ kind: "risk", key: `r${u.segment_id}` }));
+  if (session.review_status === "needs_review") items.push({ kind: "review", key: "review" });
+  for (const s of prioritySentences()) items.push({ kind: "sentence", key: `s${s.key}`, s });
+  return items;
 }
 
-function renderFilterBar(nAll, nPriority) {
-  const bar = document.getElementById("filter-bar");
+let pendingAt = null;        // the key of the item the therapist is at (第 N 處), or null
+
+function focusPending(item) {
+  pendingAt = item.key;
+  const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let target = null;
+  if (item.kind === "sentence") {
+    const row = document.querySelector(`.sentence[data-key="${item.s.key}"]`);
+    if (row) {
+      row.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
+      target = row.querySelector(".txt"); // read with its margin note (aria-describedby)
+      if (target && !target.isContentEditable) target.setAttribute("tabindex", "-1");
+    }
+  } else if (item.kind === "review") {
+    target = document.querySelector(".review-banner button");
+  } else {
+    const n = Number(item.key.slice(1));
+    target = [...document.querySelectorAll("#risk-gate .gate-item")].find((g) => g.textContent.includes(`#${n} `))?.querySelector("button.confirm")
+      || document.querySelector("#risk-gate button");
+  }
+  if (target) {
+    if (item.kind !== "sentence") target.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
+    target.focus({ preventScroll: true });
+  }
+  renderStatusLine();
+}
+
+// step +1: 下一處 (Alt+↓); -1: 上一處 (Alt+↑). Wraps around.
+function goPending(step) {
+  const items = pendingItems();
+  if (!items.length) { focusSignArea(); return; }
+  const at = items.findIndex((i) => i.key === pendingAt);
+  const next = at < 0 ? (step > 0 ? 0 : items.length - 1) : (at + step + items.length) % items.length;
+  focusPending(items[next]);
+}
+
+function focusSignArea() {
+  const btn = document.getElementById("sign-btn");
+  if (!btn) return;
+  btn.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  btn.focus({ preventScroll: true });
+}
+
+// Only with a modifier (DESIGN.md §6.7): plain arrows belong to the Chinese input methods.
+document.addEventListener("keydown", (e) => {
+  if (!e.altKey || e.ctrlKey || e.metaKey || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+  if (!session || session.signed || !document.body.classList.contains("page-session")) return;
+  if (e.target && e.target.tagName === "SELECT") return; // Alt+↓ opens a select
+  e.preventDefault();
+  goPending(e.key === "ArrowDown" ? 1 : -1);
+});
+// Moving to a sentence by hand moves 第 N 處 with it.
+document.addEventListener("focusin", (e) => {
+  const row = e.target.closest && e.target.closest(".sentence[data-key]");
+  if (!row || !session) return;
+  const item = pendingItems().find((i) => i.kind === "sentence" && String(i.s.key) === row.dataset.key);
+  if (item && item.key !== pendingAt) { pendingAt = item.key; renderStatusLine(); }
+});
+
+// The status line (DESIGN.md §5.1, §7): one sentence about what is left, 下一處, and the save state.
+function renderStatusLine() {
+  const bar = document.getElementById("status-line");
   if (!bar) return;
-  const sig = `${nAll}/${nPriority}/${noteFilter}`;
-  if (bar.getAttribute("data-sig") === sig) return;
+  if (!session || !document.body.classList.contains("page-session")) { bar.hidden = true; put(bar); return; }
+  bar.hidden = false;
+  let left, action = null;
+  if (session.signed) {
+    const sig = session.signature || {};
+    left = `已由 ${sig.signed_by || "心理師"} 於 ${fmtDateTime(sig.signed_at)} 確認`;
+  } else {
+    const items = pendingItems();
+    const at = items.findIndex((i) => i.key === pendingAt);
+    if (items.length) {
+      left = at >= 0 ? `第 ${at + 1} 處，共 ${items.length} 處需要您處理` : `共 ${items.length} 處需要您處理`;
+      action = el("button", { type: "button", id: "next-pending", title: "下一處（Alt+↓；上一處 Alt+↑）", onclick: () => goPending(1) },
+        "下一處 ", el("kbd", {}, "Alt+↓"));
+    } else {
+      const other = signTodo()[0]; // nothing to handle, but the note is being checked or is empty
+      if (other) left = other.text;
+      else {
+        const flagged = flaggedSentences();
+        const kept = flagged.filter((s) => confirmed.has(s.key)).length;
+        left = flagged.length
+          ? `可以簽核。仍有 ${flagged.length} 句帶查核標示（${flagSummary(flagged)}${kept ? `；其中 ${kept} 句由您確認保留` : ""}），簽核時會再列出。`
+          : "可以簽核：每一句都通過查核。";
+        action = el("button", { type: "button", id: "next-pending", onclick: focusSignArea }, "前往簽核");
+      }
+    }
+  }
+  const save = session.signed ? "" : verifying ? "儲存中…"
+    : edited ? "有修改，尚未存檔"
+      : session.draft_saved_at ? `已存檔 ${session.draft_saved_at.slice(11, 16)}` : "";
+  const sig = `${left}|${action ? action.textContent : ""}|${save}`;
+  if (bar.getAttribute("data-sig") === sig) return; // redrawn only when it changes: keeps focus on 下一處
+  const focused = document.activeElement && document.activeElement.id === "next-pending";
   bar.setAttribute("data-sig", sig);
-  const btn = (value, label) => el("button", { type: "button", class: `filter-btn${noteFilter === value ? " on" : ""}`,
-    "aria-pressed": noteFilter === value ? "true" : "false", onclick: () => setNoteFilter(value) }, label);
-  bar.replaceChildren(btn("all", `全部紀錄（${nAll}）`), btn("priority", `需優先核對（${nPriority}）`));
-}
-
-function focusNextPriority(scroll = true) {
-  const next = prioritySentences()[0];
-  if (!next) return;
-  const row = document.querySelector(`.sentence[data-key="${next.key}"]`);
-  if (!row) return;
-  if (scroll) row.scrollIntoView({ block: "center", behavior: "smooth" });
-  const target = row.querySelector("button.fix, button.confirm, button");
-  if (target) target.focus({ preventScroll: !scroll });
+  put(bar, el("span", { class: "status-left" }, el("span", { class: "status-text" }, left), action),
+    el("span", { class: "save-state" }, save));
+  if (focused) { const b = document.getElementById("next-pending"); if (b) b.focus({ preventScroll: true }); }
 }
 
 function counts() {
@@ -1238,22 +1333,11 @@ function signTodo() {
   const out = [];
   if (verifying) out.push({ text: "正在重新查核，請稍候。" });
   if (c.total === 0) out.push({ text: "紀錄是空的：請至少寫一句引用逐字稿的紀錄。" });
-  if (session.review_status === "needs_review") {
-    out.push({ text: "逐字稿修改過：對照後按「我已依目前逐字稿核對」。", label: "前往", run: () => focusFirst(".review-banner button") });
-  }
-  if (c.dirty) out.push({ text: `${c.dirty} 句修改過，還沒重新查核。`, label: "重新驗證", run: () => reverify() });
-  const open = allSentences().filter((s) => s.text.trim() && !isDirty(s) && isBlocking(s));
-  for (const [key, items] of Object.entries(sentences)) {
-    const holder = items.find((s) => open.includes(s) && isPlaceholder(s.text));
-    if (holder) {
-      out.push({ text: `「${sectionName(key)}」還是「${PLACEHOLDER}」：請改寫成您的內容，或刪除這一句。`, label: "前往",
-        run: () => focusFirst(`.sentence[data-key="${holder.key}"] button`) });
-    }
-  }
-  const others = open.filter((s) => !isPlaceholder(s.text)).length;
-  if (others) out.push({ text: `${others} 句需優先核對：請修改、刪除，或按「保留此句」。`, label: "跳到下一句", run: () => focusNextPriority() });
-  const cues = openRiskCues().length;
-  if (cues) out.push({ text: `${cues} 則風險線索還沒有寫進紀錄：請補寫，或按「不納入紀錄」並寫理由。`, label: "前往", run: () => focusFirst("#risk-gate button") });
+  // Everything else that stops it is one count, said by the status line (Design A ticket 06):
+  // the sentences to handle (the 待心理師填寫 placeholders and edits among them), the transcript
+  // review and the risk cues. PLACEHOLDER fields are in it; their margin note says what to do.
+  const n = pendingItems().length;
+  if (n) out.push({ text: `還有 ${n} 處需要您處理，處理完才能確認紀錄。`, label: "前往第一處", run: () => goPending(1) });
   return out;
 }
 
@@ -1272,7 +1356,7 @@ function setSignButton(btn) {
   const todo = signTodo();
   if (todo.length) btn.setAttribute("aria-disabled", "true");
   else btn.removeAttribute("aria-disabled");
-  btn.title = todo.length ? `還有 ${todo.length} 項要先完成，列在左邊` : "";
+  btn.title = todo.length ? todo[0].text : "";
 }
 
 // ----- drawing the note -----
@@ -1571,7 +1655,7 @@ function keep(s) {
       confirmed.add(s.key);
       markChanged();
       renderNote();
-      focusNextBlocking(false);
+      focusNextBlocking();
       scheduleVerify(); // saves the working draft
     }, true);
     return;
@@ -1579,13 +1663,12 @@ function keep(s) {
   confirmed.add(s.key);
   markChanged();
   renderNote();
-  focusNextBlocking(false);
+  focusNextBlocking();
   scheduleVerify(); // saves the working draft
 }
 
 function addSentence(sectionKey) {
   syncFromDom();
-  if (noteFilter === "priority") setNoteFilter("all"); // a new blank sentence is not in the filtered list
   const s = { key: nextKey++, text: "", verifiedText: "", evidence: [], status: "unchecked", source: "transcript", reason: "" };
   sentences[sectionKey].push(s);
   markChanged();
@@ -1612,14 +1695,11 @@ function addTestSentence() {
   reverify();
 }
 
-function focusNextBlocking(scroll = true) {
-  const next = allSentences().find(isBlocking);
-  if (!next) return;
-  const row = document.querySelector(`.sentence[data-key="${next.key}"]`);
-  if (!row) return;
-  if (scroll) row.scrollIntoView({ block: "center", behavior: "smooth" });
-  const target = row.querySelector("button.fix, button.confirm, button");
-  if (target) target.focus({ preventScroll: !scroll });
+// After keeping a sentence: on to the next place that needs the therapist, if there is one.
+function focusNextBlocking() {
+  const items = pendingItems();
+  if (items.length) focusPending(items.find((i) => i.kind === "sentence") || items[0]);
+  else renderStatusLine();
 }
 
 function caretOffset(node) {
@@ -1639,17 +1719,16 @@ function renderNote() {
   const activeKey = active ? active.dataset.key : null;
   const offset = active ? caretOffset(active.querySelector(".txt")) : null;
   const locked = !!session.signed;
-  const only = !locked && noteFilter === "priority";
   box.replaceChildren(
     ...Object.entries(sentences).map(([key, items]) => {
-      const shown = only ? items.filter((s) => needsPriority(s) || String(s.key) === activeKey) : items;
+      const shown = items;
       return el("div", { class: "note-section", "data-key": key },
         el("div", { class: "section-head" },
           el("h4", {}, sectionName(key)),
           locked ? null : el("button", { type: "button", class: "add", onclick: () => addSentence(key) }, "＋ 新增句子")),
-        sectionHint(key) && !locked && !only ? el("div", { class: "section-hint" }, sectionHint(key)) : null,
+        sectionHint(key) && !locked ? el("div", { class: "section-hint" }, sectionHint(key)) : null,
         shown.length ? shown.map((s) => sentenceRow(key, s))
-          : el("p", { class: "empty-section" }, only && items.length ? "這一段沒有需要處理的句子" : emptyText(key, locked)),
+          : el("p", { class: "empty-section" }, emptyText(key, locked)),
       );
     }),
   );
@@ -1677,24 +1756,6 @@ function demoQuote(w) {
 function demoNotes(s) {
   if (!session || session.signed) return [];
   return (session.warnings || []).filter((w) => demoQuote(w) && demoQuote(w) === s.text.trim());
-}
-
-// First time on a review page: what to do, in four lines (UX round 1, ticket 05). Remembered in
-// this browser only; it holds no clinical content.
-function reviewIntro() {
-  try { if (localStorage.getItem("haven.reviewIntroSeen")) return null; } catch (err) { /* storage off: show it */ }
-  const box = el("div", { class: "review-intro", role: "note" },
-    el("p", {}, el("b", {}, "第一次審閱紀錄草稿？")),
-    el("ol", {},
-      el("li", {}, "每句下方的 #編號是它引用的逐字稿段落，點一下就能看到原文。"),
-      el("li", {}, "有標示的句子（來源不足、找不到來源、說話者待確認）請修改、刪除，或核對後按「保留此句」。"),
-      el("li", {}, "「待心理師填寫」的欄位由您自己寫。"),
-      el("li", {}, "都處理完，按「核對完成，確認紀錄」。")),
-    el("button", { type: "button", onclick: () => {
-      try { localStorage.setItem("haven.reviewIntroSeen", "1"); } catch (err) { /* fine */ }
-      box.remove();
-    } }, "知道了"));
-  return box;
 }
 
 // ----- the guessed-speaker banner and keeping those sentences in one step (UX round 1) -----
@@ -1767,90 +1828,29 @@ async function bulkKeep(btn, n) {
 function renderSummary() {
   if (!session) return;
   renderSpeakerBanner();
-  const c = counts();
-  renderOverview(c);
-  const bar = document.getElementById("verify-summary");
-  if (!bar) return;
-  if (session.signed) {
-    bar.textContent = "以上是確認時的查核結果。";
-    return;
-  }
-  const todo = signTodo();
-  const saved = session.draft_saved_at && !edited ? `（草稿已存檔 ${session.draft_saved_at.slice(11, 16)}）` : "";
-  const sig = todo.map((t) => t.text).join("|") + saved;
-  if (bar.getAttribute("data-sig") !== sig) { // redrawn only when it changes: keeps focus on its buttons
-    bar.setAttribute("data-sig", sig);
-    if (todo.length) {
-      put(bar,
-        el("span", { class: "todo-title" }, `確認紀錄前還要完成 ${todo.length} 項：`),
-        el("ul", { class: "sign-todo" }, todo.map((t) => el("li", {},
-          el("span", {}, t.text),
-          t.run ? el("button", { type: "button", class: "link", onclick: t.run }, t.label) : null))),
-        saved ? el("span", { class: "muted" }, saved) : null);
-    } else {
-      const flagged = flaggedSentences();
-      const kept = flagged.filter((s) => confirmed.has(s.key)).length;
-      bar.textContent = (flagged.length
-        ? `可以確認。仍有 ${flagged.length} 句帶查核標示（${flagSummary(flagged)}${kept ? `；其中 ${kept} 句由您確認保留` : ""}），確認時會再列出。`
-        : "每一句都通過查核，可以確認。") + (saved ? ` ${saved}` : "");
-    }
-  }
+  renderCheckDetails();
+  renderStatusLine();
   setSignButton(document.getElementById("sign-btn"));
 }
 
-// Three numbers, a proportion bar, the per-state counts behind a disclosure, and an
-// exception box that appears only when something must be handled (UX round 2, ticket 03).
-function renderOverview(c) {
-  const box = document.getElementById("verify-counter");
-  if (!box) return;
-  const all = allSentences().filter((s) => s.source !== "measure" && s.text.trim());
-  const priority = session.signed ? [] : prioritySentences();
-  const supported = all.filter((s) => s.status === "supported" && !isDirty(s)).length;
-  const other = Math.max(0, all.length - supported - priority.length);
-  const metric = (label, n, cls) => el("div", { class: `metric${cls ? ` ${cls}` : ""}` },
-    el("span", { class: "metric-label" }, label), el("span", { class: "metric-n" }, String(n), el("small", {}, " 句")));
-  // Widths come from classes w1..w20 (5% steps): the page sets no style from script (CSP, test_privacy).
-  const total = supported + other + priority.length;
-  const seg = (n, cls, label) => n ? el("span", {
-    class: `seg-${cls} w${Math.max(1, Math.round((n / (total || 1)) * 20))}`, title: `${label} ${n} 句` }) : null;
-  const barEl = el("div", { class: "ratio-bar", role: "img", "aria-label": `有來源支持 ${supported} 句，其他 ${other} 句，需優先核對 ${priority.length} 句` },
-    seg(supported, "good", "有來源支持"), seg(other, "warn", "其他（不擋確認）"), seg(priority.length, "bad", "需優先核對"));
-  put(box,
-    el("div", { class: "metrics" },
-      metric("草稿總計", all.length),
-      metric("有來源支持", supported, "good"),
-      session.signed ? null : metric("需優先核對", priority.length, priority.length ? "bad" : "")),
-    barEl);
-
+// The per-state counts in 更多 › 查核明細 (UX round 2, ticket 03). The metrics, the proportion
+// bar, the exception box and the 全部／需優先核對 filter are gone (Design A ticket 06): the
+// status line is the one place that counts what is left.
+function renderCheckDetails() {
   const list = document.getElementById("check-detail-list");
-  if (list) {
-    const clean = all.filter((s) => !isDirty(s));
-    const rows = [
-      ["來源不足", clean.filter((s) => s.status === "weak" && s.reason !== SPEAKER_GUESSED_REASON).length],
-      ["找不到來源", clean.filter((s) => s.status === "unsupported").length],
-      ["說話者待確認", clean.filter((s) => s.status === "weak" && s.reason === SPEAKER_GUESSED_REASON).length],
-      ["已修改，待重新查核", all.filter(isDirty).length],
-      ["已由您保留", clean.filter((s) => (s.status === "weak" || s.status === "unsupported")
-        && (session.signed ? s.confirmed_by_therapist : confirmed.has(s.key))).length],
-    ];
-    put(list, rows.map(([label, n]) => el("li", {}, el("span", {}, label), el("span", { class: "n" }, `${n} 句`))));
-  }
-
-  renderFilterBar(all.length, priority.length);
-  const pbox = document.getElementById("priority-box");
-  if (!pbox) return;
-  pbox.hidden = !priority.length;
-  const sig = String(priority.length);
-  if (pbox.getAttribute("data-sig") === sig) return; // redrawn only when the number changes: keeps focus on its buttons
-  pbox.setAttribute("data-sig", sig);
-  if (!priority.length) { pbox.replaceChildren(); return; }
-  pbox.replaceChildren(
-    el("p", { class: "priority-title" }, el("span", { "aria-hidden": "true" }, "! "), `有 ${priority.length} 句需要處理才能確認紀錄`),
-    el("p", { class: "priority-hint" }, "請修改、刪除，或核對後按「保留此句」；已修改的句子重新查核後才算處理完。"),
-    el("div", { class: "priority-actions" },
-      el("button", { type: "button", id: "next-btn", onclick: () => focusNextPriority() }, "跳到下一句待處理"),
-      el("button", { type: "button", onclick: () => setNoteFilter("priority") }, "只看需優先核對")),
-  );
+  if (!list) return;
+  const all = allSentences().filter((s) => s.source !== "measure" && s.text.trim());
+  const clean = all.filter((s) => !isDirty(s));
+  const rows = [
+    ["有來源支持", clean.filter((s) => s.status === "supported").length],
+    ["來源不足", clean.filter((s) => s.status === "weak" && s.reason !== SPEAKER_GUESSED_REASON).length],
+    ["找不到來源", clean.filter((s) => s.status === "unsupported").length],
+    ["說話者待確認", clean.filter((s) => s.status === "weak" && s.reason === SPEAKER_GUESSED_REASON).length],
+    ["已修改，待重新查核", all.filter(isDirty).length],
+    ["已由您保留", clean.filter((s) => (s.status === "weak" || s.status === "unsupported")
+      && (session.signed ? s.confirmed_by_therapist : confirmed.has(s.key))).length],
+  ];
+  put(list, rows.map(([label, n]) => el("li", {}, el("span", {}, label), el("span", { class: "n" }, `${n} 句`))));
 }
 
 // Previous versions of the draft, read only (UX round 2, ticket 06): listed in the check
@@ -1999,7 +1999,13 @@ function riskPanel(risk) {
 
 // ----- session page -----
 
+let renderedSid = null;       // the session the page shows, for coming back to the same place
+function oldSessionIs(sid) {
+  return renderedSid === sid && !!document.getElementById("note-box");
+}
+
 function renderSession(r, focusSeg) {
+  savePlace();
   session = r;
   renderSysInfo();
   currentClient = r.client_id;
@@ -2050,16 +2056,11 @@ function renderSession(r, focusSeg) {
       el("h3", {}, locked ? "已確認的會談紀錄" : "會談紀錄草稿"),
       el("span", { class: `state-tag${locked ? " done" : ""}` }, locked ? "已確認" : "待確認")),
     el("p", { class: "draft-sub" }, locked ? "唯讀；需要更正時請新增補充紀錄。" : "AI 輔助整理，請核對內容後確認紀錄。"),
-    el("div", { class: "overview", id: "verify-counter", role: "status", "aria-live": "polite" }),
     el("div", { id: "speaker-banner", class: "speaker-banner", role: "status", hidden: true }),
-    locked ? null : el("div", { id: "priority-box", class: "priority-box", role: "status", hidden: true }),
-    locked ? null : el("div", { id: "filter-bar", class: "filter-bar", role: "group", "aria-label": "顯示哪些句子" }),
     r.risk ? riskPanel(r.risk) : null,
     el("div", { id: "risk-gate" }),
-    locked ? null : reviewIntro(),
     el("div", { id: "note-box" }),
     el("div", { class: "verify-bar" },
-      el("span", { id: "verify-summary", role: "status", "aria-live": "polite" }),
       locked ? null : el("div", { class: "actions" },
         el("button", { type: "button", onclick: addTestSentence, title: "加入一句逐字稿中沒有的內容，示範查核會把它攔下" }, "示範：插入捏造句"),
         el("button", { type: "button", id: "verify-btn", onclick: () => reverify() }, "重新驗證"),
@@ -2091,6 +2092,7 @@ function renderSession(r, focusSeg) {
   const warnings = engineWarnings.length && !locked
     ? el("div", { class: "warnings", id: "warnings", role: "alert" }, engineWarnings.map((w) => el("div", {}, w))) : null;
   const keepOpen = (drawerOpen && drawerSid === r.session_id) || pinnedNow(); // before setPage clears it
+  const reopened = !document.body.classList.contains("page-session") || !oldSessionIs(r.session_id);
   const oldDrawer = document.getElementById("transcript");
   const linesTop = oldDrawer && drawerSid === r.session_id ? oldDrawer.querySelector(".transcript-lines").scrollTop : 0;
   setPage("session");
@@ -2108,6 +2110,8 @@ function renderSession(r, focusSeg) {
   renderNote();
   if (focusSeg) showSegments([focusSeg], null);
   head.querySelector("h1").focus({ preventScroll: true });
+  if (reopened && !focusSeg) window.scrollTo(0, lastPlace(r.session_id)); // back where the therapist was
+  renderedSid = r.session_id;
 }
 
 async function regenerate(btn, chosen) {
@@ -2299,9 +2303,8 @@ async function sign() {
   if (counts().dirty && !(await reverify())) return;
   const todo = signTodo();
   if (todo.length) {
-    showMessage(`紀錄還不能確認，還要完成 ${todo.length} 項：${todo.map((t) => t.text).join(" ")}`, true);
-    const first = document.querySelector("#verify-summary .sign-todo button");
-    if (first) first.focus();
+    showMessage(`紀錄還不能確認：${todo[0].text}`, true);
+    if (pendingItems().length) { pendingAt = null; goPending(1); } // the first place, above the button
     return;
   }
   const dlg = document.getElementById("sign-dialog");

@@ -149,14 +149,39 @@ def parse_dismissals(raw) -> list[dict]:
     return out
 
 
+def needs_therapist(status: str, must_confirm: bool, confirmed: bool) -> bool:
+    """The one rule for a sentence that stops signing (web/app.js isBlocking is its copy):
+    unchecked, unsupported, or held for confirmation, unless the therapist kept it."""
+    return status not in ("supported", "weak", "unsupported") or ((status == "unsupported" or must_confirm) and not confirmed)
+
+
 def blocking_sentences(note: Note) -> list[NoteSentence]:
     """Sentences that stop signing: unchecked, unsupported, or held for
     confirmation, unless the therapist confirmed that exact sentence. A kept
     sentence with no citation may carry the therapist's basis (``keep_reason``);
     since the third feedback round it is optional (developer feedback, 2026-11-29)."""
-    return [s for s in note.sentences()
-            if s.status not in ("supported", "weak", "unsupported")
-            or ((s.status == "unsupported" or s.must_confirm) and not s.confirmed_by_therapist)]
+    return [s for s in note.sentences() if needs_therapist(s.status, s.must_confirm, s.confirmed_by_therapist)]
+
+
+def pending(note: dict, review_status: str, risk_uncovered: list | None = None) -> dict:
+    """What needs the therapist before signing, counted once (DESIGN.md §7, Design A ticket 06):
+    each sentence that stops signing (the 待心理師填寫 placeholders among them), the transcript
+    when it was corrected after the last review, and each high-level risk cue not yet in the
+    note (only with the clinical aids on). The page counts the same on what it shows
+    (web/app.js pendingItems), plus sentences edited there since the last check, which only
+    the browser has; tests/test_priority_parity.py holds the two together."""
+    sentences = sum(1 for items in (note.get("sections") or {}).values() for s in items
+                    if s.get("source") != "measure" and (s.get("text") or "").strip()
+                    and needs_therapist(s.get("status", "unchecked"), bool(s.get("must_confirm")), bool(s.get("confirmed_by_therapist"))))
+    review = 1 if review_status == "needs_review" else 0
+    risk = len(risk_uncovered or [])
+    return {"count": sentences + review + risk, "sentences": sentences, "review": review, "risk": risk}
+
+
+def pending_of_draft(result: dict, review_status: str) -> dict:
+    """pending() for a stored working draft, with the risk cues the page would show."""
+    cues = uncovered_risk(result.get("risk"), result["note"], result.get("draft_dismissals") or []) if config.CLINICAL_AIDS and result.get("risk") else []
+    return pending(result["note"], review_status, cues)
 
 
 def summarize(note: dict) -> dict:

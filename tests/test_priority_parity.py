@@ -69,6 +69,10 @@ class PriorityParityTest(ServerCase, unittest.TestCase):
         self.assertTrue(server)  # the case is not trivial
         self.assertEqual(sorted(browser_priority(page)), server)
         self.assertIsNone(store.get_signature(sid))
+        # Design A ticket 06: the server's count for the saved draft is the page's count.
+        status, view = self.call(f"/api/sessions/{sid}/open", {})
+        self.assertEqual(view["pending"]["sentences"], len(browser_priority(page)))
+        self.assertEqual(view["pending"]["count"], len(browser_priority(page)) + view["pending"]["review"] + view["pending"]["risk"])
 
     def test_edited_sentences_count_only_in_the_browser(self):
         s = {"text": "改過的句子。", "evidence": [1], "status": "supported", "source": "transcript"}

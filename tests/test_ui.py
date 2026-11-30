@@ -223,7 +223,8 @@ class SourceTest(unittest.TestCase):
     def test_wording(self):  # UX-22, UX-17, SEC-I8
         for old in ("確認無誤", "加入測試句", "用字與引用段落相符", "無法評估評估品質", "所有資料皆為模擬會談", "rule-based demo`"):
             self.assertNotIn(old, JS + HTML, old)
-        for new in ("保留此句（我已核對）", "示範：插入捏造句", "載入逐字稿", "真實個案資料", "跳到下一句待處理", "＋ 新增句子", "刪除這一句"):
+        # Design A ticket 06: 跳到下一句待處理 became the status line's 下一處.
+        for new in ("保留此句（我已核對）", "示範：插入捏造句", "載入逐字稿", "真實個案資料", '"下一處 "', "＋ 新增句子", "刪除這一句"):
             self.assertIn(new, JS + HTML, new)
 
 
@@ -297,7 +298,10 @@ class UxRound1SourceTest(unittest.TestCase):
     def test_05_empty_states_say_what_to_do_next(self):
         self.assertIn("這位個案還沒有會談。", HTML)
         self.assertIn("您目前還沒有個案。", JS)
-        self.assertIn("第一次審閱紀錄草稿？", JS)
+        # Design A ticket 06: the four-line first-visit box is gone; the status line says what is
+        # left and where (下一處), and each margin note says what to do with its sentence.
+        self.assertNotIn("第一次審閱紀錄草稿？", JS)
+        self.assertIn("需要您處理", JS)
 
     def test_06_therapist_can_add_a_client_from_the_list(self):
         self.assertIn('id="new-client-btn"', HTML)
@@ -336,29 +340,35 @@ class UxRound2SourceTest(unittest.TestCase):
             self.assertIn(kept, info, kept)
 
     def test_03_overview_and_priority(self):
-        for word in ("會談紀錄草稿", "需優先核對", '"查核明細"', "草稿總計", "有來源支持", "需要處理才能確認紀錄"):
+        # Design A ticket 06: the three metrics, the bar and the exception box are gone; the status
+        # line counts what is left, and the per-state counts stay in 更多 › 查核明細.
+        for word in ("會談紀錄草稿", '"查核明細"', "有來源支持", "需要您處理"):
             self.assertIn(word, JS, word)
+        for gone in ("草稿總計", "需要處理才能確認紀錄", "function renderOverview(", 'id: "priority-box"'):
+            self.assertNotIn(gone, JS, gone)
         self.assertNotIn('class: "legend"', JS)  # the always-on legend
         self.assertNotIn(".legend", CSS)
         self.assertIn("return isDirty(s) || isBlocking(s);", JS)  # one definition for the metric, filter and box
         self.assertIn("signBlocked", JS)
 
     def test_04_all_vs_priority_filter(self):
-        self.assertIn("全部紀錄（${nAll}）", JS)
-        self.assertIn("需優先核對（${nPriority}）", JS)
-        self.assertIn('"aria-pressed"', JS)  # toggle buttons: keyboard and screen readers
-        self.assertIn("這一段沒有需要處理的句子", JS)
-        self.assertIn('try { localStorage.setItem("haven.noteFilter"', JS)  # storage off: the page still works
-        sign = JS.split("function signBlocked()")[1].split("\n}")[0]
-        self.assertNotIn("noteFilter", sign)  # the filter never changes what blocks confirming
-        self.assertNotIn("noteFilter", JS.split("function notePayload()")[1].split("\n}")[0])  # every sentence is sent
+        # Design A ticket 06: the 全部／需優先核對 filter is gone. The whole note is always shown
+        # and 下一處 walks the places that need the therapist; every sentence is still sent.
+        for gone in ("全部紀錄（${nAll}）", "需優先核對（${nPriority}）", "noteFilter", "function renderFilterBar(", "這一段沒有需要處理的句子"):
+            self.assertNotIn(gone, JS, gone)
+        self.assertNotIn(".filter-btn", CSS)
+        payload = JS.split("function notePayload()")[1].split("\n}")[0]
+        self.assertIn("for (const [key, items] of Object.entries(sentences))", payload)
 
     def test_07_semantic_colours_and_one_primary_per_block(self):
         # Design A ticket 01: the three semantic colours are now the DESIGN.md tokens that
         # ContrastTest checks in light and dark (--verified, --attention, --error).
-        self.assertIn(".metric.good .metric-n { color: var(--verified); }", CSS)
-        self.assertIn(".metric.bad .metric-n { color: var(--error); }", CSS)
-        self.assertIn(".ratio-bar .seg-warn { background: var(--attention); }", CSS)
+        # Design A ticket 06 removed the metrics and the bar that used them; the tokens are used
+        # by the margin: ✓ in --verified, a note's title in --attention.
+        self.assertIn(".ai-tag.good { color: var(--verified); }", CSS)
+        self.assertIn(".margin-note .note-title { font-weight: 700; color: var(--attention); }", CSS)
+        self.assertNotIn(".metric", CSS)
+        self.assertNotIn(".ratio-bar", CSS)
         self.assertNotRegex(CSS, r"\.signed \{[^}]*font-weight")  # no coloured bold status text
         self.assertNotRegex(CSS, r"\.metric-n \{[^}]*font-weight: [67]00")
         self.assertNotIn('class: "primary fix"', JS)  # 修改內容 is emphasised, not a second primary button
@@ -534,10 +544,18 @@ class Feedback3SourceTest(unittest.TestCase):
 
     def test_confirm_button_says_what_is_missing(self):
         todo = JS.split("function signTodo() {")[1].split("\n}")[0]
-        for word in ("正在重新查核", "紀錄是空的", "我已依目前逐字稿核對", "還沒重新查核", "需優先核對", "風險線索", "PLACEHOLDER"):
+        # Design A ticket 06: the places to handle (sentences, placeholders, edits, the transcript
+        # review, risk cues) are one count, said by the status line; the button names it and goes
+        # to the first place. The reasons with no place (checking, an empty note) stay.
+        for word in ("正在重新查核", "紀錄是空的", "pendingItems().length", "需要您處理", "goPending(1)"):
             self.assertIn(word, todo, word)
+        items = JS.split("function pendingItems() {")[1].split("\n}")[0]
+        for kind in ("openRiskCues()", 'session.review_status === "needs_review"', "prioritySentences()"):
+            self.assertIn(kind, items, kind)
         self.assertIn("return signTodo().length > 0;", JS)
-        self.assertIn("確認紀錄前還要完成 ${todo.length} 項", JS)
+        sign = JS.split("async function sign() {")[1].split("const dlg")[0]
+        self.assertIn("showMessage(`紀錄還不能確認：${todo[0].text}`, true);", sign)
+        self.assertIn("goPending(1)", sign)
         btn = JS.split("function setSignButton(btn) {")[1].split("\n}")[0]
         self.assertIn('setAttribute("aria-disabled", "true")', btn)
         self.assertIn("btn.disabled = false;", btn)  # still focusable: a click explains
@@ -719,6 +737,63 @@ class DesignA05PaperTest(unittest.TestCase):
         self.assertIn(".empty-section { border: 1px dashed var(--line);", CSS)
 
 
+class DesignA06StatusLineTest(unittest.TestCase):
+    """Design A ticket 06: the status line and one count of what needs the therapist (DESIGN.md §7)."""
+
+    LINE = JS.split("function renderStatusLine() {")[1].split("\n}")[0]
+
+    def test_status_line_is_one_line_with_role_status(self):
+        self.assertIn('<div class="status-line" id="status-line" role="status" hidden></div>', HTML)
+        self.assertIn("`第 ${at + 1} 處，共 ${items.length} 處需要您處理`", self.LINE)
+        for save in ('"儲存中…"', '"有修改，尚未存檔"', "`已存檔 ${session.draft_saved_at.slice(11, 16)}`"):
+            self.assertIn(save, self.LINE, save)
+        self.assertIn('"前往簽核"', self.LINE)  # nothing left: it leads to the end of the paper
+        self.assertIn("已由 ${sig.signed_by", self.LINE)
+
+    def test_one_count_on_the_page(self):
+        # the only place that counts what is left is the status line
+        self.assertEqual(len(re.findall(r"需要您處理", JS)), 3)  # the line (twice) and the confirm button's reason
+        for gone in ('"verify-summary"', '"verify-counter"', "class: \"metric", "renderFilterBar", "reviewIntro"):
+            self.assertNotIn(gone, JS, gone)
+        summary = JS.split("function renderSummary() {")[1].split("\n}")[0]
+        self.assertIn("renderStatusLine();", summary)
+
+    def test_next_and_previous_with_a_modifier(self):
+        keys = JS.split("// Only with a modifier (DESIGN.md §6.7)")[1].split("\n});")[0]
+        self.assertIn('e.key !== "ArrowDown" && e.key !== "ArrowUp"', keys)
+        self.assertIn("!e.altKey", keys)
+        self.assertIn('e.target.tagName === "SELECT"', keys)  # Alt+↓ opens a select
+        self.assertIn('goPending(e.key === "ArrowDown" ? 1 : -1);', keys)
+        go = JS.split("function goPending(step) {")[1].split("\n}")[0]
+        self.assertIn("% items.length", go)  # wraps around
+        focus = JS.split("function focusPending(item) {")[1].split("\n}")[0]
+        self.assertIn("target.focus(", focus)
+
+    def test_header_and_status_line_stay_at_the_top(self):
+        self.assertIn("body.page-session .topbar { position: sticky; top: 0;", CSS)
+        self.assertIn(".status-line {\n  position: sticky; top: var(--head-h);", CSS)
+        self.assertIn("--head-h: calc(var(--btn-h) + 2 * var(--space-2));", CSS)
+        self.assertIn("top: calc(var(--head-h) + var(--status-h)); height: calc(100vh - var(--head-h) - var(--status-h));", CSS)
+        self.assertIn("scroll-padding-top: calc(var(--head-h) + var(--status-h)", CSS)
+
+    def test_coming_back_to_the_same_place(self):
+        self.assertIn("sessionStorage.setItem(`haven.place.${session.session_id}`", JS)
+        self.assertIn("if (reopened && !focusSeg) window.scrollTo(0, lastPlace(r.session_id));", JS)
+
+
+class DesignA06ServerTest(ServerCase, unittest.TestCase):
+    def test_session_view_and_client_list_carry_the_count(self):
+        status, view = self.call("/api/sessions/C001-S04/open", {})
+        self.assertEqual(status, 200, view)
+        p = view["pending"]
+        self.assertEqual(p["count"], p["sentences"] + p["review"] + p["risk"])
+        self.assertEqual(p["risk"], 0)  # the clinical aids are off
+        status, brief = self.call("/api/clients/C001/brief")
+        self.assertEqual(status, 200, brief)
+        meta = {m["session_id"]: m for m in brief["sessions_meta"]}
+        self.assertEqual(meta["C001-S04"]["pending"], p["count"])
+
+
 class DesignA02BaselineTest(unittest.TestCase):
     """Design A ticket 02: the five P0 fixes of the Design Audit (DESIGN.md §12.1)."""
 
@@ -755,10 +830,11 @@ class DesignA02BaselineTest(unittest.TestCase):
         self.assertNotIn("sig.signed_by,\n", box)
 
     def test_flagged_sentences_are_said_at_the_bottom_and_in_the_dialog(self):
-        summary = JS.split("function renderSummary() {")[1].split("\n}")[0]
+        # Design A ticket 06: the bottom line moved into the status line.
+        summary = JS.split("function renderStatusLine() {")[1].split("\n}")[0]
         self.assertIn("const flagged = flaggedSentences();", summary)
         # "every sentence passed" only when nothing carries a mark
-        self.assertRegex(summary, r"flagged\.length\s*\?[^:]*仍有 \$\{flagged\.length\} 句帶查核標示[\s\S]*?:\s*\"每一句都通過查核，可以確認。\"")
+        self.assertRegex(summary, r"flagged\.length\s*\?[^:]*仍有 \$\{flagged\.length\} 句帶查核標示[\s\S]*?:\s*\"可以簽核：每一句都通過查核。\"")
         sign = JS.split("const dlg = document.getElementById(\"sign-dialog\");")[1].split("dlg.showModal();")[0]
         self.assertIn("const flagged = flaggedSentences();", sign)
         self.assertIn("仍帶查核標示的句子（${flagged.length} 句）", sign)

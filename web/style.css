@@ -49,6 +49,10 @@
   --btn-h-lg: 2.75rem;      /* the signing area */
   --radius: 4px;            /* buttons and margin notes */
   --radius-paper: 2px;      /* the paper */
+  /* The session page's header and status line stay at the top (Design A ticket 06). Their
+     heights are fixed, so a pinned transcript can sit just below them. */
+  --head-h: calc(var(--btn-h) + 2 * var(--space-2));
+  --status-h: calc(var(--btn-h) + 2 * var(--space-1));
 
   /* The paper (DESIGN.md §3, §5.3, §5.4). Sentence and section gaps are in em of the note's
      text; the line length is a number of characters of --fs-body. */
@@ -251,7 +255,7 @@ body.drawer-open .drawer { transform: none; visibility: visible; transition: tra
 @media (min-width: 1440px) {
   .drawer-pin { display: inline-flex; align-items: center; }
   body.page-session.drawer-pinned.drawer-open .layout { grid-template-columns: minmax(0, 1fr) 480px; }
-  body.drawer-pinned.drawer-open .drawer { position: sticky; top: 0; height: 100vh; z-index: auto; width: auto; transform: none; transition: none; }
+  body.drawer-pinned.drawer-open .drawer { position: sticky; top: calc(var(--head-h) + var(--status-h)); height: calc(100vh - var(--head-h) - var(--status-h)); z-index: auto; width: auto; transform: none; transition: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .drawer, body.drawer-open .drawer { transition: none; }
@@ -267,31 +271,15 @@ body.drawer-open .drawer { transform: none; visibility: visible; transition: tra
 .seg.risk { box-shadow: inset 4px 0 0 var(--error); }
 .risk-tag { font-size: var(--fs-ui); font-weight: 700; color: var(--error); border: 1px solid var(--error); border-radius: var(--radius); padding: 0 var(--space-1); margin-right: var(--space-1); white-space: nowrap; }
 
-/* UX round 2, ticket 03: the draft overview. */
 .draft-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
 .draft-head h3 { margin: 0; }
 .state-tag { font-size: var(--fs-ui); padding: 1px var(--space-2); border-radius: var(--radius); background: var(--desk); color: var(--ink); }
 .state-tag.done { background: var(--desk); color: var(--verified); }
 .draft-sub { margin: var(--space-1) 0 var(--space-2); font-size: var(--fs-ui); color: var(--muted); }
-.overview { margin: var(--space-2) 0 var(--space-1); }
-.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
-.metric { display: grid; }
-.metric-label { font-size: var(--fs-ui); color: var(--muted); }
-.metric-n { font-size: var(--fs-title); font-weight: 400; color: var(--ink); line-height: 1.2; }
-.metric-n small { font-size: var(--fs-ui); font-weight: 400; color: var(--muted); }
-.metric.good .metric-n { color: var(--verified); }
-.metric.bad .metric-n { color: var(--error); }
-.ratio-bar { display: flex; gap: var(--space-1); height: 8px; margin: var(--space-2) 0 var(--space-1); }
-.ratio-bar span { flex: 0 1 0; min-width: 6px; border-radius: var(--radius); }
-.ratio-bar .seg-good { background: var(--verified); } .ratio-bar .seg-warn { background: var(--attention); } .ratio-bar .seg-bad { background: var(--error); }
-.ratio-bar .w1 { flex-grow: 1; } .ratio-bar .w2 { flex-grow: 2; } .ratio-bar .w3 { flex-grow: 3; } .ratio-bar .w4 { flex-grow: 4; } .ratio-bar .w5 { flex-grow: 5; } .ratio-bar .w6 { flex-grow: 6; } .ratio-bar .w7 { flex-grow: 7; } .ratio-bar .w8 { flex-grow: 8; } .ratio-bar .w9 { flex-grow: 9; } .ratio-bar .w10 { flex-grow: 10; } .ratio-bar .w11 { flex-grow: 11; } .ratio-bar .w12 { flex-grow: 12; } .ratio-bar .w13 { flex-grow: 13; } .ratio-bar .w14 { flex-grow: 14; } .ratio-bar .w15 { flex-grow: 15; } .ratio-bar .w16 { flex-grow: 16; } .ratio-bar .w17 { flex-grow: 17; } .ratio-bar .w18 { flex-grow: 18; } .ratio-bar .w19 { flex-grow: 19; } .ratio-bar .w20 { flex-grow: 20; }
 .check-details { margin: var(--space-1) 0 var(--space-2); font-size: var(--fs-ui); }
 .check-details summary { cursor: pointer; color: var(--muted); }
 .check-details ul { list-style: none; margin: var(--space-1) 0; padding: 0; display: grid; gap: var(--space-1); max-width: 22em; }
 .check-details li { display: flex; justify-content: space-between; }
-.filter-bar { display: flex; gap: var(--space-1); margin: var(--space-2) 0 var(--space-1); flex-wrap: wrap; }
-.filter-btn { border-radius: var(--radius); }
-.filter-btn.on { border-color: var(--ink); background: var(--desk); font-weight: 600; }
 button.link { border: 0; background: transparent; color: var(--evidence); text-decoration: underline; text-underline-offset: 3px; padding: 0 var(--space-1); }
 .check-details h3 { margin: var(--space-2) 0 var(--space-1); }
 .check-details .version { margin: var(--space-1) 0; }
@@ -305,12 +293,6 @@ button.link { border: 0; background: transparent; color: var(--evidence); text-d
 .signed-details .hashes { font-family: ui-monospace, monospace; word-break: break-all; color: var(--muted); margin: var(--space-1) 0; }
 .archive-ref { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; margin-top: var(--space-1); }
 .export-status .link { margin-left: var(--space-1); }
-.priority-box { border: 1px solid var(--line); border-left: 4px solid var(--error); background: var(--paper); border-radius: var(--radius); padding: var(--space-2) var(--space-3); margin: var(--space-1) 0; }
-.priority-box[hidden] { display: none; }
-.priority-box p { margin: 0 0 var(--space-1); }
-.priority-title { font-weight: 600; }
-.priority-hint { font-size: var(--fs-ui); color: var(--muted); }
-.priority-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 
 /* The panel never takes more than part of the window, however many cues a long session has. */
 .risk-panel { border-radius: var(--radius); padding: var(--space-3) var(--space-4); margin-bottom: var(--space-3); max-height: 45vh; overflow: auto; border: 1px solid var(--line); }
@@ -450,9 +432,7 @@ details.audio-notice .audio-details { display: flex; gap: var(--space-3); align-
 .dropzone .dz-actions { display: flex; gap: var(--space-2); justify-content: center; flex-wrap: wrap; }
 .dropzone .dz-actions .primary { min-height: var(--btn-h-lg); padding: 0 var(--space-5); }
 .dropzone .dz-formats { margin: var(--space-2) 0 0; font-size: var(--fs-ui); color: var(--muted); }
-.sessions-empty p, .review-intro p { margin: var(--space-1) 0; }
-.review-intro { border: 1px solid var(--line); border-left: 4px solid var(--ink); border-radius: var(--radius); padding: var(--space-1) var(--space-3); margin: var(--space-1) 0; font-size: var(--fs-ui); }
-.review-intro ol { margin: var(--space-1) 0 var(--space-2); padding-left: var(--space-5); }
+.sessions-empty p { margin: var(--space-1) 0; }
 #new-client-btn { margin-top: var(--space-2); }
 /* UX round 1, ticket 07: session names. */
 .session-item { display: inline-flex; gap: var(--space-1); align-items: center; }
@@ -497,13 +477,8 @@ button.rename:hover, button.rename:focus-visible { color: var(--ink); border-col
 .note-card .export-actions, .signed-box .export-actions { gap: var(--space-1) var(--space-2); }
 
 /* Developer feedback 2026-11-29: the confirm button says what is missing. It stays
-   focusable (aria-disabled) and the list beside it names each step left. */
+   focusable (aria-disabled); a click says why and goes to the first place (Design A ticket 06). */
 button.primary[aria-disabled="true"] { background: var(--desk); border-color: var(--line); color: var(--muted); font-weight: 600; cursor: not-allowed; }
-#verify-summary { flex: 1 1 320px; }
-#verify-summary .todo-title { display: block; color: var(--attention); }
-.sign-todo { margin: var(--space-1) 0 0; padding-left: var(--space-5); }
-.sign-todo li { margin: var(--space-1) 0; }
-.sign-todo li button.link { margin-left: var(--space-1); }
 
 /* Design A, ticket 01: two button heights (DESIGN.md §11). Small in-line buttons (#numbers,
    edit, play) keep a 24 px target; the signing area uses the tall height. */
@@ -595,3 +570,23 @@ body.page-session main { container: page / inline-size; }
 @container page (min-width: 1180px) {
   .paper, .workspace { --paper-pad: 4rem; --measure: 38; --margin-w: 300px; }
 }
+
+/* ---------- Design A ticket 06: the status line (DESIGN.md §5.1, §7) ----------
+   On the session page the header and the status line stay at the top of the window, one
+   above the other, each one line high; a jump to a sentence leaves room for them. */
+body.page-session .topbar { position: sticky; top: 0; z-index: 25; height: var(--head-h); padding-top: 0; padding-bottom: 0; flex-wrap: nowrap; }
+body.page-session .page-head { flex-wrap: nowrap; }
+body.page-session .crumbs { min-width: 0; overflow: hidden; }
+body.page-session .crumbs ol { flex-wrap: nowrap; white-space: nowrap; }
+body.page-session .topbar-right { flex-wrap: nowrap; }
+html:has(> body.page-session) { scroll-padding-top: calc(var(--head-h) + var(--status-h) + var(--space-4)); }
+.status-line {
+  position: sticky; top: var(--head-h); z-index: 24; height: var(--status-h); display: flex; align-items: center;
+  justify-content: space-between; gap: var(--space-3); padding: 0 var(--space-4); background: var(--paper);
+  border-bottom: 1px solid var(--line); font-size: var(--fs-ui); white-space: nowrap;
+}
+.status-line[hidden] { display: none; }
+.status-left { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.status-text { font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.save-state { color: var(--muted); }
+.status-line kbd { font-family: inherit; color: var(--muted); margin-left: var(--space-1); }
