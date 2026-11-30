@@ -1506,5 +1506,15 @@ class DesignA17DrawerClickOutsideTest(unittest.TestCase):
         self.assertIn('"aria-keyshortcuts": "Escape", onclick: () => closeDrawer() }', JS)
 
 
+class WordmarkTest(unittest.TestCase):
+    """The 「Haven 心港」 wordmark is set like the page titles: 明體 700, both words alike."""
+
+    def test_wordmark_in_one_face_and_weight(self):
+        self.assertIn("font-family: var(--font-serif); font-weight: 700; font-size: var(--fs-section); line-height: 1.2; color: var(--brand); }", CSS)
+        self.assertIn(".brand { /* the wordmark", CSS)
+        self.assertIn(".brand .zh { color: inherit; font-weight: inherit; }", CSS)
+        self.assertIn('<div class="brand"><span lang="en">Haven</span> <span class="zh">心港</span></div>', HTML)
+
+
 if __name__ == "__main__":
     unittest.main()
