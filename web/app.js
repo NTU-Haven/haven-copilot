@@ -33,7 +33,7 @@ const STATES = {
   weak: { mark: "！", name: "來源不足" },
   unsupported: { mark: "✗", name: "找不到來源" },
   unchecked: { mark: "？", name: "尚未驗證" },
-  dirty: { mark: "✎", name: "已修改，尚未驗證" },
+  dirty: { mark: "…", name: "修改中，尚未查核" },
   confirmed: { mark: "✓", name: "已由您確認保留" },
   measure: { mark: "＃", name: "量表分數（系統填入）" },
   therapist: { mark: "✎", name: "心理師自行撰寫（無逐字稿引用）" },
@@ -926,7 +926,7 @@ async function openClient(id) {
     const open = el("button", { type: "button", title: m.session_id, disabled: !!m.missing,
       onclick: (e) => openSession(m.session_id, null, e.currentTarget) }, sessionLabel(m));
     const rename = m.missing ? null : el("button", { type: "button", class: "rename", title: "替這次會談取名", "aria-label": `替 ${sessionName(m)} 改名`,
-      onclick: (e) => renameInPlace(e.currentTarget, m, () => { open.textContent = sessionLabel(m); }) }, "✎");
+      onclick: (e) => renameInPlace(e.currentTarget, m, () => { open.textContent = sessionLabel(m); }) }, "改名");
     return el("span", { class: "session-item" }, open, rename);
   }));
   frag.querySelector(".sessions-empty").hidden = meta.length > 0 || (brief.jobs || []).length > 0;
@@ -1181,7 +1181,11 @@ function focusPending(item) {
 function goPending(step) {
   const items = pendingItems();
   if (!items.length) { focusSignArea(); return; }
-  const at = items.findIndex((i) => i.key === pendingAt);
+  // The sentence the keyboard is in counts as where the therapist is (it may have become a
+  // place only while being edited); 下一處 then leaves it, which keeps its words as a draft.
+  const row = document.activeElement && document.activeElement.closest ? document.activeElement.closest(".sentence[data-key]") : null;
+  const here = row ? items.findIndex((i) => i.kind === "sentence" && String(i.s.key) === row.dataset.key) : -1;
+  const at = here >= 0 ? here : items.findIndex((i) => i.key === pendingAt);
   const next = at < 0 ? (step > 0 ? 0 : items.length - 1) : (at + step + items.length) % items.length;
   focusPending(items[next]);
 }
@@ -1239,7 +1243,7 @@ function renderStatusLine() {
       }
     }
   }
-  const save = session.signed ? "" : verifying ? "儲存中…"
+  const save = session.signed ? "" : verifying || savingUnchecked ? "儲存中…"
     : edited ? "有修改，尚未存檔"
       : session.draft_saved_at ? `已存檔 ${session.draft_saved_at.slice(11, 16)}` : "";
   const sig = `${left}|${action ? action.textContent : ""}|${save}`;
@@ -1400,7 +1404,7 @@ function stateName(s, state) {
 // what the therapist did is a separate small line under the sentence.
 function aiTag(s) {
   if (s.source === "measure") return { mark: "＃", name: "量表分數（系統填入）", cls: "muted", tip: "由系統依量表資料填入" };
-  if (!session.signed && isDirty(s)) return { mark: "？", name: "待重新查核", cls: "muted", tip: "修改後還沒有重新查核" };
+  if (!session.signed && isDirty(s)) return { mark: "…", name: "修改中，尚未查核", cls: "muted", tip: "按「完成」後重新查核" };
   if (s.source === "therapist" && s.status === "supported") return { mark: "✎", name: "心理師自行撰寫", cls: "muted", tip: STATES.therapist.name };
   if (s.status === "supported") return { mark: "✓", name: "有來源支持", cls: "good", tip: "有來源支持：只表示逐字稿有對應內容，不代表臨床判斷正確" };
   if (s.status === "weak" && s.reason === SPEAKER_GUESSED_REASON) return { mark: "！", name: "說話者待確認", cls: "warn", tip: s.reason };
@@ -1427,8 +1431,9 @@ function humanLine(s) {
   const kept = flagged && (locked ? !!s.confirmed_by_therapist : confirmed.has(s.key));
   const basis = kept ? (locked ? s.keep_reason : keepReasons.get(s.key)) : "";
   const parts = [];
-  if (!locked && isDirty(s)) parts.push("已修改，待重新查核");
+  if (!locked && isDirty(s)) parts.push("修改中，尚未查核");
   else if (kept) parts.push(basis ? `已由您保留（依據：${basis}）` : "已由您保留");
+  else if (s.status === "supported" && (s.origin === "ai_edited" || s.origin === "human") && s.source !== "therapist") parts.push("已修改");
   if (speakerConfirmed(s)) parts.push("已確認說話者");
   return parts.length ? el("div", { class: "human-line" }, parts.join("・")) : null;
 }
@@ -1503,13 +1508,22 @@ function quoteLines(ids, max = 0, link = false, marks = []) {
 let editingKey = null;       // key of the sentence being edited, or null
 let editingBefore = "";      // its words when editing started (Esc goes back to them)
 
+// Design A ticket 08 (DESIGN.md §6.1). 修改 (or a click on the sentence) turns the sentence into
+// an edit box with 〔完成〕〔取消〕 under it (Ctrl+Enter / Esc). 完成 checks it again in place:
+// the margin says 重新查核中… and then the result, and the focus stays on the sentence. Leaving
+// the box any other way keeps the words as a draft (saved without checking), marked
+// 修改中，尚未查核, one of the places the status line counts. 取消 goes back to the words as last
+// checked. The one verb for all of it is 修改.
+let checkingKey = null;      // the sentence being checked after 完成, for the margin's 重新查核中…
+
 function startEdit(s) {
   if (!session || session.signed || s.source === "measure") return;
-  const open = editingKey != null && editingKey !== s.key ? document.querySelector(`.sentence[data-key="${editingKey}"] .txt`) : null;
+  if (editingKey === s.key) return;
+  const open = editingKey != null ? document.querySelector(`.sentence[data-key="${editingKey}"] .txt`) : null;
   if (open) open.blur(); // ends the other one the normal way
   syncFromDom();
   editingKey = s.key;
-  editingBefore = s.text;
+  editingBefore = s.verifiedText != null ? s.verifiedText : s.text;
   renderNote();
   const txt = document.querySelector(`.sentence[data-key="${s.key}"] .txt`);
   if (!txt) return;
@@ -1519,19 +1533,69 @@ function startEdit(s) {
   sel.collapseToEnd();
 }
 
-function endEdit(s, row, cancel) {
+// how: "done" (完成: check it now), "cancel" (取消: back to the checked words) or "leave"
+// (the focus went elsewhere: keep the words as a draft, unchecked).
+function endEdit(s, row, how) {
   if (editingKey !== s.key) return;
   editingKey = null;
-  const txt = row.querySelector(".txt");
-  if (cancel) {
+  syncFromDom();
+  if (how === "cancel") {
     s.text = editingBefore;
     clearTimeout(verifyTimer);
+    if (!s.text.trim() && !(s.evidence || []).length) { // a new sentence never written: it goes
+      const key = row.dataset.section;
+      sentences[key] = (sentences[key] || []).filter((x) => x.key !== s.key);
+    }
     renderNote();
+    focusSentence(s);
     return;
   }
-  txt.contentEditable = "false"; // in place: a click on another row's button must not be lost to a redraw
+  if (how === "done") {
+    if (isDirty(s)) { checkingKey = s.key; renderNote(); focusSentence(s); reverify(); }
+    else { renderNote(); focusSentence(s); }
+    return;
+  }
+  // leave: in place (a click on another row's button must not be lost to a redraw)
+  const txt = row.querySelector(".txt");
+  txt.contentEditable = "false";
+  txt.removeAttribute("role");
   row.classList.remove("editing");
-  if (isDirty(s)) scheduleVerify();
+  const bar = row.querySelector(".edit-bar");
+  if (bar) bar.remove();
+  if (isDirty(s)) { row.querySelector(".margin").replaceWith(marginCell(row.dataset.section, s, row)); saveUnchecked(); }
+  renderSummary();
+}
+
+// The sentence's words, focusable for the keyboard after an edit (DESIGN.md §6.1: the focus stays on the sentence).
+function focusSentence(s) {
+  const txt = document.querySelector(`.sentence[data-key="${s.key}"] .txt`);
+  if (!txt) return;
+  if (!txt.isContentEditable) txt.setAttribute("tabindex", "-1");
+  txt.focus({ preventScroll: true });
+}
+
+// Saves the draft as it is, without checking it (the server re-checks it at the next open).
+let savingUnchecked = false;
+async function saveUnchecked() {
+  if (!session || session.signed || session.conflict || verifying || savingUnchecked) return;
+  const my = nav, sid = session.session_id, seqAtSend = changeSeq;
+  syncFromDom();
+  savingUnchecked = true;
+  renderStatusLine();
+  try {
+    const r = await post(`/api/sessions/${encodeURIComponent(sid)}/verify`, { ...notePayload().payload, base_revision: session.revision || 0, verify: false });
+    if (my !== nav || !session || session.session_id !== sid) return;
+    session.revision = r.revision;
+    session.draft_saved_at = r.draft_saved_at;
+    if (seqAtSend === changeSeq) edited = false; // the words are kept; only their check waits
+  } catch (err) {
+    if (my !== nav) return;
+    if (err.data && err.data.conflict) { showConflict(err.message); return; }
+    showMessage(`草稿沒有存檔：${err.message}`, true);
+  } finally {
+    savingUnchecked = false;
+    if (my === nav) renderStatusLine();
+  }
 }
 
 // Design A ticket 05 (DESIGN.md §5.4, §6.2, §8). One sentence is one paragraph on the paper,
@@ -1548,6 +1612,7 @@ function sentenceRow(sectionKey, s) {
   const noteId = `note-${s.key}`;
   const row = el("div", { class: `sentence ${state} ${kind}${editing ? " editing" : ""}${s.text.trim() ? "" : " blank"}`,
     "data-key": s.key, "data-section": sectionKey });
+  const editable = !locked && s.source !== "measure";
   const margin = marginCell(sectionKey, s, row);
   const described = !!margin.querySelector(".margin-note");
   const txt = el("span", {
@@ -1557,16 +1622,23 @@ function sentenceRow(sectionKey, s) {
     "aria-describedby": described ? noteId : null,
     "data-placeholder": editing ? "（輸入句子；新句子沒有引用逐字稿，需要按「保留此句」）" : null,
     onpaste: editing ? pastePlain : null,
-    onclick: () => highlight(s.evidence),
+    // A click on a sentence opens it for 修改 (DESIGN.md §6.1); its cited lines are marked as before.
+    onclick: () => { highlight(s.evidence); if (editable && !editing) startEdit(s); },
     oninput: () => onEdit(s, row),
-    onblur: () => endEdit(s, row, false),
+    onblur: (e) => { if (!(e.relatedTarget && row.contains(e.relatedTarget))) endEdit(s, row, "leave"); },
     onkeydown: (e) => {
-      if (e.key === "Enter") { e.preventDefault(); endEdit(s, row, false); e.target.blur(); }
-      if (e.key === "Escape") { e.preventDefault(); endEdit(s, row, true); }
+      if (e.isComposing) return; // the input method's Enter picks a word
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); endEdit(s, row, "done"); }
+      else if (e.key === "Enter") e.preventDefault(); // one sentence, one line
+      if (e.key === "Escape") { e.preventDefault(); endEdit(s, row, "cancel"); }
     },
   }, s.text);
+  const bar = editing ? el("div", { class: "edit-bar" },
+    el("button", { type: "button", class: "primary", onclick: () => endEdit(s, row, "done") }, "完成"),
+    el("button", { type: "button", onclick: () => endEdit(s, row, "cancel") }, "取消"),
+    el("span", { class: "edit-keys" }, "Ctrl+Enter 完成，Esc 取消")) : null;
   row.append(
-    el("div", { class: "body" }, txt, sourceChangedNote(s)), // web/transcript_edit.js
+    el("div", { class: "body" }, txt, bar, sourceChangedNote(s)), // web/transcript_edit.js
     margin,
   );
   return row;
@@ -1612,14 +1684,19 @@ function marginCell(sectionKey, s, row) {
   const open = kind !== "normal" && state !== "dirty";
   const cell = el("div", { class: `margin ${open || state === "dirty" ? "has-note" : "pass"}`, id: `note-${s.key}` });
   const del = editable ? el("button", { type: "button", class: "del", "aria-label": "刪除這一句", title: "刪除這一句", onclick: () => removeSentence(sectionKey, s) }, "刪除") : null;
-  const pen = editable && !editing ? el("button", { type: "button", class: "pen", "aria-label": "修改這一句", title: "修改這一句", onclick: () => startEdit(s) }, "✎") : null;
+  const pen = editable && !editing ? el("button", { type: "button", class: "pen", "aria-label": "修改這一句", onclick: () => startEdit(s) }, "修改") : null;
   const demo = demoNotes(s);
   if (demo.length) cell.append(...demo.map((w) => el("div", { class: "margin-note demo", role: "note" }, w)));
-  if (!locked && state === "dirty") {
+  if (!locked && checkingKey === s.key) { // from 完成 until the check comes back
+    cell.append(el("p", { class: "checking", role: "status" }, "重新查核中…"));
+    return cell;
+  }
+  if (!locked && (state === "dirty" || s.status === "unchecked")) {
     cell.append(el("div", { class: "margin-note dirty" },
-      el("p", { class: "note-title" }, "已修改，待重新查核"),
-      el("p", { class: "note-body" }, "按 Enter 或點別處就會重新查核；Esc 放棄這次修改。"),
-      el("div", { class: "note-actions" }, del)));
+      el("p", { class: "note-title" }, "修改中，尚未查核"),
+      el("p", { class: "note-body" }, editing ? "按「完成」後重新查核；「取消」回到原本的句子。" : "這句的修改已存成草稿，還沒有查核。按「修改」再按「完成」就會查核。"),
+      editing ? null : el("div", { class: "note-actions" },
+        el("button", { type: "button", class: "fix", onclick: () => startEdit(s) }, "修改"), del)));
     return cell;
   }
   if (open) {
@@ -1676,9 +1753,7 @@ function onEdit(s, row) {
   }
   row.classList.toggle("blank", !s.text.trim());
   renderSummary();
-  // Leaving the box verifies at once; so does a pause in typing (focus and caret are kept).
-  clearTimeout(verifyTimer);
-  if (dirty) verifyTimer = setTimeout(() => reverify(), 2500);
+  clearTimeout(verifyTimer); // checked on 完成, not while typing (Design A ticket 08)
 }
 
 // Keeping never asks for a reason (DESIGN.md §6.2). A sentence with no citation may carry the
@@ -2165,7 +2240,7 @@ function renderSession(r, focusSeg) {
           if (n) n.textContent = sessionName(r);
           const here = document.getElementById("crumb-here");
           if (here) here.textContent = crumbName(r);
-        }) }, "✎"),
+        }) }, "改名"),
       `・${r.date}`),
   );
 
@@ -2341,6 +2416,7 @@ async function reverify() {
   verifying = false;
   if (btn && btn.isConnected) { btn.disabled = false; btn.removeAttribute("aria-busy"); }
   if (error) {
+    if (checkingKey != null) { checkingKey = null; renderNote(); }
     renderSummary();
     if (error.data && error.data.conflict) { showConflict(error.message); return false; }
     showMessage(`無法重新驗證：${error.message}`, true);
@@ -2356,7 +2432,8 @@ async function reverify() {
       const v = answer[i];
       if (!s || !v || s.text.trim() !== sent.texts.get(k)) return; // deleted or typed in since: stays "已修改"
       Object.assign(s, { status: v.status, support: v.support, reason: v.reason, must_confirm: v.must_confirm,
-        model_rejected: v.model_rejected, source: v.source, evidence: v.evidence, verifiedText: v.text });
+        model_rejected: v.model_rejected, source: v.source, evidence: v.evidence, verifiedText: v.text,
+        check: v.check, rule: v.rule, mismatch: v.mismatch, origin: v.origin });
       if (document.activeElement && document.activeElement.closest && document.activeElement.closest(`.sentence[data-key="${k}"]`)) return;
       s.text = v.text;
     });
@@ -2369,6 +2446,7 @@ async function reverify() {
   session.draft_saved_at = r.draft_saved_at;
   if (firstSave) renderSysInfo(); // 還原成 AI 原稿 appears in the system info once there is a saved draft
   showMessage("");
+  checkingKey = null;
   renderRiskGate();
   renderNote();
   if (verifyAgain) scheduleVerify();

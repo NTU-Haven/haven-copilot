@@ -410,7 +410,8 @@ class UxRound2SourceTest(unittest.TestCase):
         self.assertIn("不代表臨床判斷正確", JS)
         self.assertIn('if (e.key === "Escape")', row)
         self.assertIn("function humanLine(s)", JS)  # what the therapist did is apart from the AI tag
-        for words in ("已由您保留", "已修改，待重新查核", "已確認說話者"):
+        # Design A ticket 08: an edit not yet checked is 修改中，尚未查核; a checked one says 已修改.
+        for words in ("已由您保留", "修改中，尚未查核", "已修改", "已確認說話者"):
             self.assertIn(words, JS.split("function humanLine(s)")[1].split("\n}")[0], words)
         tag = JS.split("function aiTag(s)")[1].split("\n}")[0]
         self.assertNotIn("confirmed", tag)  # the AI tag never says what the therapist did
@@ -834,6 +835,51 @@ class DesignA07ActionsTest(unittest.TestCase):
         self.assertIn('"已刪除這一句"', JS)
         self.assertIn('id: "undo-delete", onclick: undoRemove }, "復原")', JS)
         self.assertIn(".note-actions .del { margin-left: auto; }", CSS)  # 刪除 at the right end
+
+
+class DesignA08EditTest(unittest.TestCase):
+    """Design A ticket 08: editing in place (DESIGN.md §6.1)."""
+
+    ROW = JS.split("function sentenceRow(")[1].split("\n}")[0]
+    END = JS.split("function endEdit(s, row, how) {")[1].split("\n}")[0]
+    CELL = JS.split("function marginCell(")[1].split("\n}")[0]
+
+    def test_edit_box_with_done_and_cancel(self):
+        for part in ('"完成"', '"取消"', "Ctrl+Enter 完成，Esc 取消", 'e.key === "Enter" && (e.ctrlKey || e.metaKey)',
+                     'endEdit(s, row, "cancel")', "if (e.isComposing) return;"):
+            self.assertIn(part, self.ROW, part)
+        self.assertIn("if (editable && !editing) startEdit(s);", self.ROW)  # a click on the sentence opens it
+
+    def test_done_checks_in_place_and_keeps_the_focus(self):
+        self.assertIn("checkingKey = s.key; renderNote(); focusSentence(s); reverify();", self.END)
+        self.assertIn('"重新查核中…"', self.CELL)
+        self.assertIn('class: "checking", role: "status"', self.CELL)  # in the margin, not a toast
+        focus = JS.split("function focusSentence(s) {")[1].split("\n}")[0]
+        self.assertIn("txt.focus(", focus)
+        self.assertIn('parts.push("已修改")', JS.split("function humanLine(s)")[1].split("\n}")[0])
+        verify = JS.split("async function reverify() {")[1].split("\nasync function ")[0]
+        self.assertIn("origin: v.origin", verify)
+        self.assertIn("checkingKey = null;", verify)
+
+    def test_leaving_keeps_a_draft_that_counts(self):
+        self.assertIn("saveUnchecked();", self.END)
+        save = JS.split("async function saveUnchecked() {")[1].split("\n}")[0]
+        self.assertIn("verify: false", save)
+        self.assertIn("showConflict(err.message)", save)  # a 409 is handled as before
+        self.assertIn('"修改中，尚未查核"', self.CELL)
+        self.assertIn('state === "dirty" || s.status === "unchecked"', self.CELL)
+        self.assertIn("return isDirty(s) || isBlocking(s);", JS)  # so 下一處 and the status line count it
+        go = JS.split("function goPending(step) {")[1].split("\n}")[0]
+        self.assertIn('closest(".sentence[data-key]")', go)  # 下一處 from the sentence being edited moves on
+        onedit = JS.split("function onEdit(s, row) {")[1].split("\n}")[0]
+        self.assertNotIn("setTimeout(() => reverify()", onedit)  # no check while typing
+
+    def test_one_verb(self):
+        edit = (REPO / "web" / "transcript_edit.js").read_text(encoding="utf-8")
+        ui = JS + HTML + edit
+        for other in ('"編輯"', '"修改內容"', '}, "✎")'):
+            self.assertNotIn(other, ui, other)
+        self.assertIn('onclick: () => editLine(s, row) }, "修改")', edit)
 
 
 class DesignA02BaselineTest(unittest.TestCase):

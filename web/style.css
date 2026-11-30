@@ -597,3 +597,14 @@ html:has(> body.page-session) { scroll-padding-top: calc(var(--head-h) + var(--s
 .status-text { font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
 .save-state { color: var(--muted); }
 .status-line kbd { font-family: inherit; color: var(--muted); margin-left: var(--space-1); }
+
+/* ---------- Design A ticket 08: editing in place (DESIGN.md §6.1) ---------- */
+.edit-bar { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-2); font-size: var(--fs-ui); }
+.edit-bar .edit-keys { color: var(--muted); }
+.margin .checking { margin: 0; color: var(--muted); }
+/* The quiet 修改 of a passed sentence shows on hover or focus; it stays reachable with Tab. */
+.margin .pass-line button.pen { opacity: 0; }
+.sentence:hover .margin .pass-line button.pen, .sentence:focus-within .margin .pass-line button.pen { opacity: 1; }
+.sentence .txt:not([contenteditable="false"]) { cursor: text; }
+.sentence:not(.editing) .txt { cursor: pointer; }
+.locked .sentence .txt { cursor: default; }

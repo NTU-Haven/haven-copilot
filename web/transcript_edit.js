@@ -14,7 +14,7 @@ function decorateTranscript(r) {
     if (s.asr_text != null && s.asr_text !== s.text) {
       said.append(" ", el("span", { class: "seg-edited", title: `原始語音辨識：${s.asr_text}` }, "已修改"));
     }
-    said.append(" ", el("button", { type: "button", class: "seg-edit", "aria-label": `修改 #${s.id} 的文字`, onclick: () => editLine(s, row) }, "編輯"));
+    said.append(" ", el("button", { type: "button", class: "seg-edit", "aria-label": `修改 #${s.id} 的文字`, onclick: () => editLine(s, row) }, "修改"));
     if (s.speaker_source === "confirmed") confirmedSpeakerPick(s, row);
   }
   reviewBanner(r);
