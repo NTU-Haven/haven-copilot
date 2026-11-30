@@ -639,13 +639,15 @@ document.addEventListener("click", (e) => {
 // and from any #number, scrolled to that line and marked. Esc or the close button shuts
 // it and gives the focus back to what opened it. At 1440 px and wider it can be pinned:
 // it becomes a column and the note moves left instead of being covered. Pinning is kept
-// for this browser tab (sessionStorage) and offered only at that width (CSS).
+// for this browser tab (sessionStorage) and offered only at that width (CSS). A drawer that
+// covers the page (not pinned) also closes on a click outside it (Design A ticket 17).
 
 let drawerOpen = false;
 let drawerSid = null;        // the session the drawer was open for (a redraw keeps it open)
 let drawerTrigger = null;    // what opened it: the focus goes back there on close
 let drawerPinned = (() => { try { return sessionStorage.getItem("haven.drawerPinned") === "1"; } catch (err) { return false; } })();
 const PIN_WIDTH = matchMedia("(min-width: 1440px)");
+let drawerUses = 0;          // counts clicks that used the drawer (opened it, or a #number marked lines in it)
 
 function pinnedNow() {
   return drawerPinned && PIN_WIDTH.matches;
@@ -667,6 +669,7 @@ function openDrawer(trigger, focus = true) {
   const drawer = document.getElementById("transcript");
   if (!drawer) return;
   if (trigger && !drawer.contains(trigger)) drawerTrigger = trigger;
+  drawerUses++;
   setDrawer(true);
   if (focus && !pinnedNow()) {
     const lines = drawer.querySelector(".transcript-lines");
@@ -674,11 +677,13 @@ function openDrawer(trigger, focus = true) {
   }
 }
 
-function closeDrawer() {
+// returnFocus false: a click elsewhere closed it, and the focus goes where that click puts it.
+function closeDrawer(returnFocus = true) {
   const inside = document.getElementById("transcript")?.contains(document.activeElement);
   setDrawer(false);
   const back = drawerTrigger && drawerTrigger.isConnected ? drawerTrigger : document.getElementById("transcript-btn");
   drawerTrigger = null;
+  if (!returnFocus) return;
   if (back && (inside || document.activeElement === document.body || document.activeElement === back)) back.focus({ preventScroll: true });
 }
 
@@ -693,6 +698,23 @@ function showSegments(ids, trigger) {
   openDrawer(trigger, !!trigger);
   highlight(ids);
 }
+
+// A click outside a drawer that covers the page closes it (Design A ticket 17), unless that click
+// used the drawer: a #number, 在逐字稿中查看 or 見頂端說話者確認 opens it or marks lines in it, and
+// 〔逐字稿〕 toggles it itself. The press decides (a drag that ends outside is not a click outside);
+// a pinned column stays, a modal dialog's clicks are its own, and the keyboard closes with Esc.
+let outsidePress = null;
+document.addEventListener("pointerdown", (e) => {
+  const drawer = document.getElementById("transcript");
+  outsidePress = drawerOpen && !pinnedNow() && e.button === 0 && drawer && !drawer.contains(e.target)
+    && !document.querySelector("dialog[open]") ? { uses: drawerUses } : null;
+}, true);
+document.addEventListener("click", (e) => {
+  const press = outsidePress;
+  outsidePress = null;
+  if (!press || !drawerOpen || pinnedNow() || drawerUses !== press.uses) return;
+  closeDrawer(false);
+});
 
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || e.defaultPrevented || !drawerOpen || document.querySelector("dialog[open]")) return;
@@ -1633,7 +1655,7 @@ function citationPeek(row, ids, btn) {
   if (open && open.getAttribute("data-ids") === ids.join(",")) { showSegments(ids, btn); return; }
   if (open) open.remove();
   row.querySelectorAll("button.ev").forEach((b) => b.setAttribute("aria-expanded", "false"));
-  if (drawerOpen) highlight(ids);
+  if (drawerOpen) { drawerUses++; highlight(ids); } // a #number marks its lines in the open drawer: it stays
   btn.setAttribute("aria-expanded", "true");
   row.querySelector(".margin").append(el("div", { class: "ev-peek", "data-ids": ids.join(","), role: "group", "aria-label": `引用的逐字稿 ${rangeLabel(ids)}` },
     quoteLines(ids),
@@ -2486,7 +2508,7 @@ function renderSession(r, focusSeg) {
       el("h2", { id: "drawer-title" }, "逐字稿", r.input_mode === "recap" ? el("span", { class: "recap-tag" }, " 會後口述紀錄") : null),
       el("button", { type: "button", class: "drawer-pin", id: "drawer-pin", "aria-pressed": String(drawerPinned),
         title: "釘住：逐字稿留在右側，紀錄往左移（視窗 1440 px 以上）", onclick: togglePin }, "釘住"),
-      el("button", { type: "button", class: "drawer-close", "aria-label": "關閉逐字稿（Esc）", title: "關閉逐字稿（Esc）", "aria-keyshortcuts": "Escape", onclick: closeDrawer }, "✕")),
+      el("button", { type: "button", class: "drawer-close", "aria-label": "關閉逐字稿（Esc）", title: "關閉逐字稿（Esc）", "aria-keyshortcuts": "Escape", onclick: () => closeDrawer() }, "✕")),
     r.input_mode === "recap" ? el("p", { class: "muted" }, "會後口述：只有心理師一人的聲音，不需要確認說話者。") : null,
     unconfirmed.length ? el("div", { class: "speaker-bar" },
       el("span", {}, `${unconfirmed.length} 段的說話者是推測的。請對照錄音逐段更正，再按「全部確認」；確認後${r.risk ? "風險判讀和" : ""}查核會重算。`)) : null,

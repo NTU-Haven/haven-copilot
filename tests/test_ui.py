@@ -678,12 +678,13 @@ class DesignA04DrawerTest(unittest.TestCase):
         self.assertIn("if (focusSeg) showSegments([focusSeg], null);", self.SESSION)
 
     def test_esc_and_close_give_the_focus_back(self):
-        close = JS.split("function closeDrawer() {")[1].split("\n}")[0]
+        # ticket 17: closeDrawer(returnFocus = true); only a click outside passes false
+        close = JS.split("function closeDrawer(returnFocus = true) {")[1].split("\n}")[0]
         self.assertIn("drawerTrigger && drawerTrigger.isConnected ? drawerTrigger : document.getElementById(\"transcript-btn\")", close)
         self.assertIn("back.focus(", close)
         esc = JS.split("document.addEventListener(\"keydown\", (e) => {\n  if (e.key !== \"Escape\" || e.defaultPrevented || !drawerOpen")[1].split("\n});")[0]
         self.assertIn("closeDrawer();", esc)
-        self.assertIn('document.querySelector("dialog[open]")', JS.split("|| !drawerOpen")[1].split("\n")[0])  # a dialog's Esc is its own
+        self.assertIn('document.querySelector("dialog[open]")', esc.split("\n")[0] + JS.split('e.defaultPrevented || !drawerOpen')[1].split("\n")[0])  # a dialog's Esc is its own
         more = JS.split("function moreOpen(open) {")[1].split("\nfunction ")[0]
         self.assertIn("e.preventDefault(); // handled", more)  # Esc in 更多 does not also close the drawer
         # Design A ticket 16: the icon-only ✕ says the same to the eye (title) and the screen reader.
@@ -1479,6 +1480,30 @@ class DesignA16PassTest(unittest.TestCase):
         render = JS.split("function renderNote() {")[1].split("\n}")[0]
         self.assertIn('document.activeElement.closest("[id]")', render)
         self.assertIn("if (again) again.focus({ preventScroll: true });", render)
+
+
+class DesignA17DrawerClickOutsideTest(unittest.TestCase):
+    """Design A ticket 17: a click outside the covering transcript drawer closes it."""
+
+    def test_a_click_outside_closes_a_drawer_that_covers_the_page(self):
+        press = JS.split('document.addEventListener("pointerdown", (e) => {')[1].split("}, true);")[0]
+        self.assertIn("drawerOpen && !pinnedNow() && e.button === 0 && drawer && !drawer.contains(e.target)", press)
+        self.assertIn('!document.querySelector("dialog[open]")', press)
+        click = JS.split('document.addEventListener("click", (e) => {\n  const press = outsidePress;')[1].split("\n});")[0]
+        self.assertIn("if (!press || !drawerOpen || pinnedNow() || drawerUses !== press.uses) return;", click)
+        self.assertIn("closeDrawer(false);", click)  # the focus stays where the click put it
+
+    def test_a_click_that_uses_the_drawer_keeps_it(self):
+        opener = JS.split("function openDrawer(")[1].split("\n}")[0]
+        self.assertIn("drawerUses++;", opener)
+        self.assertIn("if (drawerOpen) { drawerUses++; highlight(ids); }", JS)  # a #number with the drawer open
+        # a sentence's own click marks its lines too, but it is a click on the paper: the drawer closes
+        self.assertNotIn("drawerUses", JS.split("function highlight(")[1].split("\n}")[0])
+        close = JS.split("function closeDrawer(returnFocus = true) {")[1].split("\n}")[0]
+        self.assertIn("if (!returnFocus) return;", close)
+        # the header button and ✕ still close it the old way, giving the focus back
+        self.assertIn("onclick: (e) => (drawerOpen ? closeDrawer() : openDrawer(e.currentTarget))", JS)
+        self.assertIn('"aria-keyshortcuts": "Escape", onclick: () => closeDrawer() }', JS)
 
 
 if __name__ == "__main__":
