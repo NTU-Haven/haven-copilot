@@ -170,10 +170,16 @@ async function busy(btn, label, fn) {
   }
 }
 
+// Smooth scrolling only for 下一處 and the jumps the therapist asks for, and none with reduced
+// motion (DESIGN.md §12, Design A ticket 16).
+function scrollMotion() {
+  return matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+}
+
 function loading(text) {
   const t0 = Date.now();
   const secs = el("span", {}, "");
-  const box = el("div", { class: "empty loading", role: "status" }, el("span", { class: "spinner", "aria-hidden": "true" }), text, secs);
+  const box = el("div", { class: "empty loading", role: "status" }, text, secs); // no loading animation (DESIGN.md §12)
   const tick = setInterval(() => {
     if (!box.isConnected) return clearInterval(tick);
     secs.textContent = `（已 ${Math.round((Date.now() - t0) / 1000)} 秒）`;
@@ -1199,7 +1205,7 @@ function highlight(ids, scroll = true) {
     seg.classList.add("hl");
     if (i === 0 && scroll && box) {
       const top = seg.offsetTop - box.offsetTop - box.clientHeight / 2 + seg.clientHeight / 2;
-      box.scrollTo({ top: Math.max(0, top), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      box.scrollTo({ top: Math.max(0, top), behavior: scrollMotion() });
     }
   });
 }
@@ -1299,6 +1305,9 @@ function guessedSegments() {
 }
 
 let pendingAt = null;        // the key of the item the therapist is at (第 N 處), or null
+// A save that failed (or a conflict): said in the status line's save place until a save works,
+// with the way to retry (DESIGN.md §12, Design A ticket 16). { text, label, run } or null.
+let saveProblem = null;
 
 function focusPending(item) {
   pendingAt = item.key;
@@ -1345,7 +1354,7 @@ function goPending(step) {
 function focusSignArea() {
   const area = document.getElementById("sign-area");
   if (!area) return;
-  area.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  area.scrollIntoView({ block: "start", behavior: scrollMotion() });
   const form = document.getElementById("sign-form");
   // the first thing left to do there: the name (without accounts), the statement, then the button
   const target = form && (!form.signed_by.readOnly && !form.signed_by.value.trim() ? form.signed_by
@@ -1399,15 +1408,20 @@ function renderStatusLine() {
       }
     }
   }
+  const problem = !session.signed && saveProblem && !verifying && !savingUnchecked ? saveProblem : null;
   const save = session.signed ? "" : verifying || savingUnchecked ? "儲存中…"
-    : edited ? "有修改，尚未存檔"
-      : session.draft_saved_at ? `已存檔 ${session.draft_saved_at.slice(11, 16)}` : "";
-  const sig = `${left}|${action ? action.textContent : ""}|${save}`;
+    : problem ? problem.text
+      : edited ? "有修改，尚未存檔"
+        : session.draft_saved_at ? `已存檔 ${session.draft_saved_at.slice(11, 16)}` : "";
+  const sig = `${left}|${action ? action.textContent : ""}|${save}|${problem ? problem.label : ""}`;
   if (bar.getAttribute("data-sig") === sig) return; // redrawn only when it changes: keeps focus on 下一處
   const focused = document.activeElement && document.activeElement.id === "next-pending";
   bar.setAttribute("data-sig", sig);
   put(bar, el("span", { class: "status-left" }, el("span", { class: "status-text" }, left), action),
-    el("span", { class: "save-state" }, save));
+    problem
+      ? el("span", { class: "save-state problem", role: "alert" }, el("span", {}, save),
+        el("button", { type: "button", id: "save-retry", onclick: problem.run }, problem.label))
+      : el("span", { class: "save-state" }, save));
   if (focused) { const b = document.getElementById("next-pending"); if (b) b.focus({ preventScroll: true }); }
 }
 
@@ -1505,7 +1519,7 @@ function signTodo() {
 function focusFirst(selector) {
   const target = document.querySelector(selector);
   if (!target) return;
-  target.scrollIntoView({ block: "center", behavior: "smooth" });
+  target.scrollIntoView({ block: "center", behavior: scrollMotion() });
   target.focus({ preventScroll: true });
 }
 
@@ -1744,11 +1758,12 @@ async function saveUnchecked() {
     if (my !== nav || !session || session.session_id !== sid) return;
     session.revision = r.revision;
     session.draft_saved_at = r.draft_saved_at;
+    saveProblem = null;
     if (seqAtSend === changeSeq) edited = false; // the words are kept; only their check waits
   } catch (err) {
     if (my !== nav) return;
     if (err.data && err.data.conflict) { showConflict(err.message); return; }
-    showMessage(`草稿沒有存檔：${err.message}`, true);
+    saveProblem = { text: `草稿沒有存檔：${err.message}`, label: "重試", run: () => saveUnchecked() };
   } finally {
     savingUnchecked = false;
     if (my === nav) renderStatusLine();
@@ -2047,6 +2062,11 @@ function renderNote() {
   const offset = active ? caretOffset(active.querySelector(".txt")) : null;
   const onText = !!(active && document.activeElement.classList.contains("txt")); // put there by 下一處 or 復原
   const onUndo = document.activeElement && document.activeElement.id === "undo-delete";
+  // A button in a row with an id of its own (表態, the speakers' note): found again by its row and
+  // its words, so a redraw after a save does not drop the keyboard (Design A ticket 16).
+  const idRow = !active && document.activeElement && box.contains(document.activeElement) && document.activeElement.tagName === "BUTTON"
+    ? document.activeElement.closest("[id]") : null;
+  const keepButton = idRow && idRow !== box ? { id: idRow.id, text: document.activeElement.textContent } : null;
   const locked = !!session.signed;
   box.replaceChildren(
     speakerNoteRow() || "",
@@ -2075,6 +2095,11 @@ function renderNote() {
     }
   }
   if (onUndo) { const undo = document.getElementById("undo-delete"); if (undo) undo.focus({ preventScroll: true }); }
+  if (keepButton) {
+    const row = document.getElementById(keepButton.id);
+    const again = row && [...row.querySelectorAll("button")].find((b) => b.textContent === keepButton.text);
+    if (again) again.focus({ preventScroll: true });
+  }
   renderSummary();
 }
 
@@ -2434,6 +2459,7 @@ function renderSession(r, focusSeg) {
   renderSysInfo();
   currentClient = r.client_id;
   markActive(r.client_id);
+  saveProblem = null;
   confirmed.clear(); // confirmations belong to one note
   keepReasons.clear();
   attested.clear();
@@ -2460,7 +2486,7 @@ function renderSession(r, focusSeg) {
       el("h2", { id: "drawer-title" }, "逐字稿", r.input_mode === "recap" ? el("span", { class: "recap-tag" }, " 會後口述紀錄") : null),
       el("button", { type: "button", class: "drawer-pin", id: "drawer-pin", "aria-pressed": String(drawerPinned),
         title: "釘住：逐字稿留在右側，紀錄往左移（視窗 1440 px 以上）", onclick: togglePin }, "釘住"),
-      el("button", { type: "button", class: "drawer-close", "aria-label": "關閉逐字稿", title: "關閉逐字稿（Esc）", onclick: closeDrawer }, "✕")),
+      el("button", { type: "button", class: "drawer-close", "aria-label": "關閉逐字稿（Esc）", title: "關閉逐字稿（Esc）", "aria-keyshortcuts": "Escape", onclick: closeDrawer }, "✕")),
     r.input_mode === "recap" ? el("p", { class: "muted" }, "會後口述：只有心理師一人的聲音，不需要確認說話者。") : null,
     unconfirmed.length ? el("div", { class: "speaker-bar" },
       el("span", {}, `${unconfirmed.length} 段的說話者是推測的。請對照錄音逐段更正，再按「全部確認」；確認後${r.risk ? "風險判讀和" : ""}查核會重算。`)) : null,
@@ -2606,7 +2632,8 @@ function showConflict(text) {
     box.replaceChildren(el("div", { class: "conflict problem" }, text,
       el("button", { type: "button", onclick: () => { edited = false; openSession(sid); } }, "重新載入（這個畫面還沒存的修改會捨棄）")));
   }
-  toast(text);
+  saveProblem = { text, label: "重新載入", run: () => { edited = false; openSession(sid); } };
+  renderStatusLine(); // in the status line's place until resolved, not a pop-up (DESIGN.md §12)
 }
 
 function showMessage(text, bad) {
@@ -2700,11 +2727,13 @@ async function reverify() {
     if (checkingKey != null) { checkingKey = null; renderNote(); }
     renderSummary();
     if (error.data && error.data.conflict) { showConflict(error.message); return false; }
-    showMessage(`無法重新驗證：${error.message}`, true);
+    saveProblem = { text: `沒有存檔：${error.message}`, label: "重試", run: () => reverify() };
+    renderStatusLine();
     if (error.status === 409) openSession(sid); // signed elsewhere: show the record
     return false;
   }
   session.revision = r.revision;
+  saveProblem = null; // saved: the failure line goes
   syncFromDom();
   for (const [key, keys] of Object.entries(sent.keys)) {
     const answer = (r.note.sections[key] || []);
@@ -2778,7 +2807,7 @@ function goToSection(key) {
   return el("button", { type: "button", class: "go", onclick: () => {
     const sec = document.querySelector(`.note-section[data-key="${key}"]`);
     if (!sec) return;
-    sec.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    sec.scrollIntoView({ block: "start", behavior: scrollMotion() });
     const target = sec.querySelector(".attest-row button, .txt") || sec.querySelector("h4");
     if (target && !target.matches("button, [contenteditable]")) target.setAttribute("tabindex", "-1");
     if (target) target.focus({ preventScroll: true });

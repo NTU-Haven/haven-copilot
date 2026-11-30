@@ -686,7 +686,8 @@ class DesignA04DrawerTest(unittest.TestCase):
         self.assertIn('document.querySelector("dialog[open]")', JS.split("|| !drawerOpen")[1].split("\n")[0])  # a dialog's Esc is its own
         more = JS.split("function moreOpen(open) {")[1].split("\nfunction ")[0]
         self.assertIn("e.preventDefault(); // handled", more)  # Esc in 更多 does not also close the drawer
-        self.assertIn('el("button", { type: "button", class: "drawer-close", "aria-label": "關閉逐字稿"', self.SESSION)
+        # Design A ticket 16: the icon-only ✕ says the same to the eye (title) and the screen reader.
+        self.assertIn('el("button", { type: "button", class: "drawer-close", "aria-label": "關閉逐字稿（Esc）", title: "關閉逐字稿（Esc）", "aria-keyshortcuts": "Escape"', self.SESSION)
         # Esc while editing a sentence or a transcript line is theirs (they prevent the default)
         edit = (REPO / "web" / "transcript_edit.js").read_text(encoding="utf-8")
         self.assertIn('if (e.key === "Escape") { e.preventDefault(); put(said, kept); }', edit)
@@ -1410,6 +1411,74 @@ class DesignA15DarkModeTest(unittest.TestCase):
         self.assertIn('<button type="button" id="theme-btn" aria-pressed="false" hidden', HTML)
         for sel in (':root:not([data-theme="light"]) {', ':root:not([data-theme="light"]) .paper {'):
             self.assertIn(sel, CSS)
+
+
+class DesignA16PassTest(unittest.TestCase):
+    """Design A ticket 16: keyboard, accessibility and motion (DESIGN.md §6.7, §11, §12)."""
+
+    WEB_JS = "\n".join((REPO / "web" / n).read_text(encoding="utf-8") for n in
+                        ("app.js", "templates.js", "transcript_edit.js", "jobs.js", "audio.js", "playback.js", "export.js", "recap.js", "regenerate.js", "theme.js"))
+
+    def test_reduced_motion_stops_everything_and_there_is_no_loading_animation(self):
+        self.assertIn("@media (prefers-reduced-motion: reduce) {\n  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }", CSS)
+        self.assertNotIn("@keyframes", CSS)  # no spinner, no loading animation
+        self.assertNotIn("spinner", JS)
+        # the only moving parts: the drawer's 200 ms slide and the first quoted line's fade
+        self.assertEqual(sorted(set(re.findall(r"transition: ([a-z-]+) \d+ms", CSS))), ["opacity", "transform"])
+        # every smooth scroll asks first
+        self.assertIn('return matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";', JS)
+        for line in self.WEB_JS.splitlines():
+            if '"smooth"' in line:
+                self.assertTrue("reduced-motion" in line or "smooth ?" in line, line.strip())
+
+    def test_targets_are_24_px(self):
+        self.assertIn("input[type=checkbox], input[type=radio] { width: max(24px, 1.25rem); height: max(24px, 1.25rem);", CSS)
+        self.assertIn("--btn-h: 2.25rem;", CSS)
+        self.assertRegex(CSS, r"\nbutton \{[^}]*min-height: var\(--btn-h\)")
+
+    def test_focus_ring_is_two_pixels_of_ink(self):
+        self.assertIn(":focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }", CSS)
+        # outline: none twice: the sentence, which draws the same ring as a box-shadow, and the page's
+        # h1, which only the page focuses (tabindex -1) when it opens; it is not in the Tab order
+        self.assertEqual(CSS.count("outline: none"), 2)
+        self.assertIn(".card-head h1:focus, .session-head h1:focus { outline: none; }", CSS)
+        self.assertIn(".sentence .txt:focus, .sentence.editing .txt { background: var(--paper); box-shadow: 0 0 0 2px var(--ink); }", CSS)
+
+    def test_icon_only_buttons_say_the_same_to_eye_and_ear(self):
+        icons = re.findall(r'(el\("button", \{[^}]*\}), "([^"\w]{1,2})"\)', self.WEB_JS)
+        self.assertTrue(icons)  # the drawer's ✕ at least
+        for attrs, text in icons:
+            label = re.search(r'"aria-label": "([^"]+)"', attrs)
+            title = re.search(r'title: "([^"]+)"', attrs)
+            self.assertTrue(label and title, text)
+            self.assertEqual(label.group(1), title.group(1), text)
+
+    def test_landmarks_and_one_h1(self):
+        self.assertIn('<header class="topbar">', HTML)
+        self.assertIn('<main id="main">', HTML)
+        self.assertIn('el("section", { class: "transcript drawer", id: "transcript", "aria-labelledby": "drawer-title" }', JS)  # a named region
+        self.assertEqual(len(re.findall(r'el\("h1"', JS.split("function toSignCard(")[1].split("\n}")[0])), 1)
+        self.assertEqual(HTML.split('<template id="tpl-client">')[1].split("</template>")[0].count("<h1"), 1)
+        render = JS.split("function renderSession(")[1].split("\nasync function ")[0]
+        self.assertEqual(render.count('el("h1"'), 1)
+
+    def test_save_failures_stay_in_the_status_line_with_a_retry(self):
+        line = JS.split("function renderStatusLine() {")[1].split("\n}")[0]
+        self.assertIn('el("button", { type: "button", id: "save-retry", onclick: problem.run }, problem.label)', line)
+        self.assertIn('class: "save-state problem", role: "alert"', line)
+        verify = JS.split("async function reverify() {")[1].split("\n}")[0]
+        self.assertIn('saveProblem = { text: `沒有存檔：${error.message}`, label: "重試", run: () => reverify() };', verify)
+        self.assertIn("saveProblem = null; // saved: the failure line goes", verify)
+        unchecked = JS.split("async function saveUnchecked() {")[1].split("\n}")[0]
+        self.assertIn("saveProblem = { text: `草稿沒有存檔：", unchecked)
+        conflict = JS.split("function showConflict(text) {")[1].split("\n}")[0]
+        self.assertNotIn("toast(", conflict)  # not a pop-up
+        self.assertIn('label: "重新載入"', conflict)
+
+    def test_a_redraw_after_a_save_keeps_the_keyboard(self):
+        render = JS.split("function renderNote() {")[1].split("\n}")[0]
+        self.assertIn('document.activeElement.closest("[id]")', render)
+        self.assertIn("if (again) again.focus({ preventScroll: true });", render)
 
 
 if __name__ == "__main__":

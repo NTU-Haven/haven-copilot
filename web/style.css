@@ -210,12 +210,7 @@ body.page-session .layout { grid-template-columns: minmax(0, 1fr); }
 .sim-note { font-size: var(--fs-ui); color: var(--muted); margin-top: var(--space-5); }
 main { padding: var(--space-4); min-width: 0; }
 .empty { color: var(--muted); padding: var(--space-6); text-align: center; }
-.spinner {
-  display: inline-block; width: 1em; height: 1em; margin-right: var(--space-2); vertical-align: -0.15em;
-  border: 2px solid var(--line); border-top-color: var(--ink); border-radius: 50%; animation: spin 1s linear infinite;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
 .card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-paper); padding: var(--space-4) var(--space-4); margin-bottom: var(--space-4); }
 .card h3 { margin: 0 0 var(--space-2); }
 .card-head { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-3); }
@@ -722,3 +717,11 @@ html:has(> body.page-session) { scroll-padding-top: calc(var(--head-h) + var(--s
 /* Design A ticket 15: 投影用淺色 — shown only while the system is dark (web/theme.js). */
 #theme-btn[hidden] { display: none; }
 #theme-btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+
+/* Design A ticket 16 (DESIGN.md §11, §12). Checkboxes and radios are 24 px targets; a save that
+   failed stays in the status line with its retry; with reduced motion nothing moves at all. */
+input[type=checkbox], input[type=radio] { width: max(24px, 1.25rem); height: max(24px, 1.25rem); margin: 0 var(--space-1) 0 0; vertical-align: middle; accent-color: var(--ink); }
+.status-line .save-state.problem { color: var(--error); font-weight: 600; display: inline-flex; gap: var(--space-2); align-items: center; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
