@@ -212,15 +212,6 @@ function speakerName(s) {
   return name + (s.speaker_source === "model" ? "（推測）" : s.speaker_source === "confirmed" ? " ✓" : "");
 }
 
-function setStep(n) {
-  document.querySelectorAll("#stepper li").forEach((li) => {
-    const step = Number(li.dataset.step);
-    li.classList.toggle("done", step < n);
-    li.classList.toggle("current", step === n);
-    if (step === n) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
-  });
-}
-
 // Leaving a session with edits, confirmations or reasons loses them: the draft
 // lives in this page until it is signed.
 function leaveOk() {
@@ -244,6 +235,7 @@ function showLogin(note) {
   document.getElementById("main").replaceChildren();
   document.getElementById("client-list").replaceChildren();
   session = null;
+  setPage("login");
   renderSysInfo();
   edited = false;
   if (note) document.getElementById("login-note").textContent = note;
@@ -299,6 +291,7 @@ async function openAdmin(message) {
   edited = false;
   currentClient = null;
   markActive(null);
+  setPage("admin");
   const main = document.getElementById("main");
   main.replaceChildren(loading("載入帳號與個案…"));
   let data;
@@ -504,30 +497,134 @@ function renderSysInfo() {
     title: "Haven 自己的端點檢查擋下的連線次數（啟動至今）。這不是封包側錄；模型伺服器本身連到哪裡，Haven 看不到。" },
   `已拒絕的非本機連線：${s.refused_connections} 次`));
   rows.push(el("li", {}, `目前設定的模型：${engineName(s.engine)}`));
-  // The session's id and how its draft was made live here, not under the page title (UX round 2, ticket 01).
-  const differs = !!(session && !session.signed && session.engine !== s.engine);
-  if (session) {
-    rows.push(el("li", { class: "sysinfo-head" }, "這次會談"));
-    rows.push(el("li", {}, `會談編號：${session.session_id}`));
-    const label = engineLabel(session.engine), name = engineName(session.engine);
-    rows.push(el("li", {}, `這份${session.signed ? "紀錄的草稿" : "草稿"}由${label}產生${label === name ? "" : `（${name}）`}`));
-    if (differs) {
-      rows.push(el("li", { class: "bad" }, `先前產生的草稿；目前設定的引擎是${engineName(s.engine)}。`,
-        el("button", { type: "button", class: "confirm", onclick: (e) => regenerate(e.currentTarget) }, "用目前的引擎重新產生")));
-    }
-    if (!session.signed && session.draft_saved_at) {
-      rows.push(el("li", {}, el("button", { type: "button", class: "confirm", title: "修改會自動存檔；這顆按鈕捨棄修改",
-        onclick: (e) => restoreDraft(e.currentTarget) }, "還原成 AI 原稿")));
-    }
-    const t = Object.entries(session.timings_ms || {});
-    if (t.length) {
-      rows.push(el("li", { class: "timings", title: "各步驟花的時間。「載入逐字稿」是讀取已存的逐字稿，不是語音轉寫的時間。" },
-        t.map(([k, v]) => el("span", {}, `${AGENT_NAMES[k] || k} ${v >= 1000 ? `${(v / 1000).toFixed(1)} 秒` : `${v} 毫秒`}`))));
-    }
-  }
   box.replaceChildren(el("details", { class: `sysinfo${ok ? "" : " warn"}`, open: open && open.open },
-    el("summary", { title: "點開看系統資訊" }, !ok ? "本機處理 ⚠ 請點開查看" : differs ? "本機處理 ✓・草稿引擎已變更" : "本機處理 ✓"),
+    el("summary", { title: "點開看系統資訊" }, !ok ? "本機處理 ⚠ 請點開查看" : "本機處理 ✓"),
     el("ul", { class: "sysinfo-list" }, rows)));
+  renderSessionInfo();
+}
+
+// The session's id, how its draft was made and the step timings, in the 更多 menu
+// (Design A ticket 03; before that, the header's system info).
+function renderSessionInfo() {
+  const box = document.getElementById("session-info");
+  if (!box || !session) return;
+  const s = serverStatus;
+  const rows = [el("li", {}, `會談編號：${session.session_id}`)];
+  const label = engineLabel(session.engine), name = engineName(session.engine);
+  rows.push(el("li", {}, `這份${session.signed ? "紀錄的草稿" : "草稿"}由${label}產生${label === name ? "" : `（${name}）`}`));
+  if (s && !session.signed && session.engine !== s.engine) {
+    rows.push(el("li", { class: "bad" }, `先前產生的草稿；目前設定的引擎是${engineName(s.engine)}。`,
+      el("button", { type: "button", class: "confirm", onclick: (e) => regenerate(e.currentTarget) }, "用目前的引擎重新產生")));
+  }
+  if (!session.signed && session.draft_saved_at) {
+    rows.push(el("li", {}, el("button", { type: "button", class: "confirm", title: "修改會自動存檔；這顆按鈕捨棄修改",
+      onclick: (e) => restoreDraft(e.currentTarget) }, "還原成 AI 原稿")));
+  }
+  const t = Object.entries(session.timings_ms || {});
+  if (t.length) {
+    rows.push(el("li", { class: "timings", title: "各步驟花的時間。「載入逐字稿」是讀取已存的逐字稿，不是語音轉寫的時間。" },
+      t.map(([k, v]) => el("span", {}, `${AGENT_NAMES[k] || k} ${v >= 1000 ? `${(v / 1000).toFixed(1)} 秒` : `${v} 毫秒`}`))));
+  }
+  put(box, rows);
+}
+
+// ---------- page header (Design A ticket 03) ----------
+// The session page has no client sidebar (DESIGN.md §4.2). Its header says where the
+// therapist is (a breadcrumb back to the client list and the client), whether the data is
+// simulated, and holds 逐字稿 and the 更多 menu of low-frequency tools (§5.1). Other pages
+// keep the sidebar and an empty header.
+
+function setPage(kind) {
+  document.body.classList.toggle("page-session", kind === "session");
+  if (kind !== "session") { moreOpen(false); put(document.getElementById("page-head")); }
+}
+
+function crumbName(r) {
+  return r.title || `第 ${r.session_no} 次會談`;
+}
+
+// 模擬 is an ink outline, 真實 solid ink with its words (DESIGN.md §10.1); never red.
+function caseTag(r) {
+  const real = r.simulated === false;
+  return el("span", { class: `case-tag${real ? " real" : ""}` }, real ? "真實個案資料" : "模擬會談");
+}
+
+// A link that the page follows itself, so a modifier-click still opens a new tab.
+function navLink(label, href, go) {
+  return el("a", { href, class: "crumb", onclick: (e) => {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (leaveOk()) go();
+  } }, label);
+}
+
+function renderPageHead(r) {
+  const locked = !!r.signed;
+  const panel = el("div", { class: "more-panel", id: "more-panel", hidden: true, role: "group", "aria-label": "更多工具" },
+    locked ? null : el("section", { class: "more-sec" }, el("h2", {}, "紀錄模板"), templatePicker(r)),
+    el("section", { class: "more-sec check-details" }, el("h2", {}, "查核明細"),
+      el("ul", { id: "check-detail-list" }),
+      el("div", { id: "versions-box" })),
+    el("section", { class: "more-sec" }, el("h2", {}, "引擎與耗時"), el("ul", { class: "session-info", id: "session-info" })));
+  put(document.getElementById("page-head"),
+    el("nav", { class: "crumbs", "aria-label": "目前位置" },
+      el("ol", {},
+        el("li", {}, navLink("個案", "?home=1", showHome)),
+        el("li", {}, navLink(r.client_alias || r.client_id, `?client=${encodeURIComponent(r.client_id)}`, () => openClient(r.client_id))),
+        el("li", { "aria-current": "page" }, el("span", { id: "crumb-here" }, crumbName(r))))),
+    caseTag(r),
+    el("div", { class: "head-tools" },
+      el("button", { type: "button", id: "transcript-btn", "aria-controls": "transcript", onclick: showTranscript }, "逐字稿"),
+      el("div", { class: "more" },
+        el("button", { type: "button", id: "more-btn", "aria-expanded": "false", "aria-controls": "more-panel",
+          onclick: () => moreOpen(document.getElementById("more-panel").hidden) }, "更多 ", el("span", { "aria-hidden": "true" }, "▾")),
+        panel)));
+  renderSessionInfo();
+}
+
+// 更多 is a disclosure: the button opens and closes it (Enter or Space), Esc closes it and
+// gives the focus back to the button, a click elsewhere closes it. It holds form controls
+// (the template select), so it is not an ARIA menu of menuitems.
+function moreOpen(open) {
+  const btn = document.getElementById("more-btn"), panel = document.getElementById("more-panel");
+  if (!btn || !panel) return;
+  panel.hidden = !open;
+  btn.setAttribute("aria-expanded", String(!!open));
+}
+document.addEventListener("keydown", (e) => {
+  const panel = document.getElementById("more-panel");
+  if (e.key !== "Escape" || !panel || panel.hidden || document.querySelector("dialog[open]")) return;
+  moreOpen(false);
+  document.getElementById("more-btn").focus();
+});
+document.addEventListener("click", (e) => {
+  const box = document.querySelector(".head-tools .more");
+  if (box && !box.contains(e.target) && !e.target.closest("dialog")) moreOpen(false);
+});
+
+// The transcript is still a column (the drawer is Design A ticket 04): the button brings it into view.
+function showTranscript() {
+  const t = document.getElementById("transcript");
+  if (!t) return;
+  const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  t.scrollIntoView({ block: "start", behavior: smooth ? "smooth" : "auto" });
+  const lines = t.querySelector(".transcript-lines");
+  if (lines) lines.focus({ preventScroll: true });
+}
+
+// The client list, with nothing opened (the breadcrumb's 個案).
+function showHome() {
+  ++nav;
+  session = null;
+  edited = false;
+  currentClient = null;
+  markActive(null);
+  setPage("home");
+  renderSysInfo();
+  setSimNote();
+  put(document.getElementById("main"), el("div", { class: "empty" }, "選擇左側個案開始。"));
+  const first = document.querySelector("#client-list button");
+  if (first) first.focus();
 }
 
 let knownClients = [];        // the client list as last loaded (for the next free id)
@@ -692,7 +789,7 @@ async function openClient(id) {
   edited = false;
   currentClient = id;
   markActive(id);
-  setStep(1);
+  setPage("client");
   const main = document.getElementById("main");
   main.replaceChildren(loading("載入個案資料…"));
   let brief;
@@ -1555,7 +1652,6 @@ function renderSummary() {
   if (!bar) return;
   if (session.signed) {
     bar.textContent = "以上是確認時的查核結果。";
-    setStep(5);
     return;
   }
   const todo = signTodo();
@@ -1579,7 +1675,6 @@ function renderSummary() {
     }
   }
   setSignButton(document.getElementById("sign-btn"));
-  setStep(todo.length ? 3 : 4);
 }
 
 // Three numbers, a proportion bar, the per-state counts behind a disclosure, and an
@@ -1652,7 +1747,7 @@ async function loadVersions(sid) {
   if (!session || session.session_id !== sid || !box.isConnected) return;
   const versions = r.versions || [];
   put(box,
-    el("h5", {}, "先前版本"),
+    el("h3", {}, "先前版本"),
     versions.length ? versions.map((v) => el("details", { class: "version" },
       el("summary", {}, `${fmtDateTime(v.superseded_at)} 被取代・${templateTitle(v.template)}・${v.sentences} 句`),
       el("div", { class: "version-body", "aria-label": "先前版本（唯讀）" },
@@ -1807,7 +1902,7 @@ function renderSession(r, focusSeg) {
   const riskSegs = new Set(r.risk ? r.risk.flags.map((f) => f.segment_id) : []); // no risk report with the clinical aids off
 
   const unconfirmed = locked ? [] : r.transcript.filter((s) => s.speaker_source === "model" || s.speaker_source === "none");
-  const transcript = el("section", { class: "card transcript", "aria-label": "逐字稿" },
+  const transcript = el("section", { class: "card transcript", id: "transcript", "aria-label": "逐字稿" },
     el("h3", {}, "逐字稿", r.input_mode === "recap" ? el("span", { class: "recap-tag" }, " 會後口述紀錄") : null),
     r.input_mode === "recap" ? el("p", { class: "muted" }, "會後口述：只有心理師一人的聲音，不需要確認說話者。") : null,
     unconfirmed.length ? el("div", { class: "speaker-bar" },
@@ -1830,12 +1925,7 @@ function renderSession(r, focusSeg) {
       el("h3", {}, locked ? "已確認的會談紀錄" : "會談紀錄草稿"),
       el("span", { class: `state-tag${locked ? " done" : ""}` }, locked ? "已確認" : "待確認")),
     el("p", { class: "draft-sub" }, locked ? "唯讀；需要更正時請新增補充紀錄。" : "AI 輔助整理，請核對內容後確認紀錄。"),
-    locked ? null : templatePicker(r),
     el("div", { class: "overview", id: "verify-counter", role: "status", "aria-live": "polite" }),
-    el("details", { class: "check-details", id: "check-details" },
-      el("summary", {}, "查看來源查核明細"),
-      el("ul", { id: "check-detail-list" }),
-      el("div", { id: "versions-box" })),
     el("div", { id: "speaker-banner", class: "speaker-banner", role: "status", hidden: true }),
     locked ? null : el("div", { id: "priority-box", class: "priority-box", role: "status", hidden: true }),
     locked ? null : el("div", { id: "filter-bar", class: "filter-bar", role: "group", "aria-label": "顯示哪些句子" }),
@@ -1855,24 +1945,26 @@ function renderSession(r, focusSeg) {
     locked ? signedBox(r) : null,
   );
 
+  // The breadcrumb and the case tag are in the header (Design A ticket 03); the page's one h1
+  // (DESIGN.md §12) is the session's title and date.
   const head = el("div", { class: "session-head" },
-    el("div", {},
-      el("button", { type: "button", class: "back", onclick: () => { if (leaveOk()) openClient(r.client_id); } }, "← 回個案"),
-      el("h1", { tabindex: "-1", id: "session-title" }, // the page's one h1 (DESIGN.md §12)
-        `${r.client_alias || r.client_id}・`, el("span", { class: "session-name" }, sessionName(r)),
-        el("button", { type: "button", class: "rename", title: "替這次會談取名", "aria-label": "替這次會談改名",
-          onclick: (e) => renameInPlace(e.currentTarget, r, () => {
-            const n = document.querySelector("#session-title .session-name");
-            if (n) n.textContent = sessionName(r);
-          }) }, "✎"),
-        `・${r.date}`,
-        el("span", { class: "sim-badge" }, r.simulated === false ? "真實個案資料" : "模擬會談")),
-    ),
+    el("h1", { tabindex: "-1", id: "session-title" },
+      el("span", { class: "session-name" }, sessionName(r)),
+      el("button", { type: "button", class: "rename", title: "替這次會談取名", "aria-label": "替這次會談改名",
+        onclick: (e) => renameInPlace(e.currentTarget, r, () => {
+          const n = document.querySelector("#session-title .session-name");
+          if (n) n.textContent = sessionName(r);
+          const here = document.getElementById("crumb-here");
+          if (here) here.textContent = crumbName(r);
+        }) }, "✎"),
+      `・${r.date}`),
   );
 
   // How the draft was made, when it matters: the model did not answer and the rule engine wrote it.
   const warnings = (r.warnings || []).length && !locked
     ? el("div", { class: "warnings", id: "warnings", role: "alert" }, r.warnings.map((w) => el("div", { "data-quote": demoQuote(w) }, w))) : null;
+  setPage("session");
+  renderPageHead(r); // before the note: the check details it fills are in the 更多 menu
   main.replaceChildren(head, warnings || "", el("div", { class: "workspace" }, transcript, notePanel));
   loadVersions(r.session_id); // the check details' 先前版本 (ticket 06)
   decorateTranscript(r); // web/transcript_edit.js: line editing, confirmed speakers, review banner
@@ -2341,7 +2433,6 @@ function signedIn() {
 start();
 
 function boot() {
-setStep(1);
 loadStatus();
 loadClients().then((clients) => {
   // ?session=C001-S04 opens a session directly (handy for demos and screenshots).
@@ -2351,6 +2442,8 @@ loadClients().then((clients) => {
     currentClient = sid.split("-")[0];
     markActive(currentClient);
     openSession(sid);
+  } else if (params.get("home") === "1") {
+    showHome();
   } else if (clients.length) {
     const wanted = params.get("client");
     openClient(clients.some((c) => c.id === wanted) ? wanted : clients[0].id);

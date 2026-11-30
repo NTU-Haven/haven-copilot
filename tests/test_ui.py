@@ -251,8 +251,12 @@ class UxRound1SourceTest(unittest.TestCase):
         self.assertIn('el("details", { class: `sysinfo', JS)
         self.assertIn("本機處理 ✓", JS)
         sysinfo = JS.split("function renderSysInfo()")[1].split("\nfunction ")[0]
-        for shown in ("模型端點", "轉寫端點", "已拒絕的非本機連線", "engineName(session.engine)", "timings_ms"):
+        for shown in ("模型端點", "轉寫端點", "已拒絕的非本機連線", "engineName(s.engine)"):
             self.assertIn(shown, sysinfo, shown)  # still reachable (AC-12: the model name)
+        # Design A ticket 03: the session's engine and timings moved to the 更多 menu.
+        info = JS.split("function renderSessionInfo()")[1].split("\nfunction ")[0]
+        for shown in ("engineName(session.engine)", "timings_ms"):
+            self.assertIn(shown, info, shown)
         self.assertIn('"AI 本機處理"', JS)
         self.assertNotIn('class: "timings"', JS.split("function renderSession(")[1].split("\nfunction ")[0])
 
@@ -310,16 +314,19 @@ class UxRound2SourceTest(unittest.TestCase):
     def test_01_slim_header(self):
         self.assertNotIn("心理師的本機 AI 紀錄助理", HTML + JS)
         self.assertNotIn('class="tagline"', HTML)
-        self.assertIn('<ol class="stepper"', HTML)  # the four steps stay
+        # Design A ticket 03: the four-step bar is gone (it ticked itself and showed false progress).
+        self.assertNotIn("stepper", HTML + JS + CSS)
+        self.assertNotIn("setStep", JS)
         head = JS.split("function renderSession(")[1].split("\nfunction ")[0].split('const head = el("div", { class: "session-head" },')[1].split("  );")[0]
         self.assertNotIn("session_id", head)
         self.assertNotIn("engine", head)
-        sysinfo = JS.split("function renderSysInfo()")[1].split("\nfunction ")[0]
+        # The session's id, engine, regenerate-with-this-engine and restore are in the 更多 menu.
+        info = JS.split("function renderSessionInfo()")[1].split("\nfunction ")[0]
         for kept in ("會談編號：${session.session_id}", "engineName(session.engine)", "用目前的引擎重新產生", "還原成 AI 原稿"):
-            self.assertIn(kept, sysinfo, kept)
+            self.assertIn(kept, info, kept)
 
     def test_03_overview_and_priority(self):
-        for word in ("會談紀錄草稿", "需優先核對", "查看來源查核明細", "草稿總計", "有來源支持", "需要處理才能確認紀錄"):
+        for word in ("會談紀錄草稿", "需優先核對", '"查核明細"', "草稿總計", "有來源支持", "需要處理才能確認紀錄"):
             self.assertIn(word, JS, word)
         self.assertNotIn('class: "legend"', JS)  # the always-on legend
         self.assertNotIn(".legend", CSS)
@@ -363,7 +370,7 @@ class UxRound2SourceTest(unittest.TestCase):
         templates_js = (REPO / "web" / "templates.js").read_text(encoding="utf-8")
         self.assertIn('class: "link"', templates_js)
         self.assertNotIn("用此模板重新產生", templates_js)
-        self.assertIn("先前版本可以在「查看來源查核明細」裡查看", HTML)
+        self.assertIn("先前版本可以在「更多 › 查核明細」裡查看", HTML)  # Design A ticket 03: the details are in 更多
         self.assertRegex(HTML, r'name="understood" required')  # the round-1 guard stays
         versions = JS.split("async function loadVersions(")[1].split("\n}")[0]
         self.assertIn("/versions`", versions)
@@ -525,6 +532,59 @@ class Feedback3SourceTest(unittest.TestCase):
         self.assertIn("btn.disabled = false;", btn)  # still focusable: a click explains
         self.assertNotIn("signBtn.disabled = blocked", JS)
         self.assertIn('button.primary[aria-disabled="true"]', CSS)
+
+
+class DesignA03HeaderTest(unittest.TestCase):
+    """Design A ticket 03: the session page's header and navigation (DESIGN.md §4.2, §5.1)."""
+
+    HEAD = JS.split("function renderPageHead(r) {")[1].split("\n}")[0]
+
+    def test_breadcrumb_goes_back_to_each_level(self):
+        for part in ('navLink("個案", "?home=1", showHome)', "() => openClient(r.client_id)", '"aria-current": "page"',
+                     'el("nav", { class: "crumbs", "aria-label": "目前位置" }'):
+            self.assertIn(part, self.HEAD, part)
+        link = JS.split("function navLink(")[1].split("\n}")[0]
+        self.assertIn('el("a", { href', link)  # a real link: Enter follows it, a modifier-click opens a tab
+        self.assertIn("if (leaveOk()) go();", link)  # unsaved edits still ask first
+        self.assertIn('params.get("home") === "1"', JS)
+        self.assertIn("function showHome()", JS)
+
+    def test_more_menu_holds_the_low_frequency_tools(self):
+        for part in ("templatePicker(r)", 'el("ul", { id: "check-detail-list" })', 'el("div", { id: "versions-box" })',
+                     '"引擎與耗時"', 'id: "session-info"', '"aria-expanded": "false"', '"aria-controls": "more-panel"'):
+            self.assertIn(part, self.HEAD, part)
+        session = JS.split("function renderSession(")[1].split("\nfunction ")[0]
+        self.assertNotIn("templatePicker(r)", session)  # not on the page any more
+        self.assertNotIn("check-details", session)
+        self.assertLess(session.index("renderPageHead(r);"), session.index("renderNote();"))  # the details exist before they are filled
+        keys = JS.split("function moreOpen(open) {")[1].split("\nfunction ")[0]
+        self.assertIn('e.key !== "Escape"', keys)
+        self.assertIn('document.getElementById("more-btn").focus();', keys)  # Esc gives the focus back
+        self.assertIn(".more-panel[hidden] { display: none; }", CSS)
+
+    def test_case_tag_is_shape_and_words_not_red(self):
+        tag = JS.split("function caseTag(r) {")[1].split("\n}")[0]
+        self.assertIn('"真實個案資料"', tag)
+        self.assertIn('"模擬會談"', tag)
+        self.assertIn(".case-tag { font-weight: 700; padding: 1px var(--space-2); border-radius: var(--radius); border: 1px solid var(--ink); color: var(--ink); background: transparent;", CSS)
+        self.assertIn(".case-tag.real { background: var(--ink); color: var(--paper); }", CSS)
+        self.assertNotRegex(CSS, r"\.case-tag[^{]*\{[^}]*var\(--error")
+        self.assertIn("caseTag(r)", self.HEAD)
+
+    def test_no_sidebar_on_the_session_page(self):
+        self.assertIn("body.page-session .sidebar { display: none; }", CSS)
+        page = JS.split("function setPage(kind) {")[1].split("\n}")[0]
+        self.assertIn('document.body.classList.toggle("page-session", kind === "session")', page)
+        for caller in ("async function openClient(", "async function openAdmin(", "function showLogin(", "function showHome()"):
+            body = JS.split(caller)[1].split("\nfunction ")[0]
+            self.assertIn("setPage(", body, caller)
+        session = JS.split("function renderSession(")[1].split("\nfunction ")[0]
+        self.assertIn('setPage("session");', session)
+        self.assertNotIn("回個案", session)  # the breadcrumb replaces the back button
+
+    def test_transcript_button(self):
+        self.assertIn('id: "transcript-btn", "aria-controls": "transcript", onclick: showTranscript', self.HEAD)
+        self.assertIn('el("section", { class: "card transcript", id: "transcript"', JS)
 
 
 class DesignA02BaselineTest(unittest.TestCase):

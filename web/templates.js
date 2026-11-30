@@ -25,7 +25,7 @@ let templateList = null;
 // A select built from GET /api/templates, and a button that drafts the note again
 // with the chosen template (the existing draft is discarded after a confirmation).
 function templatePicker(r) {
-  const box = el("div", { class: "template-picker" }, el("span", {}, "紀錄模板："));
+  const box = el("div", { class: "template-picker" }); // titled 紀錄模板 by the 更多 menu section
   const fill = (list) => {
     if (list.length < 2) {
       box.append(el("button", { type: "button", id: "template-go", class: "link", onclick: (e) => regenerate(e.currentTarget) }, "重新產生"));
@@ -35,7 +35,7 @@ function templatePicker(r) {
       list.map((t) => el("option", { value: t.id, selected: t.id === r.note.template }, t.name)));
     // A quiet text link, not a button competing with 確認紀錄 (UX round 2, ticket 06).
     const go = el("button", { type: "button", id: "template-go", class: "link",
-      title: "用選擇的模板重新產生草稿；目前的草稿會留在查核明細的「先前版本」",
+      title: "用選擇的模板重新產生草稿；目前的草稿會留在「更多 › 查核明細」的「先前版本」",
       onclick: (e) => regenerate(e.currentTarget, select.value) }, "重新產生");
     box.append(select, go);
   };

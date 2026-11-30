@@ -114,18 +114,33 @@ h1, h2, h3, h4, h5, h6 { font-size: var(--fs-ui); }
 .pill.good { background: var(--desk); color: var(--verified); }
 .pill.bad { background: var(--error-bg); color: var(--error); font-weight: 600; }
 
-.stepper {
-  list-style: none; margin: 0; padding: var(--space-2) var(--space-4); display: flex; gap: var(--space-2) var(--space-4); flex-wrap: wrap;
-  counter-reset: step; background: var(--paper); border-bottom: 1px solid var(--line); font-size: var(--fs-ui); color: var(--muted);
-}
-.stepper li { counter-increment: step; display: flex; align-items: center; gap: var(--space-1); }
-.stepper li::before {
-  content: counter(step); display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 50%;
-  border: 1px solid var(--line); font-size: var(--fs-ui);
-}
-.stepper li.done::before { content: "✓"; border-color: var(--verified); color: var(--verified); }
-.stepper li.current { color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
-.stepper li.current::before { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+/* Design A ticket 03: the session page's header (DESIGN.md §4.2, §5.1). Brand, breadcrumb,
+   case tag, 逐字稿 and 更多 on one line; it wraps at the 853 px projector width. */
+.page-head { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-width: 0; }
+.page-head:empty { display: none; }
+.crumbs ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; }
+.crumbs li { display: inline-flex; align-items: center; }
+.crumbs li + li::before { content: "›"; color: var(--muted); padding: 0 var(--space-2); }
+.crumbs a.crumb { color: var(--evidence); text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; min-height: var(--space-5); padding: 0 var(--space-1); }
+.crumbs [aria-current="page"] { font-weight: 700; color: var(--ink); }
+/* 模擬會談: ink outline. 真實個案資料: solid ink. Told apart by shape and words, never red. */
+.case-tag { font-weight: 700; padding: 1px var(--space-2); border-radius: var(--radius); border: 1px solid var(--ink); color: var(--ink); background: transparent; white-space: nowrap; }
+.case-tag.real { background: var(--ink); color: var(--paper); }
+.head-tools { display: flex; gap: var(--space-2); align-items: center; margin-left: auto; }
+.more { position: relative; }
+.more-panel { position: absolute; right: 0; top: calc(100% + var(--space-1)); z-index: 20; width: min(26rem, 90vw);
+  max-height: 70vh; overflow: auto; background: var(--paper); color: var(--ink); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: var(--space-2) var(--space-4); display: grid; gap: var(--space-2); }
+.more-panel[hidden] { display: none; }
+.more-sec + .more-sec { border-top: 1px solid var(--line); padding-top: var(--space-2); }
+.more-sec h2 { margin: 0 0 var(--space-1); }
+.session-info { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.session-info .bad { color: var(--error); font-weight: 600; }
+.session-info .timings { display: flex; gap: var(--space-1); flex-wrap: wrap; color: var(--muted); }
+.session-info .timings span { border: 1px solid var(--line); border-radius: var(--radius); padding: 1px var(--space-1); }
+/* No client sidebar on the session page: the full list is on the home and client pages. */
+body.page-session .sidebar { display: none; }
+body.page-session .layout { grid-template-columns: minmax(0, 1fr); }
 
 .toast {
   position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 10; max-width: min(90vw, 44rem);
@@ -199,8 +214,6 @@ button.link { border: 0; background: transparent; padding: 0; text-align: left; 
 /* Session workspace */
 .session-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); }
 .session-head h1 { margin: 0; display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
-/* 模擬會談 is an ink outline tag; 真實個案 will be solid ink with words (DESIGN.md §10.1), never red. */
-.sim-badge { font-family: var(--font-sans); font-size: var(--fs-ui); font-weight: 600; padding: 1px var(--space-2); border-radius: var(--radius); background: transparent; border: 1px solid var(--ink); color: var(--ink); }
 .engine-line { font-size: var(--fs-ui); color: var(--muted); display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .timings { display: flex; gap: var(--space-1); flex-wrap: wrap; font-size: var(--fs-ui); color: var(--muted); }
 .timings span { border: 1px solid var(--line); border-radius: var(--radius); padding: 1px var(--space-1); }
@@ -245,7 +258,7 @@ button.link { border: 0; background: transparent; padding: 0; text-align: left; 
 .filter-btn { border-radius: var(--radius); }
 .filter-btn.on { border-color: var(--ink); background: var(--desk); font-weight: 600; }
 button.link { border: 0; background: transparent; color: var(--evidence); text-decoration: underline; text-underline-offset: 3px; padding: 0 var(--space-1); }
-.check-details h5 { margin: var(--space-2) 0 var(--space-1); font-size: var(--fs-ui); }
+.check-details h3 { margin: var(--space-2) 0 var(--space-1); }
 .check-details .version { margin: var(--space-1) 0; }
 .check-details .version summary { color: var(--ink); }
 .version-body { border-left: 3px solid var(--line); padding: var(--space-1) var(--space-2); margin: var(--space-1) 0; }
@@ -361,7 +374,7 @@ dialog .field, dialog .check { margin: var(--space-2) 0; font-size: var(--fs-ui)
 .login-card { width: min(380px, 100%); display: grid; gap: var(--space-3); }
 .login-card h1 { margin: 0; }
 .login-note { margin: 0; color: var(--muted); font-size: var(--fs-ui); }
-body.signed-out .stepper, body.signed-out .layout { display: none; }
+body.signed-out .layout { display: none; }
 .record-form { display: grid; gap: var(--space-2); padding-bottom: var(--space-4); margin-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
 .upload h4 { margin: var(--space-2) 0 var(--space-1); font-size: var(--fs-ui); }
 .record-note { margin: 0; color: var(--muted); font-size: var(--fs-ui); }
@@ -437,6 +450,8 @@ details.audio-notice .audio-details { display: flex; gap: var(--space-3); align-
 #new-client-btn { margin-top: var(--space-2); }
 /* UX round 1, ticket 07: session names. */
 .session-item { display: inline-flex; gap: var(--space-1); align-items: center; }
+/* ✎ is drawn badly by Microsoft JhengHei; a symbol font draws it first. */
+button.rename, .session-head h1 button.rename, .sentence button.pen { font-family: "Segoe UI Symbol", "Apple Symbols", var(--font-sans); }
 button.rename { font-size: var(--fs-ui); padding: 0 var(--space-1); border-color: transparent; background: transparent; color: var(--muted); }
 button.rename:hover, button.rename:focus-visible { color: var(--ink); border-color: var(--line); }
 .rename-input { max-width: 16em; font-size: var(--fs-ui); }
