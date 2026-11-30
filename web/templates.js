@@ -10,13 +10,14 @@ function isPlaceholder(text) {
   return String(text).trim().replace(/[。.]$/, "").trim() === PLACEHOLDER;
 }
 
-// What an empty section says. A generated field with an "empty" label in its template
-// (QUAL: 未提及) shows that; everything else keeps the usual line.
+// What an empty section says. It never says 未提及 (DESIGN.md §5.4): an empty section is
+// only empty, and "not discussed" is the therapist's statement, not the system's. An
+// optional human field (QUAL 心理師評估與概念化) says it may stay empty.
+const EMPTY_SECTION = "這一段目前沒有句子";
 function emptyText(key, locked) {
   const f = templateField(key);
   if (f && f.optional && f.empty) return locked ? f.empty : `${f.empty}（可留空）`;
-  if (f && f.ai_mode === "generate" && f.empty) return f.empty;
-  return locked ? "（無）" : "（這一欄目前沒有句子）";
+  return locked ? "（無）" : EMPTY_SECTION;
 }
 
 let templateList = null;

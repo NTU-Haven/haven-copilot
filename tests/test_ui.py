@@ -527,5 +527,70 @@ class Feedback3SourceTest(unittest.TestCase):
         self.assertIn('button.primary[aria-disabled="true"]', CSS)
 
 
+class DesignA02BaselineTest(unittest.TestCase):
+    """Design A ticket 02: the five P0 fixes of the Design Audit (DESIGN.md §12.1)."""
+
+    TEMPLATES_JS = (REPO / "web" / "templates.js").read_text(encoding="utf-8")
+
+    def test_brief_never_prints_null(self):
+        # append()/prepend() print "null" for an absent child; the brief printed "nullnull"
+        # when there was no last plan. Children that may be null go through add() or put().
+        self.assertIn("function add(node, ...children)", JS)
+        brief = JS.split("const plan = frag.querySelector(\".last-plan\");")[1].split("frag.querySelector(\".session-buttons\")")[0]
+        self.assertIn("add(plan,", brief)
+        self.assertNotIn("plan.append(\n", brief)
+        for name in ("app.js", "templates.js", "transcript_edit.js", "jobs.js", "audio.js", "playback.js", "export.js", "recap.js", "regenerate.js"):
+            src = (REPO / "web" / name).read_text(encoding="utf-8")
+            for call in re.findall(r"\.(?:append|prepend|before|after|replaceChildren)\(((?:[^()]|\([^()]*\))*)\)", src):
+                self.assertNotRegex(call, r"\?\s*[^:]+:\s*null\b|:\s*null\s*[,)]?$", f"{name}: {call[:80]}")
+
+    def test_an_empty_section_never_says_not_discussed(self):
+        self.assertNotIn("未提及", JS + HTML)
+        self.assertNotIn('"未提及"', self.TEMPLATES_JS)
+        self.assertIn('const EMPTY_SECTION = "這一段目前沒有句子";', self.TEMPLATES_JS)
+        from haven import templates
+        for t in templates.all_templates():
+            for f in t.fields:
+                self.assertNotIn("未提及", f.empty or "", f"{t.id}.{f.key}")
+                self.assertNotIn("未提及", f.hint, f"{t.id}.{f.key}")
+
+    def test_the_signer_is_never_someone_else(self):
+        sign = JS.split("const dlg = document.getElementById(\"sign-dialog\");")[1].split("dlg.showModal();")[0]
+        self.assertIn('form.signed_by.value = me.user ? me.user.display_name : "";', sign)
+        self.assertNotIn("session.therapist", sign)
+        box = JS.split("function signedBox(r)")[1].split("\n}")[0]
+        self.assertIn('value: me.user ? me.user.display_name : "",', box)  # an addendum is not by the signer either
+        self.assertNotIn("sig.signed_by,\n", box)
+
+    def test_flagged_sentences_are_said_at_the_bottom_and_in_the_dialog(self):
+        summary = JS.split("function renderSummary() {")[1].split("\n}")[0]
+        self.assertIn("const flagged = flaggedSentences();", summary)
+        # "every sentence passed" only when nothing carries a mark
+        self.assertRegex(summary, r"flagged\.length\s*\?[^:]*仍有 \$\{flagged\.length\} 句帶查核標示[\s\S]*?:\s*\"每一句都通過查核，可以確認。\"")
+        sign = JS.split("const dlg = document.getElementById(\"sign-dialog\");")[1].split("dlg.showModal();")[0]
+        self.assertIn("const flagged = flaggedSentences();", sign)
+        self.assertIn("仍帶查核標示的句子（${flagged.length} 句）", sign)
+        flagged = JS.split("function flaggedSentences() {")[1].split("\n}")[0]
+        self.assertIn('s.status === "weak" || s.status === "unsupported"', flagged)  # 來源不足 included, kept or not
+        self.assertNotIn("confirmed", flagged)
+        self.assertNotIn("isBlocking", flagged)
+        self.assertIn("me.clinical_aids ?", sign)  # no 風險線索 line while the clinical aids are off
+
+    def test_the_session_page_has_one_h1(self):
+        render = JS.split("function renderSession(")[1].split("\nasync function ")[0].split("\nfunction ")[0]
+        self.assertEqual(render.count('el("h1"'), 1)
+        self.assertNotIn('el("h2"', render)
+        self.assertIn('head.querySelector("h1").focus', render)
+        self.assertIn(".session-head h1", CSS)
+        self.assertNotIn(".session-head h2", CSS)
+
+
+class DesignA02ServerTest(ServerCase, unittest.TestCase):
+    def test_templates_api_says_no_not_discussed(self):
+        status, body = self.call("/api/templates")
+        self.assertEqual(status, 200)
+        self.assertNotIn("未提及", json.dumps(body, ensure_ascii=False))
+
+
 if __name__ == "__main__":
     unittest.main()

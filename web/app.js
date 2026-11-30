@@ -91,6 +91,11 @@ function put(node, ...children) {
   node.replaceChildren(...children.flat().filter((c) => c != null && c !== false));
 }
 
+// append() prints "null" the same way (the 會談前摘要 showed "nullnull" with no last plan).
+function add(node, ...children) {
+  node.append(...children.flat().filter((c) => c != null && c !== false));
+}
+
 const HTTP_MESSAGES = {
   400: "送出的資料格式不正確。",
   403: "伺服器拒絕了這個請求。",
@@ -728,7 +733,7 @@ async function openClient(id) {
   }
   if (brief.last_session) {
     const ls = brief.last_session;
-    plan.append(
+    add(plan,
       el("div", {}, `最近一次有紀錄的會談：第 ${ls.session_no} 次（${ls.date}）`,
         ls.risk_level ? `，風險線索：${RISK_NAMES[ls.risk_level] ?? ls.risk_level}` : ""),
       brief.plan.length ? el("div", { class: "plan-title" }, "上次計畫（已確認的紀錄，或草稿中通過查核的句子）：") : null,
@@ -997,6 +1002,26 @@ function counts() {
     blocking: clean.filter(isBlocking).length,
     kept: clean.filter((s) => confirmed.has(s.key) && (s.status === "weak" || s.status === "unsupported")).length,
   };
+}
+
+// Sentences that still carry a check mark (來源不足, 說話者待確認, 找不到來源), whether or not
+// they block confirming and whether or not the therapist kept them. While there is one, the
+// page never says every sentence passed (DESIGN.md §2.2), and the sign dialog lists them.
+function flaggedSentences() {
+  return allSentences().filter((s) => s.source !== "measure" && s.text.trim() && !isDirty(s)
+    && !(s.source === "therapist") && (s.status === "weak" || s.status === "unsupported"));
+}
+
+function flagName(s) {
+  if (s.status === "unsupported") return "找不到來源";
+  return s.reason === SPEAKER_GUESSED_REASON ? "說話者待確認" : "來源不足";
+}
+
+// 「來源不足 2 句、找不到來源 1 句」, in a fixed order.
+function flagSummary(list) {
+  return ["來源不足", "說話者待確認", "找不到來源"]
+    .map((name) => [name, list.filter((s) => flagName(s) === name).length])
+    .filter(([, n]) => n).map(([name, n]) => `${name} ${n} 句`).join("、");
 }
 
 // Reads what is typed into the page back into the state, so a redraw never loses it.
@@ -1546,7 +1571,11 @@ function renderSummary() {
           t.run ? el("button", { type: "button", class: "link", onclick: t.run }, t.label) : null))),
         saved ? el("span", { class: "muted" }, saved) : null);
     } else {
-      bar.textContent = (c.kept ? `都處理完了，可以確認（其中 ${c.kept} 句是您確認保留的標示句）。` : "每一句都通過查核，可以確認。") + (saved ? ` ${saved}` : "");
+      const flagged = flaggedSentences();
+      const kept = flagged.filter((s) => confirmed.has(s.key)).length;
+      bar.textContent = (flagged.length
+        ? `可以確認。仍有 ${flagged.length} 句帶查核標示（${flagSummary(flagged)}${kept ? `；其中 ${kept} 句由您確認保留` : ""}），確認時會再列出。`
+        : "每一句都通過查核，可以確認。") + (saved ? ` ${saved}` : "");
     }
   }
   setSignButton(document.getElementById("sign-btn"));
@@ -1829,7 +1858,7 @@ function renderSession(r, focusSeg) {
   const head = el("div", { class: "session-head" },
     el("div", {},
       el("button", { type: "button", class: "back", onclick: () => { if (leaveOk()) openClient(r.client_id); } }, "← 回個案"),
-      el("h2", { tabindex: "-1", id: "session-title" },
+      el("h1", { tabindex: "-1", id: "session-title" }, // the page's one h1 (DESIGN.md §12)
         `${r.client_alias || r.client_id}・`, el("span", { class: "session-name" }, sessionName(r)),
         el("button", { type: "button", class: "rename", title: "替這次會談取名", "aria-label": "替這次會談改名",
           onclick: (e) => renameInPlace(e.currentTarget, r, () => {
@@ -1852,7 +1881,7 @@ function renderSession(r, focusSeg) {
   renderRiskGate();
   renderNote();
   if (focusSeg) highlight([focusSeg]);
-  head.querySelector("h2").focus({ preventScroll: true });
+  head.querySelector("h1").focus({ preventScroll: true });
 }
 
 async function regenerate(btn, chosen) {
@@ -1937,8 +1966,8 @@ function signedBox(r) {
   draw(r.addenda || []);
   const form = el("form", { class: "addendum-form" },
     el("textarea", { name: "text", rows: "2", required: true, maxlength: "4000", placeholder: "補充說明（只能新增，不會改動已確認的紀錄）", "aria-label": "補充說明" }),
-    el("input", { type: "text", name: "author", required: true, maxlength: "80", value: me.user ? me.user.display_name : sig.signed_by,
-      readOnly: !!me.user, "aria-label": "姓名" }),
+    el("input", { type: "text", name: "author", required: true, maxlength: "80", value: me.user ? me.user.display_name : "",
+      readOnly: !!me.user, "aria-label": "您的姓名", placeholder: "您的姓名" }),
     el("button", { type: "submit" }, "新增補充紀錄"),
   );
   form.addEventListener("submit", async (e) => {
@@ -2052,16 +2081,23 @@ async function sign() {
   const dlg = document.getElementById("sign-dialog");
   const form = document.getElementById("sign-form");
   const c = counts();
-  const kept = allSentences().filter((s) => confirmed.has(s.key) && (s.status === "weak" || s.status === "unsupported"));
+  // Every sentence that still carries a mark, kept or not (DESIGN.md §12.1; ticket 11 replaces
+  // this dialog with the summary at the end of the paper).
+  const flagged = flaggedSentences();
+  const kept = flagged.filter((s) => confirmed.has(s.key));
   document.getElementById("sign-summary").textContent =
-    `${session.client_alias || session.client_id}・第 ${session.session_no} 次會談（${session.date}）。這份紀錄共 ${c.total} 句，其中 ${kept.length} 句是查核標示後由您確認保留的；${dismissed.size} 則風險線索未納入紀錄。`;
+    `${session.client_alias || session.client_id}・第 ${session.session_no} 次會談（${session.date}）。這份紀錄共 ${c.total} 句，`
+    + (flagged.length ? `其中 ${flagged.length} 句仍帶查核標示（${flagSummary(flagged)}），${kept.length} 句由您確認保留` : "每一句都通過查核")
+    + (me.clinical_aids ? `；${dismissed.size} 則風險線索未納入紀錄。` : "。");
   put(document.getElementById("sign-kept"),
-    kept.length ? el("div", { class: "kept-title" }, "您確認保留的標示句：") : null,
-    kept.length ? el("ul", {}, kept.map((s) => el("li", {}, s.text.trim(), el("div", { class: "flag-note" }, `標示原因：${s.reason}`)))) : null,
+    flagged.length ? el("div", { class: "kept-title" }, `仍帶查核標示的句子（${flagged.length} 句）：`) : null,
+    flagged.length ? el("ul", {}, flagged.map((s) => el("li", {}, s.text.trim(),
+      el("div", { class: "flag-note" }, `${flagName(s)}${confirmed.has(s.key) ? "・您確認保留" : ""}${s.reason ? `：${s.reason}` : ""}`)))) : null,
     dismissed.size ? el("div", { class: "kept-title" }, "未納入紀錄的風險線索：") : null,
     dismissed.size ? el("ul", {}, [...dismissed].map(([seg, reason]) => el("li", {}, `#${seg}：${reason}`))) : null,
   );
-  form.signed_by.value = me.user ? me.user.display_name : (session.therapist || "");
+  // Never someone else's name (DESIGN.md §6.5): the signed-in account, or empty for the therapist to type.
+  form.signed_by.value = me.user ? me.user.display_name : "";
   form.signed_by.readOnly = !!me.user; // with accounts the server signs as the signed-in account
   form.checked.checked = false;
   document.getElementById("sign-error").textContent = "";

@@ -58,7 +58,8 @@ class Field:
     fallback: str | None = None
     # Shown under the section title in the UI: what the draft cannot contain.
     hint: str = ""
-    # What the page shows when a generated field has no sentence (None: the usual "no sentences" line).
+    # What the page shows for an empty optional human field (QUAL 心理師評估與概念化: 未填寫). An
+    # empty generated field shows the usual "no sentences" line, never 未提及 (DESIGN.md §5.4).
     empty: str | None = None
     # A human_only field the therapist may leave empty: it starts with no placeholder and
     # nothing in it blocks signing (developer feedback, 2026-11-29).
@@ -186,15 +187,15 @@ QUAL = register(Template(
     fields=(
         Field("TOPIC", "晤談主題與個案陳述重點",
               "晤談主題與個案陳述重點（" + _Q_COMMON + "寫個案說了什麼，以「個案表示…」開頭並保留否定語、時間和主詞；沒有就留空陣列）",
-              fallback="subjective", empty="未提及"),
+              fallback="subjective"),
         Field("INTERACTION", "晤談中的互動與處遇",
               "晤談中的互動與處遇（" + _Q_COMMON + "寫心理師在會談中說了或做了什麼，例如提問、反映、練習、回饋、約定；以「心理師…」開頭，引用的段落必須是心理師說的；沒有就留空陣列）",
-              fallback="therapist", empty="未提及"),
+              fallback="therapist"),
         Field("SAFETY", "安全相關敘述（僅原文整理，不評估）",
               "安全相關敘述（逐字稿中提到自殺、自傷、傷害他人、受暴或受虐、物質使用，以及保護因子與安全措施，" + _Q_COMMON
               + "只整理說了什麼，保留否定語、時間和主詞；不要評估嚴重程度；沒有提到就留空陣列）",
-              fallback="risk", empty="未提及",
-              hint="只整理逐字稿裡說到的安全相關內容，不是風險評估；沒有內容時顯示「未提及」。"),
+              fallback="risk",
+              hint="只整理逐字稿裡說到的安全相關內容，不是風險評估。"),
         Field("FORMULATION", "心理師評估與概念化", "", ai_mode=HUMAN_ONLY, optional=True, empty="未填寫",
               hint="可由心理師自行撰寫，也可以留空；不會送給模型。"),
         Field("NEXT", "後續計畫", "", ai_mode=HUMAN_ONLY, hint="由心理師自行撰寫；不會送給模型。"),
@@ -213,11 +214,11 @@ SAFE_SOAP = register(Template(
     fields=(
         Field("S", "S 主觀資料",
               "主觀資料（" + _SS_COMMON + "寫個案自述的內容，以「個案表示…」開頭並保留否定語、時間和主詞；沒有就留空陣列）",
-              fallback="subjective", empty="未提及"),
+              fallback="subjective"),
         Field("O", "O 客觀資料",
               "客觀資料（" + _SS_COMMON + "只寫逐字稿文字本身看得到的行為，例如逐字稿標註的哭泣、沉默，或心理師說出口的觀察；"
               "語氣、語速、表情、神情與推測的情緒不要寫；沒有就留空陣列，寧可少寫）",
-              fallback="assessment", empty="未提及"),
+              fallback="assessment"),
         Field("A", "A 評估", "", ai_mode=HUMAN_ONLY, hint="由心理師自行撰寫；不會送給模型。"),
         Field("P", "P 計畫", "", ai_mode=HUMAN_ONLY, hint="由心理師自行撰寫；不會送給模型。"),
     ),

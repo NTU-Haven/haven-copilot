@@ -99,9 +99,9 @@ input[type=text], input[type=password], textarea {
 /* Headings: the interface ones are --fs-ui, told apart by weight (DESIGN.md §9.2); the title
    and the note's section headings are 明體. */
 h1, h2, h3, h4, h5, h6 { font-size: var(--fs-ui); }
-.card-head h1, .session-head h2, .login-card h1 { font-family: var(--font-serif); font-size: var(--fs-title); font-weight: 700; line-height: 1.3; }
+.card-head h1, .session-head h1, .login-card h1 { font-family: var(--font-serif); font-size: var(--fs-title); font-weight: 700; line-height: 1.3; }
 .note-section h4 { font-family: var(--font-serif); font-size: var(--fs-section); font-weight: 700; }
-.card-head h1 button, .session-head h2 button, .note-section h4 button { font-family: var(--font-sans); font-weight: 400; }
+.card-head h1 button, .session-head h1 button, .note-section h4 button { font-family: var(--font-sans); font-weight: 400; }
 
 .topbar {
   display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); flex-wrap: wrap;
@@ -159,7 +159,7 @@ main { padding: var(--space-4); min-width: 0; }
 .card h3 { margin: 0 0 var(--space-2); }
 .card-head { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-3); }
 .card-head h1 { margin: 0; }
-.card-head h1:focus, .session-head h2:focus { outline: none; }
+.card-head h1:focus, .session-head h1:focus { outline: none; }
 .concern { color: var(--muted); font-size: var(--fs-ui); }
 .alerts { display: grid; gap: var(--space-1); margin-bottom: var(--space-3); }
 .alert { padding: var(--space-2) var(--space-3); border-radius: var(--radius); font-size: var(--fs-ui); border-left: 4px solid transparent; }
@@ -198,7 +198,7 @@ button.link { border: 0; background: transparent; padding: 0; text-align: left; 
 
 /* Session workspace */
 .session-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); }
-.session-head h2 { margin: 0; display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+.session-head h1 { margin: 0; display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 /* 模擬會談 is an ink outline tag; 真實個案 will be solid ink with words (DESIGN.md §10.1), never red. */
 .sim-badge { font-family: var(--font-sans); font-size: var(--fs-ui); font-weight: 600; padding: 1px var(--space-2); border-radius: var(--radius); background: transparent; border: 1px solid var(--ink); color: var(--ink); }
 .engine-line { font-size: var(--fs-ui); color: var(--muted); display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
