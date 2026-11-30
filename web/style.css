@@ -217,10 +217,36 @@ button.link { border: 0; background: transparent; padding: 0; text-align: left; 
 .engine-line { font-size: var(--fs-ui); color: var(--muted); display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .timings { display: flex; gap: var(--space-1); flex-wrap: wrap; font-size: var(--fs-ui); color: var(--muted); }
 .timings span { border: 1px solid var(--line); border-radius: var(--radius); padding: 1px var(--space-1); }
-/* Two columns down to 720 px of CSS width: a 1280 px projector at 150% zoom is 853 px. */
-.workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: var(--space-4); align-items: start; }
-.transcript { position: sticky; top: 8px; }
-.transcript-lines { max-height: calc(100vh - 9rem); overflow: auto; position: relative; }
+/* The note has the page; the transcript is a drawer (Design A ticket 04). */
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+
+/* Transcript drawer (DESIGN.md §5.2): about 480 px from the right, over the page. It slides
+   in for about 200 ms (§12) and switches at once with reduced motion. Closed, it is hidden
+   from the keyboard and screen readers too (visibility). */
+.drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 30; width: min(480px, 100vw);
+  display: flex; flex-direction: column; background: var(--paper); color: var(--ink);
+  border-left: 1px solid var(--line); padding: var(--space-3) var(--space-4) 0;
+  transform: translateX(100%); visibility: hidden;
+  transition: transform 200ms ease, visibility 0s linear 200ms;
+}
+body.drawer-open .drawer { transform: none; visibility: visible; transition: transform 200ms ease; }
+.drawer-head { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
+.drawer-head h2 { margin: 0 auto 0 0; }
+.drawer-close { min-width: var(--btn-h); padding: 0; }
+.drawer-pin { display: none; }
+.drawer-pin[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.transcript-lines { flex: 1 1 auto; min-height: 0; overflow: auto; position: relative; padding-bottom: var(--space-4); }
+/* 1440 px and wider: the drawer can be pinned. Pinned and open, it is a column beside the note
+   (sticky to the top of the window) and the note moves left instead of being covered. */
+@media (min-width: 1440px) {
+  .drawer-pin { display: inline-flex; align-items: center; }
+  body.page-session.drawer-pinned.drawer-open .layout { grid-template-columns: minmax(0, 1fr) 480px; }
+  body.drawer-pinned.drawer-open .drawer { position: sticky; top: 0; height: 100vh; z-index: auto; width: auto; transform: none; transition: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawer, body.drawer-open .drawer { transition: none; }
+}
 .seg { display: grid; grid-template-columns: 4.2rem 5.2rem 1fr; gap: var(--space-1); padding: var(--space-1) var(--space-1); border-radius: var(--radius); font-size: var(--fs-ui); }
 .seg .t { color: var(--muted); font-variant-numeric: tabular-nums; font-size: var(--fs-ui); padding-top: var(--space-1); }
 .seg .who { font-size: var(--fs-ui); padding-top: var(--space-1); }
@@ -360,11 +386,6 @@ dialog .field, dialog .check { margin: var(--space-2) 0; font-size: var(--fs-ui)
   .sim-note { margin: 0; }
   main { padding: var(--space-4); }
   .timings { display: none; } /* keep the note near the top of a short projector screen */
-}
-@media (max-width: 720px) {
-  .workspace { grid-template-columns: minmax(0, 1fr); }
-  .transcript { position: static; }
-  .transcript-lines { max-height: 40vh; }
 }
 
 /* ---------- accounts and recording (2026-11-18) ---------- */

@@ -536,7 +536,15 @@ function renderSessionInfo() {
 
 function setPage(kind) {
   document.body.classList.toggle("page-session", kind === "session");
-  if (kind !== "session") { moreOpen(false); put(document.getElementById("page-head")); }
+  if (kind !== "session") {
+    moreOpen(false);
+    put(document.getElementById("page-head"));
+    const drawer = document.getElementById("transcript");
+    if (drawer) drawer.remove();
+    drawerOpen = false;
+    drawerSid = null;
+    document.body.classList.remove("drawer-open");
+  }
 }
 
 function crumbName(r) {
@@ -574,7 +582,8 @@ function renderPageHead(r) {
         el("li", { "aria-current": "page" }, el("span", { id: "crumb-here" }, crumbName(r))))),
     caseTag(r),
     el("div", { class: "head-tools" },
-      el("button", { type: "button", id: "transcript-btn", "aria-controls": "transcript", onclick: showTranscript }, "逐字稿"),
+      el("button", { type: "button", id: "transcript-btn", "aria-controls": "transcript", "aria-expanded": String(drawerOpen),
+        onclick: (e) => (drawerOpen ? closeDrawer() : openDrawer(e.currentTarget)) }, "逐字稿"),
       el("div", { class: "more" },
         el("button", { type: "button", id: "more-btn", "aria-expanded": "false", "aria-controls": "more-panel",
           onclick: () => moreOpen(document.getElementById("more-panel").hidden) }, "更多 ", el("span", { "aria-hidden": "true" }, "▾")),
@@ -594,6 +603,7 @@ function moreOpen(open) {
 document.addEventListener("keydown", (e) => {
   const panel = document.getElementById("more-panel");
   if (e.key !== "Escape" || !panel || panel.hidden || document.querySelector("dialog[open]")) return;
+  e.preventDefault(); // handled: the transcript drawer stays as it is
   moreOpen(false);
   document.getElementById("more-btn").focus();
 });
@@ -602,15 +612,75 @@ document.addEventListener("click", (e) => {
   if (box && !box.contains(e.target) && !e.target.closest("dialog")) moreOpen(false);
 });
 
-// The transcript is still a column (the drawer is Design A ticket 04): the button brings it into view.
-function showTranscript() {
-  const t = document.getElementById("transcript");
-  if (!t) return;
-  const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-  t.scrollIntoView({ block: "start", behavior: smooth ? "smooth" : "auto" });
-  const lines = t.querySelector(".transcript-lines");
-  if (lines) lines.focus({ preventScroll: true });
+// ---------- transcript drawer (Design A ticket 04, DESIGN.md §5.2) ----------
+// The transcript is a drawer on the right, about 480 px. It opens from the header's 逐字稿
+// and from any #number, scrolled to that line and marked. Esc or the close button shuts
+// it and gives the focus back to what opened it. At 1440 px and wider it can be pinned:
+// it becomes a column and the note moves left instead of being covered. Pinning is kept
+// for this browser tab (sessionStorage) and offered only at that width (CSS).
+
+let drawerOpen = false;
+let drawerSid = null;        // the session the drawer was open for (a redraw keeps it open)
+let drawerTrigger = null;    // what opened it: the focus goes back there on close
+let drawerPinned = (() => { try { return sessionStorage.getItem("haven.drawerPinned") === "1"; } catch (err) { return false; } })();
+const PIN_WIDTH = matchMedia("(min-width: 1440px)");
+
+function pinnedNow() {
+  return drawerPinned && PIN_WIDTH.matches;
 }
+
+function setDrawer(open) {
+  drawerOpen = !!open;
+  drawerSid = open && session ? session.session_id : null;
+  document.body.classList.toggle("drawer-open", drawerOpen);
+  document.body.classList.toggle("drawer-pinned", drawerPinned);
+  const btn = document.getElementById("transcript-btn");
+  if (btn) btn.setAttribute("aria-expanded", String(drawerOpen));
+  const pin = document.getElementById("drawer-pin");
+  if (pin) pin.setAttribute("aria-pressed", String(drawerPinned));
+}
+
+// focus: move the keyboard into the drawer (not when it is a pinned column the therapist reads beside the note).
+function openDrawer(trigger, focus = true) {
+  const drawer = document.getElementById("transcript");
+  if (!drawer) return;
+  if (trigger && !drawer.contains(trigger)) drawerTrigger = trigger;
+  setDrawer(true);
+  if (focus && !pinnedNow()) {
+    const lines = drawer.querySelector(".transcript-lines");
+    if (lines) lines.focus({ preventScroll: true });
+  }
+}
+
+function closeDrawer() {
+  const inside = document.getElementById("transcript")?.contains(document.activeElement);
+  setDrawer(false);
+  const back = drawerTrigger && drawerTrigger.isConnected ? drawerTrigger : document.getElementById("transcript-btn");
+  drawerTrigger = null;
+  if (back && (inside || document.activeElement === document.body || document.activeElement === back)) back.focus({ preventScroll: true });
+}
+
+function togglePin() {
+  drawerPinned = !drawerPinned;
+  try { sessionStorage.setItem("haven.drawerPinned", drawerPinned ? "1" : "0"); } catch (err) { /* kept for this page only */ }
+  setDrawer(true);
+}
+
+// A #number: open the drawer at those lines.
+function showSegments(ids, trigger) {
+  openDrawer(trigger, !!trigger);
+  highlight(ids);
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.defaultPrevented || !drawerOpen || document.querySelector("dialog[open]")) return;
+  const drawer = document.getElementById("transcript");
+  if (!drawer) return;
+  // A pinned column stays while the therapist works on the note; Esc inside it still closes it.
+  if (pinnedNow() && !drawer.contains(document.activeElement)) return;
+  e.preventDefault();
+  closeDrawer();
+});
 
 // The client list, with nothing opened (the breadcrumb's 個案).
 function showHome() {
@@ -1007,7 +1077,7 @@ function highlight(ids, scroll = true) {
     seg.classList.add("hl");
     if (i === 0 && scroll && box) {
       const top = seg.offsetTop - box.offsetTop - box.clientHeight / 2 + seg.clientHeight / 2;
-      box.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      box.scrollTo({ top: Math.max(0, top), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     }
   });
 }
@@ -1302,7 +1372,7 @@ function citationPeek(row, ids, btn) {
   const same = open && open.getAttribute("data-ids") === ids.join(",");
   if (open) open.remove();
   row.querySelectorAll("button.ev").forEach((b) => b.setAttribute("aria-expanded", "false"));
-  highlight(ids);
+  showSegments(ids, btn);
   if (same) return;
   const lines = ((session && session.transcript) || []).filter((t) => ids.includes(Number(t.id)));
   btn.setAttribute("aria-expanded", "true");
@@ -1806,7 +1876,7 @@ function renderRiskGate() {
   put(box,
     ...open.map((u) => el("div", { class: "gate-item" },
       el("span", {}, `✗ #${u.segment_id} 的風險線索（${u.category}）還沒有寫進紀錄：請補寫並引用該段，或註明不寫的理由。`),
-      el("button", { type: "button", class: "ev", onclick: () => highlight([u.segment_id]) }, `看 #${u.segment_id}`),
+      el("button", { type: "button", class: "ev", onclick: (e) => showSegments([u.segment_id], e.currentTarget) }, `看 #${u.segment_id}`),
       el("button", { type: "button", class: "confirm", onclick: () => dismissCue(u) }, "不納入紀錄（填理由）"))),
     ...left.map((d) => el("div", { class: "gate-item done" }, `#${d.segment_id} 未納入紀錄，理由：${d.reason}`)),
   );
@@ -1818,7 +1888,7 @@ function shorten(text, n = 60) {
 
 function flagLine(f) {
   return el("div", { class: "flag" },
-    el("button", { type: "button", class: "ev", onclick: () => highlight([f.segment_id]) }, `#${f.segment_id}`),
+    el("button", { type: "button", class: "ev", onclick: (e) => showSegments([f.segment_id], e.currentTarget) }, `#${f.segment_id}`),
     el("span", { title: f.quote }, `「${shorten(f.quote)}」`),
     f.negated ? el("span", { class: "flag-tag" }, "含否定語，請確認") : null,
     // Only a question with 你 from an unconfirmed speaker is likely the therapist asking.
@@ -1859,7 +1929,7 @@ function riskPanel(risk) {
     risk.protective.length ? el("details", { class: "flag-group" },
       el("summary", {}, el("b", {}, "保護因子"), ` ×${risk.protective.length}`),
       risk.protective.map((p) => el("div", { class: "flag" },
-        el("button", { type: "button", class: "ev", onclick: () => highlight([p.segment_id]) }, `#${p.segment_id}`), `「${shorten(p.quote)}」`))) : null,
+        el("button", { type: "button", class: "ev", onclick: (e) => showSegments([p.segment_id], e.currentTarget) }, `#${p.segment_id}`), `「${shorten(p.quote)}」`))) : null,
     risk.flags.length ? el("div", { class: "checks" },
       // With uploaded audio nobody is confirmed as the therapist, so "not asked" cannot be claimed.
       el("span", {}, risk.screening_asked.length ? `✓ 心理師有詢問自殺意念的用語（${segList(risk.screening_asked)}）`
@@ -1902,8 +1972,12 @@ function renderSession(r, focusSeg) {
   const riskSegs = new Set(r.risk ? r.risk.flags.map((f) => f.segment_id) : []); // no risk report with the clinical aids off
 
   const unconfirmed = locked ? [] : r.transcript.filter((s) => s.speaker_source === "model" || s.speaker_source === "none");
-  const transcript = el("section", { class: "card transcript", id: "transcript", "aria-label": "逐字稿" },
-    el("h3", {}, "逐字稿", r.input_mode === "recap" ? el("span", { class: "recap-tag" }, " 會後口述紀錄") : null),
+  const transcript = el("section", { class: "transcript drawer", id: "transcript", "aria-labelledby": "drawer-title" },
+    el("div", { class: "drawer-head" },
+      el("h2", { id: "drawer-title" }, "逐字稿", r.input_mode === "recap" ? el("span", { class: "recap-tag" }, " 會後口述紀錄") : null),
+      el("button", { type: "button", class: "drawer-pin", id: "drawer-pin", "aria-pressed": String(drawerPinned),
+        title: "釘住：逐字稿留在右側，紀錄往左移（視窗 1440 px 以上）", onclick: togglePin }, "釘住"),
+      el("button", { type: "button", class: "drawer-close", "aria-label": "關閉逐字稿", title: "關閉逐字稿（Esc）", onclick: closeDrawer }, "✕")),
     r.input_mode === "recap" ? el("p", { class: "muted" }, "會後口述：只有心理師一人的聲音，不需要確認說話者。") : null,
     unconfirmed.length ? el("div", { class: "speaker-bar" },
       el("span", {}, `${unconfirmed.length} 段的說話者是推測的。請對照錄音更正，再按確認；確認後${r.risk ? "風險判讀和" : ""}查核會重算。`),
@@ -1963,16 +2037,23 @@ function renderSession(r, focusSeg) {
   // How the draft was made, when it matters: the model did not answer and the rule engine wrote it.
   const warnings = (r.warnings || []).length && !locked
     ? el("div", { class: "warnings", id: "warnings", role: "alert" }, r.warnings.map((w) => el("div", { "data-quote": demoQuote(w) }, w))) : null;
+  const keepOpen = (drawerOpen && drawerSid === r.session_id) || pinnedNow(); // before setPage clears it
+  const oldDrawer = document.getElementById("transcript");
+  const linesTop = oldDrawer && drawerSid === r.session_id ? oldDrawer.querySelector(".transcript-lines").scrollTop : 0;
   setPage("session");
   renderPageHead(r); // before the note: the check details it fills are in the 更多 menu
-  main.replaceChildren(head, warnings || "", el("div", { class: "workspace" }, transcript, notePanel));
+  main.replaceChildren(head, warnings || "", el("div", { class: "workspace" }, notePanel));
+  if (oldDrawer) oldDrawer.remove();
+  main.after(transcript); // beside main in the layout grid: a pinned drawer is a column there
+  transcript.querySelector(".transcript-lines").scrollTop = linesTop;
+  setDrawer(keepOpen);
   loadVersions(r.session_id); // the check details' 先前版本 (ticket 06)
   decorateTranscript(r); // web/transcript_edit.js: line editing, confirmed speakers, review banner
   decorateAudio(r); // web/audio.js: original audio notice and delete button
   decoratePlayback(r); // web/playback.js: mini player and a play button per line
   renderRiskGate();
   renderNote();
-  if (focusSeg) highlight([focusSeg]);
+  if (focusSeg) showSegments([focusSeg], null);
   head.querySelector("h1").focus({ preventScroll: true });
 }
 

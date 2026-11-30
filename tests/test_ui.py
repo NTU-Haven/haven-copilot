@@ -204,12 +204,16 @@ class SourceTest(unittest.TestCase):
         self.assertNotIn("scrollIntoView({ block: \"center\", behavior: \"smooth\" });\n  });\n}", JS.split("function focusNextBlocking")[0])
 
     def test_layout_keeps_two_columns_on_a_zoomed_projector(self):  # UX-18
-        # 1280 px at 150% zoom is 853 CSS px: the columns must not collapse above 720.
+        # 1280 px at 150% zoom is 853 CSS px. Rewritten for Design A ticket 04: the transcript is
+        # no longer a column that could squeeze the note there. The note keeps the page's width
+        # at every size, the transcript is a drawer over it, and only from 1440 px can it be
+        # pinned as a second column beside the note.
         widths = [int(w) for w in re.findall(r"@media \(max-width: (\d+)px\)", CSS)]
-        collapse = CSS.split("@media (max-width: 720px)")[1]
-        self.assertIn(".workspace { grid-template-columns: minmax(0, 1fr); }", collapse)
-        self.assertEqual(sorted(widths), [720, 1100])
+        self.assertEqual(sorted(widths), [1100])
+        self.assertIn(".workspace { display: grid; grid-template-columns: minmax(0, 1fr);", CSS)
         self.assertNotRegex(CSS.split("@media (max-width: 1100px)")[1].split("@media")[0], r"\.workspace")
+        self.assertIn("body.page-session.drawer-pinned.drawer-open .layout { grid-template-columns: minmax(0, 1fr) 480px; }",
+                      CSS.split("@media (min-width: 1440px) {")[1])
         self.assertRegex(CSS, r"\.risk-panel \{[^}]*max-height: 45vh")  # UX-21
 
     def test_wording(self):  # UX-22, UX-17, SEC-I8
@@ -583,8 +587,72 @@ class DesignA03HeaderTest(unittest.TestCase):
         self.assertNotIn("回個案", session)  # the breadcrumb replaces the back button
 
     def test_transcript_button(self):
-        self.assertIn('id: "transcript-btn", "aria-controls": "transcript", onclick: showTranscript', self.HEAD)
-        self.assertIn('el("section", { class: "card transcript", id: "transcript"', JS)
+        # Design A ticket 04: the button opens and closes the transcript drawer.
+        self.assertIn('id: "transcript-btn", "aria-controls": "transcript", "aria-expanded": String(drawerOpen)', self.HEAD)
+        self.assertIn("onclick: (e) => (drawerOpen ? closeDrawer() : openDrawer(e.currentTarget))", self.HEAD)
+        self.assertIn('el("section", { class: "transcript drawer", id: "transcript"', JS)
+
+
+class DesignA04DrawerTest(unittest.TestCase):
+    """Design A ticket 04: the transcript drawer (DESIGN.md §5.2)."""
+
+    SESSION = JS.split("function renderSession(")[1].split("\nfunction ")[0]
+
+    def test_numbers_open_the_drawer_at_their_lines(self):
+        show = JS.split("function showSegments(ids, trigger) {")[1].split("\n}")[0]
+        self.assertIn("openDrawer(trigger, !!trigger);", show)
+        self.assertIn("highlight(ids);", show)
+        peek = JS.split("function citationPeek(")[1].split("\n}")[0]
+        self.assertIn("showSegments(ids, btn);", peek)
+        # every #number button opens the drawer, not only marks a hidden line
+        self.assertNotRegex(JS, r'class: "ev", onclick: \(\) => highlight\(')
+        self.assertIn("if (focusSeg) showSegments([focusSeg], null);", self.SESSION)
+
+    def test_esc_and_close_give_the_focus_back(self):
+        close = JS.split("function closeDrawer() {")[1].split("\n}")[0]
+        self.assertIn("drawerTrigger && drawerTrigger.isConnected ? drawerTrigger : document.getElementById(\"transcript-btn\")", close)
+        self.assertIn("back.focus(", close)
+        esc = JS.split("document.addEventListener(\"keydown\", (e) => {\n  if (e.key !== \"Escape\" || e.defaultPrevented || !drawerOpen")[1].split("\n});")[0]
+        self.assertIn("closeDrawer();", esc)
+        self.assertIn('document.querySelector("dialog[open]")', JS.split("|| !drawerOpen")[1].split("\n")[0])  # a dialog's Esc is its own
+        more = JS.split("function moreOpen(open) {")[1].split("\nfunction ")[0]
+        self.assertIn("e.preventDefault(); // handled", more)  # Esc in 更多 does not also close the drawer
+        self.assertIn('el("button", { type: "button", class: "drawer-close", "aria-label": "關閉逐字稿"', self.SESSION)
+        # Esc while editing a sentence or a transcript line is theirs (they prevent the default)
+        edit = (REPO / "web" / "transcript_edit.js").read_text(encoding="utf-8")
+        self.assertIn('if (e.key === "Escape") { e.preventDefault(); put(said, kept); }', edit)
+
+    def test_pinning_only_from_1440_and_kept_for_the_tab(self):
+        self.assertIn('const PIN_WIDTH = matchMedia("(min-width: 1440px)");', JS)
+        self.assertIn('sessionStorage.getItem("haven.drawerPinned") === "1"', JS)
+        self.assertIn('try { sessionStorage.setItem("haven.drawerPinned"', JS)
+        self.assertIn(".drawer-pin { display: none; }", CSS)
+        wide = CSS.split("@media (min-width: 1440px) {")[1].split("\n}")[0]
+        self.assertIn(".drawer-pin { display: inline-flex;", wide)
+        self.assertIn("body.page-session.drawer-pinned.drawer-open .layout { grid-template-columns: minmax(0, 1fr) 480px; }", wide)
+        self.assertIn("position: sticky", wide)  # a column beside the note, not over it
+        self.assertIn('"aria-pressed": String(drawerPinned)', self.SESSION)
+
+    def test_drawer_size_motion_and_hiding(self):
+        drawer = CSS.split(".drawer {")[1].split("}")[0]
+        self.assertIn("width: min(480px, 100vw);", drawer)
+        self.assertIn("visibility: hidden;", drawer)  # closed: out of the tab order and the reading order
+        self.assertIn("transition: transform 200ms ease", drawer)
+        reduced = CSS.split("@media (prefers-reduced-motion: reduce) {\n  .drawer")[1].split("}")[0]
+        self.assertIn("transition: none;", reduced)
+        self.assertIn('matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"', JS)
+        self.assertNotIn(".transcript { position: sticky", CSS)  # no longer a column of the workspace
+
+    def test_drawer_lives_beside_main_and_leaves_with_the_page(self):
+        self.assertIn('main.replaceChildren(head, warnings || "", el("div", { class: "workspace" }, notePanel));', self.SESSION)
+        self.assertIn("main.after(transcript);", self.SESSION)
+        page = JS.split("function setPage(kind) {")[1].split("\n}")[0]
+        self.assertIn("drawer.remove();", page)
+        self.assertIn('document.body.classList.remove("drawer-open");', page)
+        audio = (REPO / "web" / "audio.js").read_text(encoding="utf-8")
+        self.assertIn('box.querySelector(".drawer-head")', audio)
+        playback = (REPO / "web" / "playback.js").read_text(encoding="utf-8")
+        self.assertIn('document.querySelector("section.transcript .transcript-lines")', playback)
 
 
 class DesignA02BaselineTest(unittest.TestCase):
@@ -639,7 +707,8 @@ class DesignA02BaselineTest(unittest.TestCase):
     def test_the_session_page_has_one_h1(self):
         render = JS.split("function renderSession(")[1].split("\nasync function ")[0].split("\nfunction ")[0]
         self.assertEqual(render.count('el("h1"'), 1)
-        self.assertNotIn('el("h2"', render)
+        # the only h2 is the transcript drawer's title (Design A ticket 04)
+        self.assertEqual(re.findall(r'el\("h2", \{[^}]*\}', render), ['el("h2", { id: "drawer-title" }'])
         self.assertIn('head.querySelector("h1").focus', render)
         self.assertIn(".session-head h1", CSS)
         self.assertNotIn(".session-head h2", CSS)

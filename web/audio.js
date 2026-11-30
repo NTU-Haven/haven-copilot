@@ -1,5 +1,5 @@
 "use strict";
-// Original audio on the session page (ticket 08): a notice above the transcript saying
+// Original audio on the session page (ticket 08): a notice at the top of the transcript drawer saying
 // whether the recording is still kept, how long it will be, and a button to delete it
 // now. Loaded after app.js and uses its helpers (el, post, busy, toast, session, ...).
 // All text goes in as text nodes. Playback is a separate ticket.
@@ -39,7 +39,7 @@ function decorateAudio(r) {
   const notice = el("details", { class: `audio-notice${cls}`, id: "audio-notice", open: wasOpen },
     el("summary", { role: "status" }, `原始錄音：${state}`),
     el("div", { class: "audio-details" }, details));
-  box.querySelector("h3").after(notice);
+  (box.querySelector(".drawer-head") || box.firstElementChild).after(notice); // the transcript drawer's title row (Design A 04)
 }
 
 async function deleteAudio(btn) {
