@@ -57,6 +57,29 @@ def browser_pending(sentences: list[dict]) -> tuple[int, int]:
     return tuple(json.loads(out.stdout))
 
 
+def js_named(name: str) -> str:
+    m = re.search(rf"^function {name}\(\) \{{.*?^\}}", JS, re.S | re.M)
+    assert m, name
+    return m.group(0)
+
+
+def browser_exceptions(sentences: list[dict]) -> dict:
+    """The sign-off summary's numbers (Design A ticket 11), with the page's own functions."""
+    script = "\n".join([
+        "const confirmed = new Set(); const keepReasons = new Map();",
+        "let sentences = {};",
+        js_function("isDirty"), js_named("allSentences"), js_named("flaggedSentences"), js_named("keptFlagged"),
+        "const rows = JSON.parse(require('fs').readFileSync(0, 'utf8'));",
+        "rows.forEach((s, i) => { s.key = i; s.verifiedText = s.text; if (s.confirmed_by_therapist) { confirmed.add(i); if (s.keep_reason) keepReasons.set(i, s.keep_reason); } });",
+        "sentences = { all: rows };",
+        "const kept = keptFlagged();",
+        "process.stdout.write(JSON.stringify({ kept: kept.length, kept_no_basis: kept.filter((s) => !(keepReasons.get(s.key) || '').trim()).length }));",
+    ])
+    out = subprocess.run([NODE, "-e", script], input=json.dumps(sentences, ensure_ascii=False), capture_output=True,
+                         text=True, encoding="utf-8", check=True)
+    return json.loads(out.stdout)
+
+
 @unittest.skipUnless(NODE, "node is needed to run the page's own functions")
 class PriorityParityTest(ServerCase, unittest.TestCase):
 
@@ -106,6 +129,31 @@ class PriorityParityTest(ServerCase, unittest.TestCase):
         self.assertTrue(server)  # the case is not trivial
         self.assertEqual(sorted(browser_priority(page)), server)
         self.assertIsNone(store.get_signature(sid))
+
+    def test_sign_off_summary_counts_what_the_server_counts(self):
+        # Design A ticket 11: 「您保留了 N 句被標出的句子（M 句未寫依據）」 is the server's count too.
+        sid = "C001-S74"
+        self.data.add_session(sid, LINES, session_no=74, source="model")
+        _, view = self.call(f"/api/sessions/{sid}/open", {})
+        sections = {k: [{"text": s["text"], "evidence": s["evidence"], "source": s["source"]} for s in v]
+                    for k, v in view["note"]["sections"].items()}
+        first = next(iter(sections))
+        sections[first] += [
+            {"text": "個案表示與哥哥每天通電話。", "evidence": [3], "source": "transcript", "confirmed_by_therapist": True},
+            {"text": "心理師觀察到個案進門時眼眶泛紅。", "evidence": [], "source": "transcript",
+             "confirmed_by_therapist": True, "keep_reason": "會談中觀察到的非語言行為"},
+            {"text": "心理師觀察到個案說話時不斷搓手。", "evidence": [], "source": "transcript", "confirmed_by_therapist": True},
+        ]
+        status, checked = self.call(f"/api/sessions/{sid}/verify", {"template": view["note"]["template"], "sections": sections,
+                                                                   "base_revision": view["revision"]})
+        self.assertEqual(status, 200, checked)
+        _, view = self.call(f"/api/sessions/{sid}/open", {})
+        page = [s for v in view["note"]["sections"].values() for s in v]
+        server = view["exceptions"]
+        self.assertGreaterEqual(server["kept"], 2)  # the case is not trivial
+        self.assertGreaterEqual(server["kept_no_basis"], 1)
+        self.assertLess(server["kept_no_basis"], server["kept"])
+        self.assertEqual(browser_exceptions(page), server)
 
     def test_edited_sentences_count_only_in_the_browser(self):
         s = {"text": "改過的句子。", "evidence": [1], "status": "supported", "source": "transcript"}

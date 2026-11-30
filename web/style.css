@@ -324,6 +324,23 @@ button.add, .sentence button, .gate-item button { font-size: var(--fs-ui); paddi
 .signed { color: var(--verified); }
 .warnings { border-left: 4px solid var(--error); background: var(--error-bg); color: var(--ink); border-radius: var(--radius); padding: var(--space-2) var(--space-4); margin-bottom: var(--space-3); font-size: var(--fs-ui); font-weight: 600; }
 #sign-status { margin-top: var(--space-2); font-size: var(--fs-ui); }
+/* The sign-off at the end of the paper (Design A ticket 11, DESIGN.md §6.5): the summary of what
+   the therapist answers for, then the name, the statement and 確認並簽核. */
+.sign-area { scroll-margin-top: calc(var(--head-h) + var(--status-h) + var(--space-4)); margin-top: var(--gap-section); padding-top: var(--space-4); border-top: 1px solid var(--ink); font-size: var(--fs-ui); max-width: var(--measure); }
+.sign-area h3 { margin: 0 0 var(--space-2); font-family: var(--font-serif); font-size: var(--fs-section); font-weight: 700; }
+.sign-lead { margin: 0 0 var(--space-1); }
+.sign-list { margin: 0 0 var(--space-3); padding-left: var(--space-4); display: grid; gap: var(--space-1); }
+.sign-list ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); display: grid; gap: var(--space-1); }
+.sign-list li > span { margin-right: var(--space-2); }
+.sign-list button.go { font-size: var(--fs-ui); padding: 1px var(--space-2); }
+#sign-form .field { display: flex; flex-direction: column; gap: var(--space-1); max-width: 20em; margin: var(--space-2) 0; }
+#sign-form .field input[readonly] { background: var(--desk); color: var(--ink); }
+#sign-form .check { margin: var(--space-2) 0; }
+.sign-actions { margin: var(--space-3) 0 var(--space-1); }
+.sign-actions button.primary { min-height: var(--btn-h-lg); padding: 0 var(--space-5); }
+.sign-why { display: flex; gap: var(--space-2); align-items: baseline; flex-wrap: wrap; color: var(--ink); }
+.sign-why:empty { display: none; }
+.sign-note { color: var(--muted); margin: var(--space-1) 0; }
 .gate-item { font-size: var(--fs-ui); padding: var(--space-1) var(--space-2); margin-bottom: var(--space-1); border-left: 4px solid var(--error); background: var(--error-bg); color: var(--ink); border-radius: var(--radius); display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .gate-item.done { border-left-color: var(--ink); background: transparent; color: var(--muted); }
 .signed-box { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); font-size: var(--fs-ui); }
@@ -338,7 +355,6 @@ dialog { border: 1px solid var(--line); border-radius: var(--radius); background
 dialog::backdrop { background: color-mix(in srgb, var(--ink) 55%, transparent); }
 dialog h3 { margin: 0 0 var(--space-2); }
 dialog ul { margin: var(--space-1) 0 var(--space-2); padding-left: var(--space-4); max-height: 30vh; overflow: auto; }
-.kept-title { font-weight: 600; font-size: var(--fs-ui); }
 .dialog-note { font-size: var(--fs-ui); color: var(--muted); }
 .dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-3); }
 dialog .field, dialog .check { margin: var(--space-2) 0; font-size: var(--fs-ui); }

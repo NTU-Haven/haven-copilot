@@ -313,6 +313,7 @@ def _session_view(sid: str) -> dict:
         result.setdefault("attestations", {})
     result["pending"] = ({"count": 0, "sentences": 0, "speakers": 0, "speaker_sentences": 0, "review": 0, "risk": 0, "attest": 0} if signature
                          else signing.pending(result["note"], result["review_status"], result["risk_uncovered"], result["attestations"]))
+    result["exceptions"] = signing.exceptions(result["note"])  # the sign-off summary's numbers (ticket 11)
     return result
 
 

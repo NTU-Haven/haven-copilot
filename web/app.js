@@ -1236,10 +1236,14 @@ function goPending(step) {
 }
 
 function focusSignArea() {
-  const btn = document.getElementById("sign-btn");
-  if (!btn) return;
-  btn.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  btn.focus({ preventScroll: true });
+  const area = document.getElementById("sign-area");
+  if (!area) return;
+  area.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  const form = document.getElementById("sign-form");
+  // the first thing left to do there: the name (without accounts), the statement, then the button
+  const target = form && (!form.signed_by.readOnly && !form.signed_by.value.trim() ? form.signed_by
+    : !form.checked.checked ? form.checked : document.getElementById("sign-btn"));
+  if (target) target.focus({ preventScroll: true });
 }
 
 // Only with a modifier (DESIGN.md §6.7): plain arrows belong to the Chinese input methods.
@@ -2105,7 +2109,7 @@ function renderSummary() {
   if (!session) return;
   renderCheckDetails();
   renderStatusLine();
-  setSignButton(document.getElementById("sign-btn"));
+  renderSignArea();
 }
 
 // The per-state counts in 更多 › 查核明細 (UX round 2, ticket 03). The metrics, the proportion
@@ -2342,11 +2346,11 @@ function renderSession(r, focusSeg) {
       locked ? null : el("div", { class: "actions" },
         el("button", { type: "button", onclick: addTestSentence, title: "加入一句逐字稿中沒有的內容，示範查核會把它攔下" }, "示範：插入捏造句"),
         el("button", { type: "button", id: "verify-btn", onclick: () => reverify() }, "重新驗證"),
-        el("button", { type: "button", class: "primary", id: "sign-btn", onclick: sign }, "核對完成，確認紀錄"),
       ),
     ),
     el("div", { id: "sign-status", role: "status", "aria-live": "polite" }),
-    locked ? signedBox(r) : null,
+    // The sign-off at the end of the paper (Design A ticket 11, DESIGN.md §6.5): no dialog.
+    locked ? signedBox(r) : signArea(),
   );
 
   // The breadcrumb and the case tag are in the header (Design A ticket 03); the page's one h1
@@ -2579,83 +2583,192 @@ async function reverify() {
 
 let signing = false;
 
+// Flagged sentences the therapist kept anyway: what the sign-off summary says they answer for.
+// The server counts the same on the saved draft (signing.exceptions, the session's "exceptions").
+function keptFlagged() {
+  return flaggedSentences().filter((s) => confirmed.has(s.key));
+}
+
+function sectionOf(s) {
+  return Object.keys(sentences).find((key) => (sentences[key] || []).includes(s));
+}
+
+// One line per place left, in the status line's words and order; 前往 goes there.
+function pendingLabel(item) {
+  if (item.kind === "risk") return `風險線索 #${item.key.slice(1)}：尚未寫入紀錄，也還沒填不納入的理由`;
+  if (item.kind === "review") return "逐字稿改過之後，還沒標記已檢查";
+  if (item.kind === "speakers") return `說話者：${speakerHeldSentences().length} 句只因說話者由模型推測而待確認`;
+  if (item.kind === "attest") return `${sectionName(item.field)}：請表態（寫入內容，或選「本次會談未談及」）`;
+  const s = item.s;
+  const what = isDirty(s) ? "已修改，尚未查核" : noteTitle(s, rowState(s));
+  return `${sectionName(sectionOf(s))}・${what}：「${shorten(s.text.trim(), 24)}」`;
+}
+
+// Where a place is, in a few words, for the reason under 確認並簽核.
+function pendingPlace(item) {
+  if (item.kind === "risk") return `風險線索 #${item.key.slice(1)}`;
+  if (item.kind === "review") return "逐字稿檢查";
+  if (item.kind === "speakers") return "說話者";
+  if (item.kind === "attest") return `「${sectionName(item.field)}」`;
+  return `「${sectionName(sectionOf(item.s))}」`;
+}
+
+function goTo(s) {
+  return el("button", { type: "button", class: "go", onclick: () => focusPending({ kind: "sentence", key: `s${s.key}`, s }) }, "前往");
+}
+
+function goToSection(key) {
+  return el("button", { type: "button", class: "go", onclick: () => {
+    const sec = document.querySelector(`.note-section[data-key="${key}"]`);
+    if (!sec) return;
+    sec.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    const target = sec.querySelector(".attest-row button, .txt") || sec.querySelector("h4");
+    if (target && !target.matches("button, [contenteditable]")) target.setAttribute("tabindex", "-1");
+    if (target) target.focus({ preventScroll: true });
+  } }, "前往");
+}
+
+// The summary above the signature (DESIGN.md §6.5). Read from the same state as the margin notes
+// and the status line: pendingItems while something is left, then the exceptions the therapist
+// answers for — the kept flagged sentences, the stated empty fields, the speakers.
+function signSummary() {
+  const todo = signTodo();
+  const items = pendingItems();
+  if (items.length) {
+    return [el("p", { class: "sign-lead" }, `還有 ${items.length} 處需要您處理，處理完才能簽核：`),
+      el("ul", { class: "sign-list" }, items.map((item) => el("li", {},
+        el("span", {}, pendingLabel(item)),
+        el("button", { type: "button", class: "go", onclick: () => focusPending(item) }, "前往"))))];
+  }
+  if (todo.length) return [el("p", { class: "sign-lead" }, todo[0].text)];
+  const out = [];
+  const kept = keptFlagged();
+  if (kept.length) {
+    const noBasis = kept.filter((s) => !(keepReasons.get(s.key) || "").trim()).length;
+    out.push(el("li", {}, el("span", {}, `您保留了 ${kept.length} 句被標出的句子${noBasis ? `（${noBasis} 句未寫依據）` : ""}`),
+      el("ul", {}, kept.map((s) => el("li", {}, el("span", { class: "muted" }, `${flagName(s)}：「${shorten(s.text.trim(), 24)}」`), goTo(s))))));
+  }
+  const open = flaggedSentences().filter((s) => !confirmed.has(s.key));
+  if (open.length) {
+    out.push(el("li", {}, el("span", {}, `${open.length} 句仍帶查核標示（${flagSummary(open)}），會照原樣簽入紀錄`),
+      el("ul", {}, open.map((s) => el("li", {}, el("span", { class: "muted" }, `「${shorten(s.text.trim(), 24)}」`), goTo(s))))));
+  }
+  for (const key of Object.keys(sentences).filter(attestField)) {
+    const n = (sentences[key] || []).filter((s) => s.text.trim()).length;
+    out.push(el("li", {}, el("span", {}, attested.has(key) ? `${sectionName(key)}：已確認未談及` : `${sectionName(key)}：已寫入 ${n} 句`), goToSection(key)));
+  }
+  if (session.input_mode !== "recap" && (session.transcript || []).length) {
+    const guessed = guessedSegments().length;
+    out.push(el("li", {}, guessed
+      ? [el("span", {}, `說話者：${guessed} 段仍由模型推測（引用到的句子已由您保留）`),
+        el("button", { type: "button", class: "go", onclick: (e) => openSpeakerConfirm(e.currentTarget) }, "對照逐字稿確認")]
+      : el("span", {}, "說話者：已確認")));
+  }
+  if (me.clinical_aids && dismissed.size) out.push(el("li", {}, el("span", {}, `${dismissed.size} 則風險線索未納入紀錄（已填理由）`)));
+  const lead = kept.length || open.length ? "簽核前請再看一次您要負責的例外：" : "每一句都通過查核。簽核前請再看一次：";
+  return [el("p", { class: "sign-lead" }, lead), el("ul", { class: "sign-list" }, out)];
+}
+
+// The block is built once per session and only its summary and button state change after
+// that, so the name typed and the box ticked are never lost to a redraw.
+function signArea() {
+  const form = el("form", { id: "sign-form", novalidate: true },
+    el("label", { class: "field" }, el("span", {}, "簽核者姓名"),
+      // Never someone else's name (DESIGN.md §6.5): the signed-in account, or empty for the therapist to type.
+      el("input", { type: "text", name: "signed_by", maxlength: "80", autocomplete: "off", value: me.user ? me.user.display_name : "",
+        readOnly: !!me.user, "aria-describedby": me.user ? "signer-note" : null })),
+    me.user ? el("p", { class: "sign-note", id: "signer-note" }, "以登入的帳號簽核，不能改成其他人。") : null,
+    el("label", { class: "check" }, el("input", { type: "checkbox", name: "checked" }), " 我已逐句核對這份紀錄與逐字稿，內容由我負責。"),
+    el("div", { class: "sign-actions" },
+      el("button", { type: "submit", class: "primary", id: "sign-btn", "aria-describedby": "sign-why" }, "確認並簽核")),
+    el("div", { id: "sign-why", class: "sign-why" }),
+    el("p", { class: "sign-note" }, "簽核後紀錄不能再修改，只能新增補充紀錄。"),
+    el("p", { class: "problem", id: "sign-error", role: "alert" }),
+  );
+  form.addEventListener("submit", (e) => { e.preventDefault(); sign(); });
+  return el("section", { id: "sign-area", class: "sign-area", "aria-labelledby": "sign-area-title" },
+    el("h3", { id: "sign-area-title" }, "簽核"),
+    el("div", { id: "sign-summary" }),
+    form);
+}
+
+function renderSignArea() {
+  const box = document.getElementById("sign-summary");
+  if (!box || !session || session.signed) return;
+  const keep = document.activeElement && box.contains(document.activeElement) ? document.activeElement.textContent : null;
+  const parts = signSummary();
+  const sig = parts.map((n) => n.textContent).join("|");
+  if (box.getAttribute("data-sig") !== sig) {
+    box.setAttribute("data-sig", sig);
+    put(box, parts);
+    if (keep) { const b = [...box.querySelectorAll("button")].find((x) => x.textContent === keep); if (b) b.focus({ preventScroll: true }); }
+  }
+  const btn = document.getElementById("sign-btn");
+  setSignButton(btn);
+  const why = document.getElementById("sign-why");
+  if (!why) return;
+  const todo = signTodo();
+  const items = pendingItems();
+  // Everything left is above this block, at the end of the paper: the first place is 上方.
+  const text = !todo.length ? "" : items.length ? `還不能簽核：還有 ${items.length} 處需要您處理，第一處在上方的${pendingPlace(items[0])}。`
+    : `還不能簽核：${todo[0].text}`;
+  const wsig = `${text}|${items.length ? items[0].key : ""}`;
+  if (why.getAttribute("data-sig") === wsig) return;
+  why.setAttribute("data-sig", wsig);
+  const focused = document.activeElement && why.contains(document.activeElement);
+  put(why, text ? el("span", {}, text) : null,
+    items.length ? el("button", { type: "button", id: "sign-first", onclick: () => { pendingAt = null; goPending(1); } }, "前往第一處") : null);
+  if (focused) { const b = document.getElementById("sign-first"); if (b) b.focus({ preventScroll: true }); else if (btn) btn.focus({ preventScroll: true }); }
+}
+
 async function sign() {
   if (signing || !session || session.signed) return;
   const btn = document.getElementById("sign-btn");
+  const form = document.getElementById("sign-form");
+  const error = document.getElementById("sign-error");
+  if (!form) return;
+  error.textContent = "";
   // The server checks the note again whatever is sent; verifying first shows the
-  // therapist the same result before a name is asked for.
+  // therapist the same result before signing.
   syncFromDom();
   if (counts().dirty && !(await reverify())) return;
   const todo = signTodo();
   if (todo.length) {
-    showMessage(`紀錄還不能確認：${todo[0].text}`, true);
-    if (pendingItems().length) { pendingAt = null; goPending(1); } // the first place, above the button
+    renderSignArea(); // says why, under the button
+    if (pendingItems().length) { pendingAt = null; goPending(1); } // the first place, above this block
     return;
   }
-  const dlg = document.getElementById("sign-dialog");
-  const form = document.getElementById("sign-form");
-  const c = counts();
-  // Every sentence that still carries a mark, kept or not (DESIGN.md §12.1; ticket 11 replaces
-  // this dialog with the summary at the end of the paper).
-  const flagged = flaggedSentences();
-  const kept = flagged.filter((s) => confirmed.has(s.key));
-  document.getElementById("sign-summary").textContent =
-    `${session.client_alias || session.client_id}・第 ${session.session_no} 次會談（${session.date}）。這份紀錄共 ${c.total} 句，`
-    + (flagged.length ? `其中 ${flagged.length} 句仍帶查核標示（${flagSummary(flagged)}），${kept.length} 句由您確認保留` : "每一句都通過查核")
-    + (me.clinical_aids ? `；${dismissed.size} 則風險線索未納入紀錄。` : "。");
-  put(document.getElementById("sign-kept"),
-    flagged.length ? el("div", { class: "kept-title" }, `仍帶查核標示的句子（${flagged.length} 句）：`) : null,
-    flagged.length ? el("ul", {}, flagged.map((s) => el("li", {}, s.text.trim(),
-      el("div", { class: "flag-note" }, `${flagName(s)}${confirmed.has(s.key) ? "・您確認保留" : ""}${s.reason ? `：${s.reason}` : ""}`)))) : null,
-    dismissed.size ? el("div", { class: "kept-title" }, "未納入紀錄的風險線索：") : null,
-    dismissed.size ? el("ul", {}, [...dismissed].map(([seg, reason]) => el("li", {}, `#${seg}：${reason}`))) : null,
-  );
-  // Never someone else's name (DESIGN.md §6.5): the signed-in account, or empty for the therapist to type.
-  form.signed_by.value = me.user ? me.user.display_name : "";
-  form.signed_by.readOnly = !!me.user; // with accounts the server signs as the signed-in account
-  form.checked.checked = false;
-  document.getElementById("sign-error").textContent = "";
-  document.getElementById("sign-cancel").onclick = () => dlg.close();
-  form.onsubmit = async (e) => {
-    e.preventDefault();
-    if (signing) return; // a second click or Enter while the first request is running
-    const by = form.signed_by.value.trim();
-    if (!by || !form.checked.checked) return;
-    signing = true;
-    const my = nav, sid = session.session_id;
-    const confirmBtn = document.getElementById("sign-confirm");
-    try {
-      await busy(confirmBtn, "確認中", () => post(`/api/sessions/${encodeURIComponent(sid)}/sign`, {
-        signed_by: by, note: notePayload().payload, base_revision: session.revision || 0,
-        risk_dismissals: [...dismissed].map(([segment_id, reason]) => ({ segment_id, reason })),
-      }));
-      dlg.close();
-      edited = false;
-      // Show what the server filed, read-only, rather than what this page had.
+  const by = form.signed_by.value.trim();
+  if (!by) { error.textContent = "請填寫簽核者姓名。"; form.signed_by.focus(); return; }
+  if (!form.checked.checked) { error.textContent = "請先勾選「我已逐句核對這份紀錄與逐字稿，內容由我負責。」"; form.checked.focus(); return; }
+  signing = true;
+  const my = nav, sid = session.session_id;
+  try {
+    await busy(btn, "簽核中", () => post(`/api/sessions/${encodeURIComponent(sid)}/sign`, {
+      signed_by: by, note: notePayload().payload, base_revision: session.revision || 0,
+      risk_dismissals: [...dismissed].map(([segment_id, reason]) => ({ segment_id, reason })),
+    }));
+    edited = false;
+    // Show what the server filed, read-only, rather than what this page had.
+    if (my === nav) await openSession(sid);
+  } catch (err) {
+    if (err.status === 409 && err.data && /already signed/.test(err.data.error || "")) {
+      edited = false; // signed a moment ago (a double submit, or another window): show the record, not an error
       if (my === nav) await openSession(sid);
-    } catch (err) {
-      if (err.status === 409 && err.data && /already signed/.test(err.data.error || "")) {
-        dlg.close(); // signed a moment ago (a double submit, or another window): show the record, not an error
-        edited = false;
-        if (my === nav) await openSession(sid);
-        return;
-      }
-      if (err.data && err.data.conflict) { dlg.close(); showConflict(err.message); return; }
-      document.getElementById("sign-error").textContent = `沒有確認：${err.message}`;
-      if (err.data && err.data.risk_uncovered && my === nav) {
-        session.risk_uncovered = err.data.risk_uncovered;
-        dlg.close();
-        showMessage(`沒有確認：${err.message}`, true);
-        renderRiskGate();
-        renderSummary();
-      }
-    } finally {
-      signing = false;
-      if (btn && btn.isConnected) setSignButton(btn);
+      return;
     }
-  };
-  dlg.showModal();
-  form.signed_by.focus();
+    if (err.data && err.data.conflict) { showConflict(err.message); return; }
+    if (my !== nav) return;
+    error.textContent = `沒有簽核：${err.message}`;
+    if (err.data && err.data.risk_uncovered) {
+      session.risk_uncovered = err.data.risk_uncovered;
+      renderRiskGate();
+      renderSummary();
+    }
+  } finally {
+    signing = false;
+    if (btn && btn.isConnected) setSignButton(btn);
+  }
 }
 
 // ---------- recording in the browser ----------

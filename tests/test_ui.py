@@ -173,9 +173,14 @@ class SourceTest(unittest.TestCase):
 
     def test_no_native_prompt_and_a_signing_dialog(self):  # UX-16
         self.assertNotRegex(JS, r"(?<![A-Za-z_.])prompt\(")
-        self.assertIn('<dialog id="sign-dialog"', HTML)
-        self.assertIn("我已逐句核對", HTML)
-        self.assertRegex(HTML, r'name="checked" required')
+        # Design A ticket 11: the sign-off is the end of the paper, not a dialog; the statement
+        # must still be ticked (checked in sign(), since the button explains while blocked).
+        self.assertNotIn('id="sign-dialog"', HTML)
+        area = JS.split("function signArea() {")[1].split("\n}")[0]
+        self.assertIn("我已逐句核對這份紀錄與逐字稿，內容由我負責。", area)
+        self.assertIn('el("input", { type: "checkbox", name: "checked" })', area)
+        sign = JS.split("async function sign() {")[1].split("\n}")[0]
+        self.assertIn("if (!form.checked.checked)", sign)
         self.assertIn('dateStyle: "long"', JS)
 
     def test_sign_out_only_saves_the_draft(self):  # ticket 09
@@ -287,7 +292,10 @@ class UxRound1SourceTest(unittest.TestCase):
         self.assertIn('download("md", "匯出紀錄（Markdown）", true)', export)  # the confirmed page's one primary button
         review = JS.split("function renderSession(")[1].split("\nfunction ")[0]
         panel = review.split("const notePanel = ")[1].split("const head = ")[0]
-        self.assertEqual(panel.count('class: "primary"'), 1)  # 核對完成，確認紀錄
+        # Design A ticket 11: the paper's one primary is 確認並簽核, in the sign-off block at its end.
+        self.assertEqual(panel.count('class: "primary"'), 0)
+        self.assertIn("locked ? signedBox(r) : signArea(),", panel)
+        self.assertEqual(JS.split("function signArea() {")[1].split("\n}")[0].count('class: "primary"'), 1)
         # Design A ticket 09: the transcript drawer is its own block; its one primary is 全部確認.
         drawer = review.split("const transcript = ")[1].split("const notePanel = ")[0]
         self.assertEqual(drawer.count('class: "primary"'), 1)
@@ -384,7 +392,8 @@ class UxRound2SourceTest(unittest.TestCase):
         self.assertIn('class: rule ? "primary fix" : "fix"', JS)
         self.assertNotIn('class: "primary fix"', JS)
         panel = JS.split("const notePanel = ")[1].split("const head = ")[0]
-        self.assertEqual(panel.count('class: "primary"'), 1)  # 核對完成，確認紀錄
+        self.assertEqual(panel.count('class: "primary"'), 0)  # Design A ticket 11: 確認並簽核 is in signArea
+        self.assertEqual(JS.split("function signArea() {")[1].split("\n}")[0].count('class: "primary"'), 1)
 
     def test_02_confirmed_block_is_short_and_archive_can_be_undone(self):
         box = JS.split("function signedBox(r)")[1].split("\n}")[0]
@@ -570,9 +579,13 @@ class Feedback3SourceTest(unittest.TestCase):
         for kind in ("openRiskCues()", 'session.review_status === "needs_review"', "needsPriority(s)", "needsAttestation(key)"):
             self.assertIn(kind, items, kind)
         self.assertIn("return signTodo().length > 0;", JS)
-        sign = JS.split("async function sign() {")[1].split("const dlg")[0]
-        self.assertIn("showMessage(`紀錄還不能確認：${todo[0].text}`, true);", sign)
+        # Design A ticket 11: the reason is said under 確認並簽核, pointing up to the first place.
+        sign = JS.split("async function sign() {")[1].split("const by = ")[0]
+        self.assertIn("renderSignArea(); // says why, under the button", sign)
         self.assertIn("goPending(1)", sign)
+        why = JS.split("function renderSignArea() {")[1].split("\n}")[0]
+        self.assertIn("第一處在上方", why)
+        self.assertIn('"前往第一處"', why)
         btn = JS.split("function setSignButton(btn) {")[1].split("\n}")[0]
         self.assertIn('setAttribute("aria-disabled", "true")', btn)
         self.assertIn("btn.disabled = false;", btn)  # still focusable: a click explains
@@ -769,7 +782,13 @@ class DesignA06StatusLineTest(unittest.TestCase):
 
     def test_one_count_on_the_page(self):
         # the only place that counts what is left is the status line
-        self.assertEqual(len(re.findall(r"需要您處理", JS)), 3)  # the line (twice) and the confirm button's reason
+        # the line (twice), the confirm button's reason, and (Design A ticket 11) the sign-off summary
+        # and its reason under 確認並簽核, both from the same pendingItems()
+        self.assertEqual(len(re.findall(r"需要您處理", JS)), 5)
+        for fn in ("signSummary", "renderSignArea"):
+            body = JS.split(f"function {fn}() {{")[1].split("\n}")[0]
+            self.assertIn("const items = pendingItems();", body, fn)
+            self.assertIn("${items.length} 處需要您處理", body, fn)
         for gone in ('"verify-summary"', '"verify-counter"', "class: \"metric", "renderFilterBar", "reviewIntro"):
             self.assertNotIn(gone, JS, gone)
         summary = JS.split("function renderSummary() {")[1].split("\n}")[0]
@@ -995,8 +1014,10 @@ class DesignA02BaselineTest(unittest.TestCase):
                 self.assertNotIn("未提及", f.hint, f"{t.id}.{f.key}")
 
     def test_the_signer_is_never_someone_else(self):
-        sign = JS.split("const dlg = document.getElementById(\"sign-dialog\");")[1].split("dlg.showModal();")[0]
-        self.assertIn('form.signed_by.value = me.user ? me.user.display_name : "";', sign)
+        # Design A ticket 11: the name field of the sign-off block.
+        sign = JS.split("function signArea() {")[1].split("\n}")[0]
+        self.assertIn('value: me.user ? me.user.display_name : "",', sign)
+        self.assertIn("readOnly: !!me.user,", sign)
         self.assertNotIn("session.therapist", sign)
         box = JS.split("function signedBox(r)")[1].split("\n}")[0]
         self.assertIn('value: me.user ? me.user.display_name : "",', box)  # an addendum is not by the signer either
@@ -1008,14 +1029,17 @@ class DesignA02BaselineTest(unittest.TestCase):
         self.assertIn("const flagged = flaggedSentences();", summary)
         # "every sentence passed" only when nothing carries a mark
         self.assertRegex(summary, r"flagged\.length\s*\?[^:]*仍有 \$\{flagged\.length\} 句帶查核標示[\s\S]*?:\s*\"可以簽核：每一句都通過查核。\"")
-        sign = JS.split("const dlg = document.getElementById(\"sign-dialog\");")[1].split("dlg.showModal();")[0]
-        self.assertIn("const flagged = flaggedSentences();", sign)
-        self.assertIn("仍帶查核標示的句子（${flagged.length} 句）", sign)
+        # Design A ticket 11: the sign-off summary names the kept ones and the ones still marked.
+        sign = JS.split("function signSummary() {")[1].split("\n}")[0]
+        self.assertIn("const kept = keptFlagged();", sign)
+        self.assertIn("flaggedSentences().filter((s) => !confirmed.has(s.key))", sign)
+        self.assertIn("仍帶查核標示（${flagSummary(open)}）", sign)
+        self.assertIn("return flaggedSentences().filter((s) => confirmed.has(s.key));", JS)
         flagged = JS.split("function flaggedSentences() {")[1].split("\n}")[0]
         self.assertIn('s.status === "weak" || s.status === "unsupported"', flagged)  # 來源不足 included, kept or not
         self.assertNotIn("confirmed", flagged)
         self.assertNotIn("isBlocking", flagged)
-        self.assertIn("me.clinical_aids ?", sign)  # no 風險線索 line while the clinical aids are off
+        self.assertIn("if (me.clinical_aids && dismissed.size)", sign)  # no 風險線索 line while the clinical aids are off
 
     def test_the_session_page_has_one_h1(self):
         render = JS.split("function renderSession(")[1].split("\nasync function ")[0].split("\nfunction ")[0]
@@ -1032,6 +1056,70 @@ class DesignA02ServerTest(ServerCase, unittest.TestCase):
         status, body = self.call("/api/templates")
         self.assertEqual(status, 200)
         self.assertNotIn("未提及", json.dumps(body, ensure_ascii=False))
+
+
+class DesignA11SignOffTest(unittest.TestCase):
+    """Design A ticket 11: the sign-off at the end of the paper (DESIGN.md §6.5)."""
+
+    AREA = JS.split("function signArea() {")[1].split("\n}")[0]
+    SUMMARY = JS.split("function signSummary() {")[1].split("\n}")[0]
+    WHY = JS.split("function renderSignArea() {")[1].split("\n}")[0]
+
+    def test_no_dialog_and_the_block_ends_the_paper(self):
+        self.assertNotIn("sign-dialog", HTML + JS)
+        self.assertNotIn("showModal", JS.split("async function sign() {")[1].split("\n}")[0])
+        panel = JS.split("const notePanel = ")[1].split("const head = ")[0]
+        self.assertRegex(panel, r"locked \? signedBox\(r\) : signArea\(\),\s*\);\s*(//[^\n]*\s*)*$")  # the paper's last part
+        self.assertIn('"確認並簽核"', self.AREA)
+        self.assertIn(".sign-actions button.primary { min-height: var(--btn-h-lg);", CSS)  # 2.75 rem
+        self.assertIn("--btn-h-lg: 2.75rem;", CSS)
+
+    def test_the_summary_reads_the_same_state_as_the_notes_and_the_status_line(self):
+        self.assertIn("const items = pendingItems();", self.SUMMARY)
+        self.assertIn("signTodo()", self.SUMMARY)
+        self.assertIn("onclick: () => focusPending(item)", self.SUMMARY)  # 前往 each place
+        for word in ("您保留了 ${kept.length} 句被標出的句子", "句未寫依據", "已確認未談及", "說話者：已確認", "attestField", "guessedSegments()"):
+            self.assertIn(word, self.SUMMARY, word)
+        # every exception goes back to its place
+        self.assertIn("goTo(s)", self.SUMMARY)
+        self.assertIn("goToSection(key)", self.SUMMARY)
+        self.assertIn("renderSignArea();", JS.split("function renderSummary() {")[1].split("\n}")[0])
+
+    def test_the_name_is_the_account_or_empty(self):
+        self.assertIn('value: me.user ? me.user.display_name : "",', self.AREA)
+        self.assertIn("readOnly: !!me.user,", self.AREA)
+        for other in ("session.therapist", "signed_by ||", "王心理師"):
+            self.assertNotIn(other, self.AREA)
+
+    def test_blocked_says_why_and_points_up_to_the_first_place(self):
+        self.assertIn("第一處在上方的${pendingPlace(items[0])}", self.WHY)
+        self.assertIn("goPending(1)", self.WHY)
+        btn = JS.split("function setSignButton(btn) {")[1].split("\n}")[0]
+        self.assertIn('setAttribute("aria-disabled", "true")', btn)
+        self.assertIn('"aria-describedby": "sign-why"', self.AREA)
+
+    def test_a_redraw_keeps_the_name_and_the_tick(self):
+        # the form is built once with the paper; renderSignArea only redraws the summary and the reason
+        self.assertNotIn("sign-form", self.WHY.replace('getElementById("sign-why")', ""))
+        self.assertIn('box.getAttribute("data-sig") !== sig', self.WHY)
+
+
+class DesignA11ServerTest(ServerCase, unittest.TestCase):
+    """The sign-off summary's numbers come with the session (signing.exceptions)."""
+
+    def test_exceptions_count_kept_flagged_sentences(self):
+        from haven import signing
+        note = {"sections": {"S": [
+            {"text": "a", "status": "weak", "confirmed_by_therapist": True, "keep_reason": "依據"},
+            {"text": "b", "status": "unsupported", "confirmed_by_therapist": True},
+            {"text": "c", "status": "weak"},
+            {"text": "d", "status": "supported", "confirmed_by_therapist": True},
+            {"text": "e", "status": "weak", "confirmed_by_therapist": True, "source": "measure"},
+            {"text": "f", "status": "weak", "confirmed_by_therapist": True, "source": "therapist"},
+        ]}}
+        self.assertEqual(signing.exceptions(note), {"kept": 2, "kept_no_basis": 1})
+        _, view = self.call("/api/sessions/C001-S04/open", {})
+        self.assertEqual(set(view["exceptions"]), {"kept", "kept_no_basis"})
 
 
 if __name__ == "__main__":

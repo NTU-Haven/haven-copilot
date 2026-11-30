@@ -52,23 +52,6 @@
     </main>
   </div>
 
-  <dialog id="sign-dialog" aria-labelledby="sign-title">
-    <form method="dialog" id="sign-form">
-      <h3 id="sign-title">確認這份紀錄</h3>
-      <p id="sign-summary"></p>
-      <div id="sign-kept"></div>
-      <label class="field"><span>確認者姓名</span>
-        <input type="text" name="signed_by" required maxlength="80" autocomplete="off"></label>
-      <label class="check"><input type="checkbox" name="checked" required> 我已逐句核對這份紀錄與逐字稿，內容由我負責。</label>
-      <p class="dialog-note">確認後紀錄不能再修改，只能新增補充說明。</p>
-      <p class="problem" id="sign-error" role="alert"></p>
-      <div class="dialog-actions">
-        <button type="button" id="sign-cancel">取消</button>
-        <button type="submit" class="primary" id="sign-confirm">確認</button>
-      </div>
-    </form>
-  </dialog>
-
   <dialog id="reason-dialog" aria-labelledby="reason-title">
     <form method="dialog" id="reason-form">
       <h3 id="reason-title">不納入紀錄的理由</h3>

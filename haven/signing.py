@@ -188,6 +188,16 @@ def pending(note: dict, review_status: str, risk_uncovered: list | None = None, 
             "speaker_sentences": len(held), "review": review, "risk": risk, "attest": attest}
 
 
+def exceptions(note: dict) -> dict:
+    """What the therapist answers for at signing (DESIGN.md §6.5, Design A ticket 11): the
+    flagged sentences kept anyway (來源不足, 說話者待確認, 找不到來源) and, of those, the ones kept
+    with no basis written. The page's sign-off summary counts the same (web/app.js keptFlagged)."""
+    kept = [s for v in (note.get("sections") or {}).values() for s in v
+            if s.get("source") not in ("measure", human_fields.THERAPIST) and (s.get("text") or "").strip()
+            and s.get("status") in ("weak", "unsupported") and s.get("confirmed_by_therapist")]
+    return {"kept": len(kept), "kept_no_basis": sum(1 for s in kept if not (s.get("keep_reason") or "").strip())}
+
+
 def pending_of_draft(result: dict, review_status: str) -> dict:
     """pending() for a stored working draft, with the risk cues the page would show."""
     cues = uncovered_risk(result.get("risk"), result["note"], result.get("draft_dismissals") or []) if config.CLINICAL_AIDS and result.get("risk") else []
