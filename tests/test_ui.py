@@ -1226,7 +1226,8 @@ class DesignA13ClientPageTest(unittest.TestCase):
         status = JS.split("function sessionStatus(m) {")[1].split("\n}")[0]
         for word in ("處需要處理`", '"可以簽核"', "`已由${m.signed_by", '"尚未產生紀錄"', "m.pending ?"):
             self.assertIn(word, status, word)
-        self.assertIn("...[...meta].reverse().map(sessionRow)", JS)  # newest first
+        self.assertIn("[...(b.sessions_meta || [])].reverse()", JS)  # newest first
+        self.assertIn(".map(sessionRow)", JS)
         jobs = (REPO / "web" / "jobs.js").read_text(encoding="utf-8")
         self.assertIn('"轉寫中…"', jobs)
 
@@ -1295,6 +1296,77 @@ class DesignA13ServerTest(ServerCase, unittest.TestCase):
             expected += [m["session_id"] for m in brief["sessions_meta"] if m.get("processed") and not m.get("signed")]
         self.assertEqual(sorted(to_sign), sorted(expected))
         self.assertTrue(to_sign)
+
+
+class DesignA14UploadInPlaceTest(unittest.TestCase):
+    """Design A ticket 14: the upload form opens in place (DESIGN.md §4.4)."""
+
+    TPL = HTML.split('<template id="tpl-client">')[1].split("</template>")[0]
+    JOBS = (REPO / "web" / "jobs.js").read_text(encoding="utf-8")
+
+    def form(self, cls):
+        return self.TPL.split(f'<form class="{cls}" hidden>')[1].split("</form>")[0]
+
+    def test_two_buttons_until_a_file_is_chosen(self):
+        zone = self.TPL.split('<div class="dropzone">')[1].split('<div class="dz-start">')[0]
+        self.assertEqual(zone.strip(), "")  # the start part comes first; both forms start hidden
+        self.assertIn('<form class="upload-form" hidden>', self.TPL)
+        self.assertIn('<form class="record-form" hidden>', self.TPL)
+        self.assertLess(self.TPL.index('<form class="upload-form"'), self.TPL.index('<p class="upload-msg"'))
+        drop = JS.split("function setUpDropzone(")[1].split("\n}")[0]
+        self.assertIn("start.hidden = !!form;", drop)
+        self.assertIn("upForm.audio.files = e.dataTransfer.files;", drop)
+
+    def test_the_fields_in_order(self):
+        up = self.form("upload-form")
+        order = [up.index(x) for x in ('class="dz-file-name"', 'name="session_id"', 'class="input-mode"', 'name="consent" required',
+                                        'name="simulated"', "轉寫並產生紀錄")]
+        self.assertEqual(order, sorted(order))
+        rec = self.form("record-form")
+        order = [rec.index(x) for x in ('name="session_id"', 'class="input-mode"', 'name="consent" required', 'name="simulated"', "開始錄音")]
+        self.assertEqual(order, sorted(order))
+        for f in (up, rec):
+            self.assertIn('<input type="checkbox" name="simulated">', f)  # 模擬會談 starts unticked: real data
+            self.assertIn('value="session" checked> 完整晤談錄音</label>', f)
+            self.assertIn('class="mode-note"', f)  # one line under 會後口述
+
+    def test_next_number_and_no_repeat(self):
+        client = JS.split("async function openClient(id) {")[1].split("\nfunction ")[0]
+        self.assertIn("const nextId = () => {", client)
+        self.assertIn("input.setCustomValidity(sessionIdProblem(input.value, id, taken))", client)
+        problem = JS.split("function sessionIdProblem(value, clientId, taken) {")[1].split("\n}")[0]
+        self.assertIn("v.startsWith(`${clientId.toUpperCase()}-`)", problem)
+        self.assertIn("taken.has(v)", problem)
+        self.assertIn('session_id: upForm.session_id.value.trim().toUpperCase()', client)
+
+    def test_progress_is_a_row_in_the_list(self):
+        client = JS.split("async function openClient(id) {")[1].split("\nfunction ")[0]
+        self.assertNotIn("showJob(", client)  # no separate processing screen after a send
+        self.assertIn("list.prepend(jobRow(job, done));", client)
+        self.assertIn("zone.close();", client)
+        self.assertIn("jobs.map((j) => jobRow(j, done))", client)  # back on the page: still there
+        row = self.JOBS.split("function jobRow(job, onDone) {")[1].split("\n}")[0]
+        self.assertIn("j.message_zh", row)
+        self.assertIn('"重試"', row)
+        self.assertIn("if (!li.isConnected) return;", row)
+        finish = JS.split("async function finishRecording(form) {")[1].split("\n}")[0]
+        self.assertNotIn("showJob(", finish)
+        self.assertIn('new CustomEvent("recording-finished"', finish)
+
+
+class DesignA14ServerTest(ServerCase, unittest.TestCase):
+    """The page's check is a convenience: the server refuses a session id that is taken."""
+
+    def test_a_taken_id_is_refused(self):
+        import urllib.request
+        req = urllib.request.Request(self.base + "/api/upload?client=C001&session_id=C001-S04&consent=1&simulated=1&input_mode=session",
+                                     data=b"RIFF0000WAVE", method="POST", headers={"X-Haven": "1", "X-Filename": "a.wav"})
+        try:
+            urllib.request.urlopen(req)
+            status = 200
+        except urllib.error.HTTPError as err:
+            status = err.code
+        self.assertEqual(status, 409)
 
 
 if __name__ == "__main__":

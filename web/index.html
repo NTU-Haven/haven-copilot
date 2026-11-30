@@ -108,39 +108,45 @@
         <span class="concern"></span>
       </div>
       <div class="access-log"></div>
-      <!-- UX round 1, ticket 05: uploading is the client page's one primary action. -->
+      <!-- UX round 1, ticket 05: uploading is the client page's one primary action. Design A ticket 14
+           (DESIGN.md §4.4): before a file is chosen the zone holds only the two buttons; a chosen file
+           opens the form in place, in this order — the file, the session id, what was recorded, the
+           consent, 模擬會談, then 轉寫並產生紀錄. The recording form asks the same in the same order. -->
       <div class="dropzone">
-        <p class="dz-title">把晤談錄音檔拖到這裡</p>
-        <div class="dz-actions">
-          <button type="button" class="primary dz-pick">上傳晤談錄音</button>
-          <button type="button" class="dz-record">開始錄音</button>
+        <div class="dz-start">
+          <p class="dz-title">把晤談錄音檔拖到這裡</p>
+          <div class="dz-actions">
+            <button type="button" class="primary dz-pick">上傳晤談錄音</button>
+            <button type="button" class="dz-record">開始錄音</button>
+          </div>
+          <p class="dz-formats">支援 wav、mp3、m4a、flac、ogg、opus、webm，單檔 200 MB 以內。錄音在主機轉寫；原始錄音暫存供回聽核對，紀錄確認後或到期時清除。</p>
         </div>
-        <p class="dz-formats">支援 wav、mp3、m4a、flac、ogg、opus、webm，單檔 200 MB 以內。錄音在主機轉寫；原始錄音暫存供回聽核對，紀錄確認後或到期時清除。</p>
-      </div>
         <form class="upload-form" hidden>
-          <h4>上傳晤談錄音</h4>
+          <p class="dz-file"><span class="dz-file-label">錄音檔</span> <span class="dz-file-name"></span>
+            <button type="button" class="link dz-change">換一個檔案</button></p>
+          <input type="file" name="audio" accept="audio/*" hidden>
           <label class="field"><span>會談編號</span>
-            <input type="text" name="session_id" placeholder="例如 C001-S05" required pattern="[A-Za-z0-9\-]{1,40}"></label>
-          <label class="field"><span>錄音檔</span>
-            <input type="file" name="audio" accept="audio/*" required></label>
+            <input type="text" name="session_id" placeholder="例如 C001-S05" required pattern="[A-Za-z0-9\-]{1,40}" autocomplete="off"></label>
           <fieldset class="input-mode">
             <legend>錄音內容</legend>
-            <label class="check"><input type="radio" name="input_mode" value="session" checked> 完整晤談錄音：心理師與個案的對話，轉寫後由本機 AI 推測說話者，請心理師確認。</label>
-            <label class="check"><input type="radio" name="input_mode" value="recap"> 會後口述：只有心理師一人在說話，所有段落視為心理師，不推測說話者；草稿以「心理師口述…」寫成，不會寫成個案說的話。</label>
+            <label class="check"><input type="radio" name="input_mode" value="session" checked> 完整晤談錄音</label>
+            <label class="check"><input type="radio" name="input_mode" value="recap"> 會後口述 <span class="mode-note">只有心理師一人在說話：不推測說話者，草稿寫成「心理師口述…」。</span></label>
           </fieldset>
           <label class="check"><input type="checkbox" name="consent" required> <span class="consent-text">已取得個案書面同意：錄音、本機 AI 轉寫與說話者推測、逐字稿保存</span></label>
           <label class="check"><input type="checkbox" name="simulated"> 這是模擬會談（非真實個案）。不勾選就當作真實個案資料。</label>
-          <button type="submit" class="primary">轉寫並產生紀錄</button>
+          <div class="form-actions">
+            <button type="submit" class="primary">轉寫並產生紀錄</button>
+            <button type="button" class="dz-cancel">取消</button>
+          </div>
         </form>
         <form class="record-form" hidden>
-          <h4>在這裡錄音</h4>
           <p class="record-note">用這台設備的麥克風錄音，每幾秒就把錄到的聲音送到主機，這台設備不存任何錄音檔。錄音期間請保持這個頁面開著、連著診所網路。</p>
           <label class="field"><span>會談編號</span>
-            <input type="text" name="session_id" placeholder="例如 C001-S05" required pattern="[A-Za-z0-9\-]{1,40}"></label>
+            <input type="text" name="session_id" placeholder="例如 C001-S05" required pattern="[A-Za-z0-9\-]{1,40}" autocomplete="off"></label>
           <fieldset class="input-mode">
             <legend>錄音內容</legend>
-            <label class="check"><input type="radio" name="input_mode" value="session" checked> 完整晤談錄音：心理師與個案的對話，轉寫後由本機 AI 推測說話者，請心理師確認。</label>
-            <label class="check"><input type="radio" name="input_mode" value="recap"> 會後口述：只有心理師一人在說話，所有段落視為心理師，不推測說話者；草稿以「心理師口述…」寫成，不會寫成個案說的話。</label>
+            <label class="check"><input type="radio" name="input_mode" value="session" checked> 完整晤談錄音</label>
+            <label class="check"><input type="radio" name="input_mode" value="recap"> 會後口述 <span class="mode-note">只有心理師一人在說話：不推測說話者，草稿寫成「心理師口述…」。</span></label>
           </fieldset>
           <label class="check"><input type="checkbox" name="consent" required> <span class="consent-text">已取得個案書面同意：錄音、本機 AI 轉寫與說話者推測、逐字稿保存</span></label>
           <label class="check"><input type="checkbox" name="simulated"> 這是模擬會談（非真實個案）。不勾選就當作真實個案資料。</label>
@@ -148,11 +154,13 @@
             <button type="submit" class="record-start">開始錄音</button>
             <button type="button" class="record-stop" hidden>結束並產生紀錄</button>
             <button type="button" class="record-cancel" hidden>放棄這段錄音</button>
+            <button type="button" class="dz-cancel">取消</button>
             <span class="record-time" aria-live="off"></span>
           </div>
           <p class="record-msg" role="status" aria-live="polite"></p>
         </form>
-        <p class="upload-msg" role="status" aria-live="polite"></p>
+      </div>
+      <p class="upload-msg" role="status" aria-live="polite"></p>
     </section>
     <section class="card last-plan" hidden aria-labelledby="last-plan-title">
       <h3 id="last-plan-title">上次計畫</h3>

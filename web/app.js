@@ -967,37 +967,78 @@ async function openClient(id) {
       el("p", { class: "plan-source" }, `第 ${lp.session_no} 次會談（${lp.date}）・${lp.label}・已由${lp.signed_by}簽核`));
   }
 
-  // The sessions, newest first; one still being transcribed is at the top (DESIGN.md §4.3).
-  frag.querySelector(".session-list").append(
-    ...jobButtons(brief.jobs).map((b) => el("li", { class: "session-row job" }, b)),
-    ...[...meta].reverse().map(sessionRow));
-  frag.querySelector(".sessions-empty").hidden = meta.length > 0 || (brief.jobs || []).length > 0;
-
+  // The sessions, newest first; one still being processed is a row at the top with its progress
+  // (DESIGN.md §4.3, §4.4). Leaving the page does not stop it; the row is back when the page is.
+  const list = frag.querySelector(".session-list");
+  const empty = frag.querySelector(".sessions-empty");
   const upForm = frag.querySelector(".upload-form");
+  const recForm = frag.querySelector(".record-form");
   const upMsg = frag.querySelector(".upload-msg");
-  const numbers = meta.map((m) => m.session_no || 0);
-  upForm.session_id.value = `${id}-S${String(Math.max(0, ...numbers) + 1).padStart(2, "0")}`;
-  setUpRecording(frag.querySelector(".record-form"), id, upForm.session_id.value);
-  bindInputMode(upForm);
-  bindInputMode(frag.querySelector(".record-form"));
-  setUpDropzone(frag.querySelector(".dropzone"), upForm, frag.querySelector(".record-form"));
+  const taken = new Set(); // session ids this client already has, or that are being processed
+  const fill = (b) => {
+    const jobs = (b.jobs || []).filter((j) => j.status !== "succeeded");
+    const busyIds = new Set(jobs.map((j) => j.session_id));
+    for (const m of b.sessions_meta || []) taken.add(m.session_id.toUpperCase());
+    for (const j of b.jobs || []) taken.add(j.session_id.toUpperCase());
+    put(list, jobs.map((j) => jobRow(j, done)), [...(b.sessions_meta || [])].reverse().filter((m) => !busyIds.has(m.session_id)).map(sessionRow));
+    empty.hidden = list.children.length > 0;
+  };
+  // A job that finished becomes the session's own row (its status from the server's count).
+  const done = async (j) => {
+    toast(`${j.session_id} 已轉寫並產生紀錄草稿。`);
+    loadClients(); // the home page's to-sign count
+    try {
+      const b = await api(`/api/clients/${encodeURIComponent(id)}/brief`);
+      if (list.isConnected) fill(b);
+    } catch (err) { /* the row stays; opening the client page again shows it */ }
+  };
+  fill(brief);
+  // The next number after every one this client has (DESIGN.md §4.4: C001-S05, and it may be changed).
+  const nextId = () => {
+    const nos = [...taken].map((s) => Number((s.match(/-S(\d+)$/) || [])[1] || 0));
+    return `${id}-S${String(Math.max(0, ...meta.map((m) => m.session_no || 0), ...nos) + 1).padStart(2, "0")}`;
+  };
+  upForm.session_id.value = nextId();
+  setUpRecording(recForm, id, upForm.session_id.value);
+  for (const form of [upForm, recForm]) {
+    bindInputMode(form);
+    const input = form.session_id;
+    input.addEventListener("input", () => input.setCustomValidity(sessionIdProblem(input.value, id, taken)));
+  }
+  const zone = setUpDropzone(frag.querySelector(".dropzone"), upForm, recForm, nextId);
+  // After a send, the form folds away and the new session is the first row of the list.
+  const started = (job) => {
+    taken.add(job.session_id.toUpperCase());
+    if (!list.isConnected) return;
+    list.prepend(jobRow(job, done));
+    empty.hidden = true;
+    zone.close();
+  };
+  recForm.addEventListener("recording-finished", (e) => started(e.detail));
   upForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const file = upForm.audio.files[0];
+    const problem = !file ? "請先選擇錄音檔。" : sessionIdProblem(upForm.session_id.value, id, taken) || (!upForm.consent.checked ? "請先勾選「已取得個案書面同意」。" : "");
+    if (problem) {
+      upMsg.className = "upload-msg problem";
+      upMsg.textContent = problem;
+      (!file ? upForm.querySelector(".dz-change") : upForm.consent.checked ? upForm.session_id : upForm.consent).focus();
+      return;
+    }
     const btn = upForm.querySelector("button[type=submit]");
     upMsg.className = "upload-msg";
     upMsg.textContent = "正在送出錄音…";
     await busy(btn, "送出中", async () => {
       try {
-        const q = new URLSearchParams({ client: id, session_id: upForm.session_id.value, consent: upForm.consent.checked ? "1" : "0", simulated: upForm.simulated.checked ? "1" : "0", input_mode: inputMode(upForm) });
+        const q = new URLSearchParams({ client: id, session_id: upForm.session_id.value.trim().toUpperCase(), consent: "1", simulated: upForm.simulated.checked ? "1" : "0", input_mode: inputMode(upForm) });
         const r = await api(`/api/upload?${q}`, { method: "POST", headers: { "X-Filename": encodeURIComponent(file.name) }, body: file });
         markActive(id);
         if (my !== nav) { // the therapist went elsewhere: the job runs on; it is listed on the client page
           toast(`${r.session_id} 已開始在主機上處理，完成後可從個案頁開啟。`);
           return;
         }
-        upMsg.textContent = "錄音已送到主機，開始處理。";
-        showJob(r); // background job: the processing screen polls and opens the draft
+        upMsg.textContent = `${r.session_id} 的錄音已送到主機，正在轉寫；可以離開這個頁面，完成後會出現在會談列表。`;
+        started(r);
       } catch (err) {
         upMsg.className = "upload-msg problem";
         upMsg.textContent = `沒有完成：${err.message}`;
@@ -1027,38 +1068,63 @@ async function openClient(id) {
   main.querySelector(".client-name").focus({ preventScroll: true });
 }
 
-// The client page's upload area (UX round 1, ticket 05): one primary button, a drop zone,
-// and recording as the secondary choice. The upload itself is the same form and API as before.
-function setUpDropzone(zone, upForm, recForm) {
-  const show = (form) => { // the open form's button becomes the one primary action
+// The client page's upload area (UX round 1, ticket 05; Design A ticket 14, DESIGN.md §4.4).
+// Before a file is chosen the zone holds only 〔上傳晤談錄音〕〔開始錄音〕; a chosen (or dropped)
+// file opens the upload form in place, 開始錄音 opens the recording form the same way, and 取消
+// folds either back. Returns close() for after a send.
+function setUpDropzone(zone, upForm, recForm, nextId) {
+  const start = zone.querySelector(".dz-start");
+  const show = (form) => {
+    start.hidden = !!form;
     upForm.hidden = form !== upForm;
     recForm.hidden = form !== recForm;
-    zone.querySelector(".dz-pick").classList.toggle("primary", !form);
-    upForm.querySelector("button[type=submit]").classList.toggle("primary", form === upForm);
-    recForm.querySelector(".record-start").classList.toggle("primary", form === recForm);
+    zone.classList.toggle("open", !!form);
+  };
+  const close = () => {
+    if (rec) return; // a recording in progress keeps its form
+    upForm.reset();
+    upForm.audio.value = "";
+    upForm.session_id.value = nextId();
+    upForm.session_id.setCustomValidity("");
+    recForm.session_id.value = nextId();
+    show(null);
+    zone.querySelector(".dz-pick").focus();
   };
   const chosen = () => {
     const file = upForm.audio.files[0];
     if (!file) return;
+    upForm.querySelector(".dz-file-name").textContent = file.name;
     show(upForm);
-    zone.querySelector(".dz-title").textContent = `已選擇：${file.name}`;
-    upForm.consent.focus();
+    upForm.session_id.focus();
   };
-  zone.querySelector(".dz-pick").addEventListener("click", () => { show(upForm); upForm.audio.click(); });
+  zone.querySelector(".dz-pick").addEventListener("click", () => upForm.audio.click());
+  upForm.querySelector(".dz-change").addEventListener("click", () => upForm.audio.click());
   zone.querySelector(".dz-record").addEventListener("click", () => {
+    recForm.session_id.value = upForm.session_id.value || nextId();
     show(recForm);
-    recForm.querySelector("input, button").focus();
+    recForm.session_id.focus();
   });
+  zone.querySelectorAll(".dz-cancel").forEach((b) => b.addEventListener("click", close));
   upForm.audio.addEventListener("change", chosen);
   zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("over"); });
   zone.addEventListener("dragleave", () => zone.classList.remove("over"));
   zone.addEventListener("drop", (e) => {
     e.preventDefault();
     zone.classList.remove("over");
-    if (!e.dataTransfer || !e.dataTransfer.files.length) return;
+    if (!e.dataTransfer || !e.dataTransfer.files.length || rec) return;
     upForm.audio.files = e.dataTransfer.files;
     chosen();
   });
+  return { close };
+}
+
+// Why a session id cannot be sent, or "" (the server checks the same, and upper-cases it).
+function sessionIdProblem(value, clientId, taken) {
+  const v = value.trim().toUpperCase();
+  if (!/^[A-Z0-9-]{1,40}$/.test(v)) return "會談編號只能用英文字母、數字和「-」。";
+  if (!v.startsWith(`${clientId.toUpperCase()}-`)) return `會談編號要以「${clientId}-」開頭。`;
+  if (taken.has(v)) return `${v} 已經有了，請換一個編號。`;
+  return "";
 }
 
 function askResult(r) {
@@ -2889,6 +2955,7 @@ function recordingUi(form, on) {
   form.querySelector(".record-stop").hidden = !on;
   form.querySelector(".record-cancel").hidden = !on;
   for (const name of ["session_id", "consent", "simulated"]) form[name].disabled = on;
+  form.querySelector(".dz-cancel").hidden = on; // 放棄這段錄音 is the way out while recording
   lockInputMode(form, on);
   const t = form.querySelector(".record-time");
   t.classList.toggle("live", on);
@@ -2998,7 +3065,12 @@ async function finishRecording(form) {
       rec = null;
       recordingUi(form, false);
       markActive(r.clientId);
-      showJob(out);
+      if (form.isConnected) { // the client page: the row at the top of the list shows the progress
+        recordingStatus(form, "");
+        form.dispatchEvent(new CustomEvent("recording-finished", { detail: out }));
+      } else {
+        toast(`${out.session_id} 已開始在主機上處理，完成後可從個案頁開啟。`);
+      }
     } catch (err) {
       rec = null;
       recordingUi(form, false);

@@ -86,11 +86,59 @@ async function retryJob(job, btn, status) {
   });
 }
 
-// For the client page: sessions still being processed, or whose processing failed.
-function jobButtons(jobs) {
-  return (jobs || []).filter((j) => j.status !== "succeeded").map((j) => {
-    const state = j.status === "queued" || j.status === "running" ? "轉寫中…" : "處理失敗，可重試";
-    return el("button", { type: "button", class: `job-button ${j.status}`, title: j.session_id, onclick: () => showJob(j) },
-      `${j.session_id}・${state}`);
+// A row at the top of the client page's session list for a session still being processed
+// (Design A ticket 14, DESIGN.md §4.4): its stage while it runs; the reason (message_zh) and
+// 重試 when it failed or was cut off. It polls while it is on the page; the therapist may leave,
+// and the row is there again the next time the client page opens. When the job succeeds,
+// onDone(job) puts the session's own row in its place.
+function jobRow(job, onDone) {
+  let current = job;
+  const status = el("span", { class: "s-status", role: "status" });
+  const action = el("span", { class: "job-action" });
+  const li = el("li", { class: "session-row job", "data-id": job.session_id },
+    el("div", { class: "job-line" }, el("span", { class: "s-date" }), el("span", { class: "s-name" }, job.session_id), status),
+    action);
+  const render = (j) => {
+    const failed = j.status === "failed" || j.status === "interrupted";
+    li.classList.toggle("failed", failed);
+    status.className = `s-status${failed ? " problem" : ""}`;
+    status.textContent = failed ? (j.message_zh || "處理沒有完成。") : jobProgressText(j);
+    put(action, failed ? el("button", { type: "button", onclick: (e) => retry(e.currentTarget) }, "重試") : null);
+  };
+  const tick = async () => {
+    if (!li.isConnected) return; // the page changed: stop; the next client page polls again
+    let j;
+    try {
+      j = await api(`/api/jobs/${encodeURIComponent(current.job_id)}`);
+    } catch (err) {
+      if (li.isConnected) setTimeout(tick, JOB_POLL_MS);
+      return;
+    }
+    if (!li.isConnected) return;
+    current = j;
+    if (j.status === "succeeded") { onDone(j); return; }
+    render(j);
+    if (j.status === "queued" || j.status === "running") setTimeout(tick, JOB_POLL_MS);
+  };
+  const retry = (btn) => busy(btn, "重試中", async () => {
+    try {
+      current = await post(`/api/jobs/${encodeURIComponent(current.job_id)}/retry`);
+      render(current);
+      setTimeout(tick, JOB_POLL_MS);
+    } catch (err) {
+      status.textContent = `無法重試：${err.message}`;
+    }
   });
+  render(job);
+  if (job.status === "queued" || job.status === "running") setTimeout(tick, JOB_POLL_MS);
+  return li;
+}
+
+// 「轉寫中…（1/3）」: the stage and how far along the three steps it is.
+function jobProgressText(j) {
+  if (j.status === "queued") return "排隊等待轉寫…";
+  const steps = j.kind === "regenerate" ? JOB_STEPS.slice(2) : JOB_STEPS;
+  const at = steps.findIndex(([k]) => k === j.stage);
+  const text = JOB_STAGE_TEXT[j.stage] || "轉寫中…";
+  return at >= 0 ? `${text}（${at + 1}/${steps.length}）` : text;
 }

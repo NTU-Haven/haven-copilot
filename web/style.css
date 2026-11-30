@@ -222,8 +222,21 @@ svg .cutoff { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
 .session-row .s-name { font-weight: 600; overflow-wrap: anywhere; }
 .session-row .s-status { color: var(--muted); text-align: right; }
 .session-row .s-status.todo { color: var(--attention); font-weight: 600; }
-.session-row.job { padding: var(--space-2) var(--space-1); }
+.session-row.job { padding: var(--space-2) var(--space-1); font-size: var(--fs-ui); }
+.session-row .job-line { flex: 1 1 auto; display: grid; grid-template-columns: 4.5em minmax(0, 1fr) auto; gap: var(--space-3); align-items: baseline; }
+.session-row.job .s-status { color: var(--ink); }
+.session-row.job .s-status.problem { color: var(--error); font-weight: 600; }
 .session-row.job button { font-size: var(--fs-ui); }
+/* Design A ticket 14 (DESIGN.md §4.4): the zone opens in place into the form, fields in a column. */
+.dz-start[hidden] { display: none; }
+.dropzone.open { text-align: left; border-style: solid; }
+.dropzone .upload-form, .dropzone .record-form { margin: 0; padding: 0; border: 0; max-width: 40rem; }
+.dz-file { margin: 0; display: flex; gap: var(--space-2); align-items: baseline; flex-wrap: wrap; }
+.dz-file-label { color: var(--muted); font-size: var(--fs-ui); }
+.dz-file-name { font-weight: 600; overflow-wrap: anywhere; }
+.mode-note { display: block; color: var(--muted); font-size: var(--fs-ui); margin-left: var(--space-5); }
+.form-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.form-actions .primary { min-height: var(--btn-h-lg); padding: 0 var(--space-5); }
 .brief .dropzone { margin-top: var(--space-3); }
 /* The home page (DESIGN.md §4.1): what waits to be signed, beside the client list. */
 .to-sign h1 { font-family: var(--font-serif); font-size: var(--fs-title); margin: 0 0 var(--space-2); }
