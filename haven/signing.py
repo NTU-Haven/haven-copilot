@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-from . import config, human_fields, store, templates
+from . import bulk_keep, config, human_fields, store, templates
 from .agents.verifier import VERIFIER_VERSION, Verifier
 from .models import Note, NoteSentence, Transcript, to_dict
 
@@ -168,16 +168,22 @@ def blocking_sentences(note: Note) -> list[NoteSentence]:
 def pending(note: dict, review_status: str, risk_uncovered: list | None = None) -> dict:
     """What needs the therapist before signing, counted once (DESIGN.md §7, Design A ticket 06):
     each sentence that stops signing (the 待心理師填寫 placeholders among them), the transcript
-    when it was corrected after the last review, and each high-level risk cue not yet in the
-    note (only with the clinical aids on). The page counts the same on what it shows
+    when it was corrected after the last review, each high-level risk cue not yet in the note
+    (only with the clinical aids on), and the guessed speakers as one place (ticket 09,
+    DESIGN.md §6.3): the sentences held only because a cited line's speaker was guessed
+    (bulk_keep.eligible) are not counted one by one. The page counts the same on what it shows
     (web/app.js pendingItems), plus sentences edited there since the last check, which only
     the browser has; tests/test_priority_parity.py holds the two together."""
-    sentences = sum(1 for items in (note.get("sections") or {}).values() for s in items
-                    if s.get("source") != "measure" and (s.get("text") or "").strip()
+    items = [s for v in (note.get("sections") or {}).values() for s in v]
+    held = [s for s in items if bulk_keep.eligible(s)]
+    sentences = sum(1 for s in items
+                    if s.get("source") != "measure" and (s.get("text") or "").strip() and not bulk_keep.eligible(s)
                     and needs_therapist(s.get("status", "unchecked"), bool(s.get("must_confirm")), bool(s.get("confirmed_by_therapist"))))
+    speakers = 1 if held else 0
     review = 1 if review_status == "needs_review" else 0
     risk = len(risk_uncovered or [])
-    return {"count": sentences + review + risk, "sentences": sentences, "review": review, "risk": risk}
+    return {"count": sentences + speakers + review + risk, "sentences": sentences, "speakers": speakers,
+            "speaker_sentences": len(held), "review": review, "risk": risk}
 
 
 def pending_of_draft(result: dict, review_status: str) -> dict:

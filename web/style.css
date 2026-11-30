@@ -453,9 +453,6 @@ button.rename:hover, button.rename:focus-visible { color: var(--ink); border-col
 .seg .seg-play::before { content: "▶"; }
 
 /* UX round 1, ticket 02: the guessed-speaker note is said once, above the note. */
-.speaker-banner { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); align-items: center; background: var(--attention-bg); color: var(--ink); border-radius: var(--radius); padding: var(--space-1) var(--space-2); margin: var(--space-1) 0; font-size: var(--fs-ui); }
-.speaker-banner[hidden] { display: none; }
-.speaker-banner .grow { flex: 1; min-width: 14em; }
 .spk-icon { position: relative; cursor: help; font-size: var(--fs-ui); }
 .spk-icon:focus { outline: 2px solid var(--ink); border-radius: var(--radius); }
 .reason .spk-icon:hover::after, .reason .spk-icon:focus::after {
@@ -555,9 +552,9 @@ mark.miss { background: var(--attention-bg); color: var(--ink); text-decoration:
 /* narrow (default): the note under its sentence; a passed sentence's ✓ at the end of its words. */
 .paper, .workspace { --paper-pad: 2.5rem; }
 .margin { margin-top: var(--space-1); }
-.sentence.normal .body, .sentence.normal .txt { display: inline; }
-.sentence.normal .margin.pass { display: inline; margin: 0 0 0 var(--space-2); }
-.sentence.normal .margin.pass .pass-line { display: inline-flex; }
+.sentence.normal .body, .sentence.normal .txt, .sentence.speaker .body, .sentence.speaker .txt { display: inline; }
+.sentence.normal .margin.pass, .sentence.speaker .margin.pass { display: inline; margin: 0 0 0 var(--space-2); }
+.sentence.normal .margin.pass .pass-line, .sentence.speaker .margin.pass .pass-line { display: inline-flex; }
 .margin .quote-first { display: none; }
 /* mid: about 32 characters and a 260 px margin. */
 @container page (min-width: 940px) {
@@ -567,9 +564,9 @@ mark.miss { background: var(--attention-bg); color: var(--ink); text-decoration:
   .sentence { display: grid; grid-template-columns: minmax(0, 1fr) var(--margin-w); column-gap: calc(var(--paper-pad) + var(--margin-gap));
     margin-right: calc(-1 * (var(--margin-w) + var(--paper-pad) + var(--margin-gap))); align-items: start; }
   .margin { margin: 0; }
-  .sentence.normal .body, .sentence.normal .txt { display: block; }
-  .sentence.normal .margin.pass { display: block; margin: 0; }
-  .sentence.normal .margin.pass .pass-line { display: flex; }
+  .sentence.normal .body, .sentence.normal .txt, .sentence.speaker .body, .sentence.speaker .txt { display: block; }
+  .sentence.normal .margin.pass, .sentence.speaker .margin.pass { display: block; margin: 0; }
+  .sentence.normal .margin.pass .pass-line, .sentence.speaker .margin.pass .pass-line { display: flex; }
   .margin .quote-first { display: block; }
   .sentence .margin.pass .pass-line { flex-wrap: nowrap; }
 }
@@ -608,3 +605,12 @@ html:has(> body.page-session) { scroll-padding-top: calc(var(--head-h) + var(--s
 .sentence .txt:not([contenteditable="false"]) { cursor: text; }
 .sentence:not(.editing) .txt { cursor: pointer; }
 .locked .sentence .txt { cursor: default; }
+
+/* ---------- Design A ticket 09: one note for the guessed speakers (DESIGN.md §6.3) ---------- */
+.sentence.session-note .body { min-height: 0; }
+.margin button.speaker-mark { color: var(--muted); padding: 0; }
+.drawer-foot { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--line); background: var(--paper); }
+.drawer.confirm-mode .seg:has(select.who-pick) { background: var(--attention-bg); }
+/* A guessed line's picker needs room for 「心理師（推測）」. */
+.seg:has(select.who-pick) { grid-template-columns: 4.2rem 7.5rem minmax(0, 1fr); }
+.seg select.who-pick { width: 100%; }

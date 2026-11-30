@@ -1146,8 +1146,27 @@ function pendingItems() {
   if (!session || session.signed) return [];
   const items = openRiskCues().map((u) => ({ kind: "risk", key: `r${u.segment_id}` }));
   if (session.review_status === "needs_review") items.push({ kind: "review", key: "review" });
-  for (const s of prioritySentences()) items.push({ kind: "sentence", key: `s${s.key}`, s });
+  // The guessed speakers are one place, at the top of the paper (Design A ticket 09).
+  if (speakerHeldSentences().length) items.push({ kind: "speakers", key: "speakers" });
+  for (const s of prioritySentences()) if (!speakerHeld(s)) items.push({ kind: "sentence", key: `s${s.key}`, s });
   return items;
+}
+
+// A sentence held only because a cited line's speaker was guessed by the model, and not kept:
+// the page's copy of the server's bulk_keep.eligible (DESIGN.md §6.3). They get no note of their
+// own; the one note at the top of the paper speaks for them all. Never in a dictation.
+function speakerHeld(s) {
+  return !!session && session.input_mode !== "recap" && s.status === "weak" && s.reason === SPEAKER_GUESSED_REASON
+    && (s.evidence || []).length > 0 && !confirmed.has(s.key) && s.source !== "measure" && s.source !== "therapist"
+    && !!s.text.trim() && !isDirty(s);
+}
+
+function speakerHeldSentences() {
+  return allSentences().filter(speakerHeld);
+}
+
+function guessedSegments() {
+  return ((session && session.transcript) || []).filter((t) => t.speaker_source === "model" || t.speaker_source === "none");
 }
 
 let pendingAt = null;        // the key of the item the therapist is at (第 N 處), or null
@@ -1165,6 +1184,8 @@ function focusPending(item) {
     }
   } else if (item.kind === "review") {
     target = document.querySelector(".review-banner button");
+  } else if (item.kind === "speakers") {
+    target = document.querySelector("#speaker-note button");
   } else {
     const n = Number(item.key.slice(1));
     target = [...document.querySelectorAll("#risk-gate .gate-item")].find((g) => g.textContent.includes(`#${n} `))?.querySelector("button.confirm")
@@ -1615,11 +1636,12 @@ function sentenceRow(sectionKey, s) {
   const editable = !locked && s.source !== "measure";
   const margin = marginCell(sectionKey, s, row);
   const described = !!margin.querySelector(".margin-note");
+  const byTop = kind === "speaker";
   const txt = el("span", {
     class: "txt", contenteditable: editing ? EDITABLE : "false",
     role: editing ? "textbox" : null, "aria-multiline": editing ? "false" : null,
     "aria-label": editing ? `${sectionName(sectionKey)} 的紀錄句子，正在修改` : null,
-    "aria-describedby": described ? noteId : null,
+    "aria-describedby": described ? noteId : byTop ? "speaker-note" : null,
     "data-placeholder": editing ? "（輸入句子；新句子沒有引用逐字稿，需要按「保留此句」）" : null,
     onpaste: editing ? pastePlain : null,
     // A click on a sentence opens it for 修改 (DESIGN.md §6.1); its cited lines are marked as before.
@@ -1661,6 +1683,7 @@ function noteTitle(s, state) {
 
 // priority: blocks confirming or edited since the last check; attention: a flag left open; normal: the rest.
 function rowKind(s, state) {
+  if (!session.signed && speakerHeld(s)) return "speaker";
   if (!session.signed && needsPriority(s)) return "priority";
   const flagged = (s.status === "weak" || s.status === "unsupported") && state !== "dirty";
   return flagged && state !== "confirmed" ? "attention" : "normal";
@@ -1681,6 +1704,12 @@ function marginCell(sectionKey, s, row) {
   const editable = !locked && !isMeasure;
   const editing = editable && editingKey === s.key;
   const kind = rowKind(s, state);
+  if (kind === "speaker") { // one note at the top of the paper speaks for it (DESIGN.md §6.3)
+    const cell = el("div", { class: "margin pass", id: `note-${s.key}` });
+    cell.append(el("div", { class: "pass-line" }, isMeasure ? null : evButtons(row, s),
+      el("button", { type: "button", class: "link speaker-mark", onclick: () => focusPending({ kind: "speakers", key: "speakers" }) }, "見頂端說話者確認")));
+    return cell;
+  }
   const open = kind !== "normal" && state !== "dirty";
   const cell = el("div", { class: `margin ${open || state === "dirty" ? "has-note" : "pass"}`, id: `note-${s.key}` });
   const del = editable ? el("button", { type: "button", class: "del", "aria-label": "刪除這一句", title: "刪除這一句", onclick: () => removeSentence(sectionKey, s) }, "刪除") : null;
@@ -1868,6 +1897,7 @@ function renderNote() {
   const onUndo = document.activeElement && document.activeElement.id === "undo-delete";
   const locked = !!session.signed;
   box.replaceChildren(
+    speakerNoteRow() || "",
     ...Object.entries(sentences).map(([key, items]) => {
       const shown = items;
       return el("div", { class: "note-section", "data-key": key },
@@ -1896,6 +1926,41 @@ function renderNote() {
   renderSummary();
 }
 
+// The one note for the guessed speakers, at the top of the paper's margin (DESIGN.md §6.3):
+// 「12 段的說話者由模型推測，8 句因此待確認〔對照逐字稿確認〕」. Not in a dictation (recap).
+function speakerNoteRow() {
+  const held = speakerHeldSentences();
+  if (!held.length || !session || session.signed) return null;
+  const segs = guessedSegments().length;
+  const confirmBtn = segs && document.querySelector("#transcript .who-pick")
+    ? el("button", { type: "button", class: "primary", onclick: (e) => openSpeakerConfirm(e.currentTarget) }, "對照逐字稿確認") : null;
+  const keepAll = el("button", { type: "button", class: "confirm", id: "bulk-keep-btn", onclick: (e) => bulkKeep(e.currentTarget, held.length) },
+    `已聽過錄音，一次保留這 ${held.length} 句`);
+  return el("div", { class: "sentence session-note" },
+    el("div", { class: "body" }),
+    el("div", { class: "margin has-note" },
+      el("div", { class: "margin-note attention by-similarity", id: "speaker-note", role: "note" },
+        el("p", { class: "note-title" }, "說話者待確認"),
+        el("p", { class: "note-body" }, segs
+          ? `${segs} 段的說話者由模型推測，${held.length} 句因此待確認。確認後重新查核，這些標示會一起消失。`
+          : `${held.length} 句引用的段落，說話者是推測的。`),
+        el("div", { class: "note-actions" }, confirmBtn, keepAll))));
+}
+
+// The drawer in its speaker mode: every guessed line has its picker, 〔全部確認〕 at the foot.
+function openSpeakerConfirm(trigger) {
+  const drawer = document.getElementById("transcript");
+  if (!drawer) return;
+  drawer.classList.add("confirm-mode");
+  openDrawer(trigger, false);
+  const pick = drawer.querySelector("select.who-pick");
+  if (pick) {
+    const box = drawer.querySelector(".transcript-lines");
+    if (box) box.scrollTo({ top: Math.max(0, pick.closest(".seg").offsetTop - box.offsetTop - 16) });
+    pick.focus({ preventScroll: true });
+  }
+}
+
 function sectionRows(key, shown, locked) {
   const rows = shown.map((s) => sentenceRow(key, s));
   const u = undoDelete && undoDelete.sectionKey === key && !locked ? undoDelete : null;
@@ -1916,41 +1981,7 @@ function demoNotes(s) {
   return (session.warnings || []).filter((w) => demoQuote(w) && demoQuote(w) === s.text.trim());
 }
 
-// ----- the guessed-speaker banner and keeping those sentences in one step (UX round 1) -----
-
-function speakerGuessed() {
-  return allSentences().filter((s) => s.status === "weak" && s.reason === SPEAKER_GUESSED_REASON && s.text.trim() && !isDirty(s));
-}
-
-function renderSpeakerBanner() {
-  const box = document.getElementById("speaker-banner");
-  if (!box) return;
-  const all = session && !session.signed ? speakerGuessed() : [];
-  const open = all.filter((s) => !confirmed.has(s.key) && (s.evidence || []).length);
-  const speakerBar = !!document.querySelector(".speaker-bar");
-  const sig = `${all.length}/${open.length}/${speakerBar}`;
-  if (box.getAttribute("data-sig") === sig) return; // redrawn only when it changes: keeps focus on its buttons
-  box.setAttribute("data-sig", sig);
-  box.hidden = !all.length;
-  if (!all.length) { box.replaceChildren(); return; }
-  box.replaceChildren(...[
-    el("span", { class: "spk-icon", "aria-hidden": "true" }, "🗣"),
-    el("span", { class: "grow" }, open.length
-      ? `${open.length} 句引用的段落，說話者是本機模型推測的，請對照錄音確認是誰說的。`
-      : `${all.length} 句引用的段落說話者是推測的，您都已確認保留。`),
-    speakerBar ? el("button", { type: "button", onclick: goToSpeakers }, "確認說話者") : null,
-    open.length ? el("button", { type: "button", class: "confirm", id: "bulk-keep-btn", onclick: (e) => bulkKeep(e.currentTarget, open.length) },
-      `一次保留這 ${open.length} 句`) : null,
-  ].filter(Boolean));
-}
-
-function goToSpeakers() {
-  const bar = document.querySelector(".speaker-bar");
-  if (!bar) return;
-  bar.scrollIntoView({ block: "center", behavior: "smooth" });
-  const pick = document.querySelector("select.who-pick");
-  (pick || bar.querySelector("button")).focus({ preventScroll: true });
-}
+// ----- keeping the guessed-speaker sentences in one step (UX round 1; offered by the speaker note) -----
 
 async function bulkKeep(btn, n) {
   syncFromDom();
@@ -1985,7 +2016,6 @@ async function bulkKeep(btn, n) {
 
 function renderSummary() {
   if (!session) return;
-  renderSpeakerBanner();
   renderCheckDetails();
   renderStatusLine();
   setSignButton(document.getElementById("sign-btn"));
@@ -2195,8 +2225,7 @@ function renderSession(r, focusSeg) {
       el("button", { type: "button", class: "drawer-close", "aria-label": "關閉逐字稿", title: "關閉逐字稿（Esc）", onclick: closeDrawer }, "✕")),
     r.input_mode === "recap" ? el("p", { class: "muted" }, "會後口述：只有心理師一人的聲音，不需要確認說話者。") : null,
     unconfirmed.length ? el("div", { class: "speaker-bar" },
-      el("span", {}, `${unconfirmed.length} 段的說話者是推測的。請對照錄音更正，再按確認；確認後${r.risk ? "風險判讀和" : ""}查核會重算。`),
-      el("button", { type: "button", class: "confirm", id: "speakers-btn", onclick: (e) => confirmSpeakers(e.currentTarget) }, "確認說話者")) : null,
+      el("span", {}, `${unconfirmed.length} 段的說話者是推測的。請對照錄音逐段更正，再按「全部確認」；確認後${r.risk ? "風險判讀和" : ""}查核會重算。`)) : null,
     el("div", { class: "transcript-lines", tabindex: "0" },
       r.transcript.map((s) => el("div", { class: `seg${riskSegs.has(s.id) ? " risk" : ""}`, id: `seg-${s.id}` },
         el("span", { class: "t" }, `#${s.id} ${fmtTime(s.start)}`),
@@ -2207,6 +2236,9 @@ function renderSession(r, focusSeg) {
           : el("span", { class: `who ${s.speaker}`, title: s.speaker_source === "confirmed" ? "心理師已對照錄音確認" : "" }, speakerName(s)),
         el("span", { class: "said" }, riskSegs.has(s.id) ? el("span", { class: "risk-tag" }, "風險線索") : null, s.text),
       ))),
+    unconfirmed.length ? el("div", { class: "drawer-foot" },
+      el("button", { type: "button", class: "primary", id: "speakers-btn", onclick: (e) => confirmSpeakers(e.currentTarget) }, "全部確認"),
+      el("span", { class: "muted" }, `${unconfirmed.length} 段待確認`)) : null,
   );
 
   const notePanel = el("section", { class: `paper note-card${locked ? " locked" : ""}`, "aria-label": "會談紀錄" },
@@ -2214,7 +2246,6 @@ function renderSession(r, focusSeg) {
       el("h3", {}, locked ? "已確認的會談紀錄" : "會談紀錄草稿"),
       el("span", { class: `state-tag${locked ? " done" : ""}` }, locked ? "已確認" : "待確認")),
     el("p", { class: "draft-sub" }, locked ? "唯讀；需要更正時請新增補充紀錄。" : "AI 輔助整理，請核對內容後確認紀錄。"),
-    el("div", { id: "speaker-banner", class: "speaker-banner", role: "status", hidden: true }),
     r.risk ? riskPanel(r.risk) : null,
     el("div", { id: "risk-gate" }),
     el("div", { id: "note-box" }),

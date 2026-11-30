@@ -299,7 +299,7 @@ def _session_view(sid: str) -> dict:
         result["risk"], result["outcome"], result["risk_uncovered"] = None, None, []
     transcript_edit.annotate(sid, result, bool(signature))  # transcript_revision, review_status, source_changed
     # What needs the therapist, counted once (Design A ticket 06); the page's status line counts the same.
-    result["pending"] = ({"count": 0, "sentences": 0, "review": 0, "risk": 0} if signature
+    result["pending"] = ({"count": 0, "sentences": 0, "speakers": 0, "speaker_sentences": 0, "review": 0, "risk": 0} if signature
                          else signing.pending(result["note"], result["review_status"], result["risk_uncovered"]))
     return result
 

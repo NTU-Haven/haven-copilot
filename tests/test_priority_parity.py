@@ -39,6 +39,24 @@ def browser_priority(sentences: list[dict]) -> list[str]:
     return json.loads(out.stdout)
 
 
+def browser_pending(sentences: list[dict]) -> tuple[int, int]:
+    """(sentences counted one by one, 1 if the guessed speakers are a place), with the page's functions."""
+    reason = re.search(r'const SPEAKER_GUESSED_REASON = "([^"]+)";', JS).group(1)
+    script = "\n".join([
+        "const confirmed = new Set();",
+        f"const SPEAKER_GUESSED_REASON = {json.dumps(reason, ensure_ascii=False)};",
+        'const session = { input_mode: "session" };',
+        js_function("isDirty"), js_function("isBlocking"), js_function("needsPriority"), js_function("speakerHeld"),
+        "const sentences = JSON.parse(require('fs').readFileSync(0, 'utf8'));",
+        "sentences.forEach((s, i) => { s.key = i; s.verifiedText = s.text; if (s.confirmed_by_therapist) confirmed.add(i); });",
+        "const own = sentences.filter((s) => needsPriority(s) && !speakerHeld(s)).length;",
+        "process.stdout.write(JSON.stringify([own, sentences.some(speakerHeld) ? 1 : 0]));",
+    ])
+    out = subprocess.run([NODE, "-e", script], input=json.dumps(sentences, ensure_ascii=False), capture_output=True,
+                         text=True, encoding="utf-8", check=True)
+    return tuple(json.loads(out.stdout))
+
+
 @unittest.skipUnless(NODE, "node is needed to run the page's own functions")
 class PriorityParityTest(ServerCase, unittest.TestCase):
 
@@ -69,10 +87,13 @@ class PriorityParityTest(ServerCase, unittest.TestCase):
         self.assertTrue(server)  # the case is not trivial
         self.assertEqual(sorted(browser_priority(page)), server)
         self.assertIsNone(store.get_signature(sid))
-        # Design A ticket 06: the server's count for the saved draft is the page's count.
+        # Design A tickets 06 and 09: the server's count for the saved draft is the page's count;
+        # sentences held only for a guessed speaker are one place, not one each.
         status, view = self.call(f"/api/sessions/{sid}/open", {})
-        self.assertEqual(view["pending"]["sentences"], len(browser_priority(page)))
-        self.assertEqual(view["pending"]["count"], len(browser_priority(page)) + view["pending"]["review"] + view["pending"]["risk"])
+        own, speakers = browser_pending(page)
+        self.assertEqual(view["pending"]["sentences"], own)
+        self.assertEqual(view["pending"]["speakers"], speakers)
+        self.assertEqual(view["pending"]["count"], own + speakers + view["pending"]["review"] + view["pending"]["risk"])
 
     def test_edited_sentences_count_only_in_the_browser(self):
         s = {"text": "改過的句子。", "evidence": [1], "status": "supported", "source": "transcript"}

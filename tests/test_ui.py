@@ -252,7 +252,10 @@ class UxRound1SourceTest(unittest.TestCase):
     def test_02_guessed_speaker_is_said_once_and_kept_in_one_step(self):
         from haven.agents.verifier import SPEAKER_GUESSED
         self.assertIn(f'const SPEAKER_GUESSED_REASON = "{SPEAKER_GUESSED}";', JS)  # the page matches the server's words
-        self.assertIn('id: "speaker-banner"', JS)
+        # Design A ticket 09: said once as a note at the top of the paper's margin (not a banner),
+        # which still offers keeping those sentences in one step.
+        self.assertIn('id: "speaker-note"', JS)
+        self.assertNotIn("speaker-banner", JS)
         self.assertIn("/keep-speaker-guessed`", JS)
         self.assertIn("一次保留這", JS)
         self.assertNotIn("已由您確認保留。原因：", JS)  # the long text on every kept sentence
@@ -283,7 +286,11 @@ class UxRound1SourceTest(unittest.TestCase):
         export = (REPO / "web" / "export.js").read_text(encoding="utf-8")
         self.assertIn('download("md", "匯出紀錄（Markdown）", true)', export)  # the confirmed page's one primary button
         review = JS.split("function renderSession(")[1].split("\nfunction ")[0]
-        self.assertEqual(review.count('class: "primary"'), 1)  # 核對完成，確認紀錄
+        panel = review.split("const notePanel = ")[1].split("const head = ")[0]
+        self.assertEqual(panel.count('class: "primary"'), 1)  # 核對完成，確認紀錄
+        # Design A ticket 09: the transcript drawer is its own block; its one primary is 全部確認.
+        drawer = review.split("const transcript = ")[1].split("const notePanel = ")[0]
+        self.assertEqual(drawer.count('class: "primary"'), 1)
 
     def test_05_upload_area_says_what_the_server_accepts(self):
         from haven import server
@@ -718,13 +725,13 @@ class DesignA05PaperTest(unittest.TestCase):
         wide = CSS.split("@container page (min-width: 1180px) {")[1].split("\n}")[0]
         self.assertIn("--paper-pad: 4rem; --measure: 38; --margin-w: 300px;", wide)
         self.assertIn(".paper, .workspace { --paper-pad: 2.5rem; }", CSS)  # narrow default: 40 px
-        self.assertIn(".sentence.normal .margin.pass { display: inline;", CSS)  # under 1100: ✓ at the end of the words
+        self.assertIn(".sentence.normal .margin.pass, .sentence.speaker .margin.pass { display: inline;", CSS)  # under 1100: ✓ at the end of the words
 
     def test_margin_notes_and_the_quiet_check(self):
         for part in ('class: "note-title"', 'class: "note-body"', 'class: "note-quote"', 'class: "note-actions"',
                      "fix, keepBtn, del", 'class: "pass-line"', 'class: "quote-first"'):
             self.assertIn(part, self.CELL, part)
-        self.assertIn('"aria-describedby": described ? noteId : null', self.ROW)
+        self.assertIn('"aria-describedby": described ? noteId : byTop ? "speaker-note" : null', self.ROW)
         self.assertIn(".sentence.attention .body, .sentence.priority .body { background: var(--attention-bg);", CSS)
         self.assertIn(".sentence:hover .quote-first, .sentence:focus-within .quote-first { opacity: 1; }", CSS)
         self.assertIn("@media (prefers-reduced-motion: reduce) { .margin .quote-first { transition: none; } }", CSS)
@@ -880,6 +887,46 @@ class DesignA08EditTest(unittest.TestCase):
         for other in ('"編輯"', '"修改內容"', '}, "✎")'):
             self.assertNotIn(other, ui, other)
         self.assertIn('onclick: () => editLine(s, row) }, "修改")', edit)
+
+
+class DesignA09SpeakerTest(unittest.TestCase):
+    """Design A ticket 09: one note for the guessed speakers (DESIGN.md §6.3)."""
+
+    def test_one_place_for_the_guessed_speakers(self):
+        items = JS.split("function pendingItems() {")[1].split("\n}")[0]
+        self.assertIn('if (speakerHeldSentences().length) items.push({ kind: "speakers", key: "speakers" });', items)
+        self.assertIn("if (!speakerHeld(s)) items.push(", items)  # not counted one by one
+        held = JS.split("function speakerHeld(s) {")[1].split("\n}")[0]
+        for part in ('session.input_mode !== "recap"', "s.reason === SPEAKER_GUESSED_REASON", "!confirmed.has(s.key)", "(s.evidence || []).length > 0"):
+            self.assertIn(part, held, part)
+
+    def test_the_note_and_the_faint_marks(self):
+        note = JS.split("function speakerNoteRow() {")[1].split("\n}")[0]
+        self.assertIn("`${segs} 段的說話者由模型推測，${held.length} 句因此待確認。", note)
+        self.assertIn('"對照逐字稿確認"', note)
+        self.assertIn("speakerNoteRow() ||", JS.split("function renderNote() {")[1].split("\n}")[0])
+        cell = JS.split("function marginCell(")[1].split("\n}")[0]
+        self.assertIn('"見頂端說話者確認"', cell)
+
+    def test_drawer_confirm_mode(self):
+        self.assertIn('drawer.classList.add("confirm-mode");', JS.split("function openSpeakerConfirm(trigger) {")[1].split("\n}")[0])
+        self.assertIn('id: "speakers-btn", onclick: (e) => confirmSpeakers(e.currentTarget) }, "全部確認")', JS)
+
+
+class DesignA09ServerTest(ServerCase, unittest.TestCase):
+    def test_guessed_speakers_count_once_and_a_dictation_has_none(self):
+        from haven import signing
+        from haven.agents.verifier import SPEAKER_GUESSED
+        held = {"text": "個案表示睡不好。", "evidence": [2], "status": "weak", "reason": SPEAKER_GUESSED, "must_confirm": True}
+        note = {"sections": {"S": [dict(held), dict(held, text="個案表示吃不下。"), {"text": "x", "evidence": [], "status": "unsupported"}]}}
+        p = signing.pending(note, "editing")
+        self.assertEqual((p["count"], p["sentences"], p["speakers"], p["speaker_sentences"]), (2, 1, 1, 2))
+        note["sections"]["S"][0]["confirmed_by_therapist"] = True
+        note["sections"]["S"][1]["confirmed_by_therapist"] = True
+        self.assertEqual(signing.pending(note, "editing")["speakers"], 0)
+        # a dictation never gets the guessed-speaker reason, so it has no speaker place
+        status, view = self.call("/api/sessions/C001-S04/open", {})
+        self.assertEqual(view["pending"]["speakers"], 0)
 
 
 class DesignA02BaselineTest(unittest.TestCase):
