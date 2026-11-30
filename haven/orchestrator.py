@@ -166,7 +166,8 @@ class Orchestrator:
                 continue
             with timings.step("results"):
                 result = store.get_result(session_id)
-                signed = store.get_signature(session_id) is not None
+                signature = store.get_signature(session_id)
+                signed = signature is not None
                 export_status = export.status(session_id)
                 title = session_title.get(session_id)
                 # The same count as the session page's status line (Design A ticket 06).
@@ -177,10 +178,31 @@ class Orchestrator:
                 "session_id": session_id, "session_no": t.session_no, "date": t.date, "simulated": t.simulated,
                 "title": title,
                 "processed": result is not None, "signed": signed, "pending": pending,
+                # 「已由○○簽核 11/30」 on the client page (Design A ticket 13)
+                "signed_by": signature["signed_by"] if signature else None,
+                "signed_at": signature["signed_at"] if signature else None,
                 "export_status": export_status,
                 "risk_level": (result.get("risk") or {}).get("level") if result and config.CLINICAL_AIDS else None,
             })
         return out
+
+    def last_signed_plan(self, client: dict) -> dict | None:
+        """The plan section of the client's most recent signed note, for the client page's
+        「上次計畫」 (DESIGN.md §4.3). Signed notes only: a draft's plan is not quoted. None when
+        the client has no signed note, so the page shows no heading at all."""
+        for session_id in reversed(client.get("sessions", [])):
+            signature = store.get_signature(session_id)
+            if not signature:
+                continue
+            note = store.get_signed_note(session_id) or {}
+            field = templates.plan_field(note.get("template") or "")
+            items = (note.get("sections") or {}).get(field.key, []) if field else []
+            result = store.get_result(session_id) or {}
+            return {"session_id": session_id, "session_no": result.get("session_no"), "date": result.get("date"),
+                    "signed_by": signature["signed_by"], "signed_at": signature["signed_at"],
+                    "label": field.label if field else "計畫",
+                    "sentences": [s["text"] for s in items if (s.get("text") or "").strip()]}
+        return None
 
     def brief(self, client_id: str, client: dict | None = None, timings=OFF) -> dict:
         """Pre-session brief: last plan, last risk picture, outcome alerts.
@@ -207,6 +229,8 @@ class Orchestrator:
             sections = (signed or last["note"])["sections"]
             plan = [s["text"] for s in sections.get("P", []) if signed or s.get("status") == "supported"]
         sessions_meta = self.sessions_meta(client, timings)
+        with timings.step("results"):
+            last_plan = self.last_signed_plan(client)
         with timings.step("outcome"):
             outcome = self.outcome.run(client)
         return {
@@ -218,6 +242,7 @@ class Orchestrator:
                 "risk_level": (last.get("risk") or {}).get("level") if config.CLINICAL_AIDS else None,
             },
             "plan": plan,
+            "last_plan": last_plan,
             "sessions_meta": sessions_meta,
             # Sessions after ``last_session`` with no note yet; the brief does not cover them.
             "not_processed": not_processed,

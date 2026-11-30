@@ -89,7 +89,7 @@ async function retryJob(job, btn, status) {
 // For the client page: sessions still being processed, or whose processing failed.
 function jobButtons(jobs) {
   return (jobs || []).filter((j) => j.status !== "succeeded").map((j) => {
-    const state = j.status === "queued" || j.status === "running" ? "處理中" : "處理失敗，可重試";
+    const state = j.status === "queued" || j.status === "running" ? "轉寫中…" : "處理失敗，可重試";
     return el("button", { type: "button", class: `job-button ${j.status}`, title: j.session_id, onclick: () => showJob(j) },
       `${j.session_id}・${state}`);
   });

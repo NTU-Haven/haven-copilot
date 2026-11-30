@@ -34,6 +34,16 @@ FALLBACKS = ("subjective", "assessment", "plan", "therapist", "risk")
 DEFAULT = "SOAP"  # the template of the original demo data; the product default is default_id()
 
 
+def plan_field(template_id: str):
+    """The field that holds the plan (SOAP/DAP P, QUAL 後續計畫), or None. The client page
+    quotes it from the latest signed note (Design A ticket 13, DESIGN.md §4.3)."""
+    try:
+        t = get(template_id)
+    except UnknownTemplate:
+        return None
+    return next((f for f in t.fields if f.key == "NEXT" or f.fallback == "plan"), None)
+
+
 def default_id() -> str:
     """The template a draft uses when the request names none: config.DEFAULT_TEMPLATE
     (HAVEN_DEFAULT_TEMPLATE, QUAL unless set)."""

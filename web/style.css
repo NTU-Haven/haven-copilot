@@ -207,11 +207,30 @@ svg .dot { fill: currentColor; }
 svg .score, svg .tick, svg .cutoff-label { font-size: 9px; fill: var(--muted); }
 svg .score { font-size: 10px; fill: var(--ink); }
 svg .cutoff { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
-.last-plan { margin-top: var(--space-3); font-size: var(--fs-ui); }
-.last-plan ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); font-family: var(--font-serif); font-size: var(--fs-body); font-weight: 500; line-height: var(--lh-body); }
-.plan-title { color: var(--muted); font-size: var(--fs-ui); margin-top: var(--space-1); }
-.last-plan .review { color: var(--attention); font-weight: 600; margin-bottom: var(--space-1); }
-.session-buttons { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+/* Design A ticket 13 (DESIGN.md §4.3): the last signed plan, quoted in the serif. */
+.last-plan[hidden], .aids[hidden] { display: none; }
+.plan-quote { margin: 0; padding-left: var(--space-3); border-left: 2px solid var(--line); font-family: var(--font-serif); font-size: var(--fs-body); font-weight: 500; line-height: var(--lh-body); max-width: var(--measure); }
+.plan-quote p { margin: 0 0 var(--space-1); }
+.plan-source { color: var(--muted); font-size: var(--fs-ui); margin: var(--space-2) 0 0; }
+/* The sessions: date, name, status in columns; the row opens the paper. */
+.session-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.session-row { display: flex; align-items: center; gap: var(--space-2); border-bottom: 1px solid var(--line); }
+.session-row .session-open { flex: 1 1 auto; display: grid; grid-template-columns: 4.5em minmax(0, 1fr) auto; gap: var(--space-3); align-items: baseline;
+  text-align: left; border: 0; background: transparent; border-radius: 0; padding: var(--space-2) var(--space-1); min-height: var(--btn-h-lg); font-size: var(--fs-ui); }
+.session-row .session-open:hover { background: var(--desk); }
+.session-row .s-date { color: var(--muted); font-variant-numeric: tabular-nums; }
+.session-row .s-name { font-weight: 600; overflow-wrap: anywhere; }
+.session-row .s-status { color: var(--muted); text-align: right; }
+.session-row .s-status.todo { color: var(--attention); font-weight: 600; }
+.session-row.job { padding: var(--space-2) var(--space-1); }
+.session-row.job button { font-size: var(--fs-ui); }
+.brief .dropzone { margin-top: var(--space-3); }
+/* The home page (DESIGN.md §4.1): what waits to be signed, beside the client list. */
+.to-sign h1 { font-family: var(--font-serif); font-size: var(--fs-title); margin: 0 0 var(--space-2); }
+.to-sign-count { font-weight: 600; margin: 0 0 var(--space-2); }
+.to-sign-list { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: grid; gap: var(--space-2); }
+.to-sign-list button { display: flex; gap: var(--space-3); font-size: var(--fs-ui); min-height: var(--btn-h-lg); text-align: left; }
+.to-sign-list .who { font-weight: 600; }
 .upload { margin-top: var(--space-3); font-size: var(--fs-ui); }
 .upload-form, .ask-form { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-2); align-items: flex-end; }
 .field { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--fs-ui); flex: 1 1 12rem; }
@@ -466,7 +485,6 @@ details.audio-notice .audio-details { display: flex; gap: var(--space-3); align-
 .sessions-empty p { margin: var(--space-1) 0; }
 #new-client-btn { margin-top: var(--space-2); }
 /* UX round 1, ticket 07: session names. */
-.session-item { display: inline-flex; gap: var(--space-1); align-items: center; }
 /* ✎ is drawn badly by Microsoft JhengHei; a symbol font draws it first. */
 button.rename, .session-head h1 button.rename, .sentence button.pen { font-family: "Segoe UI Symbol", "Apple Symbols", var(--font-sans); }
 button.rename { font-size: var(--fs-ui); padding: 0 var(--space-1); border-color: transparent; background: transparent; color: var(--muted); }

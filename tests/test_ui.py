@@ -8,6 +8,7 @@ found in the source, and the README demo walked through the API.
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import unittest
@@ -996,8 +997,10 @@ class DesignA02BaselineTest(unittest.TestCase):
         # append()/prepend() print "null" for an absent child; the brief printed "nullnull"
         # when there was no last plan. Children that may be null go through add() or put().
         self.assertIn("function add(node, ...children)", JS)
-        brief = JS.split("const plan = frag.querySelector(\".last-plan\");")[1].split("frag.querySelector(\".session-buttons\")")[0]
-        self.assertIn("add(plan,", brief)
+        # Design A ticket 13: the 上次計畫 block is filled through add() and stays hidden without a signed note.
+        brief = JS.split("const plan = frag.querySelector(\".last-plan\");")[1].split("frag.querySelector(\".session-list\")")[0]
+        self.assertIn('add(plan.querySelector(".plan-body"),', brief)
+        self.assertIn("plan.hidden = !lp;", brief)
         self.assertNotIn("plan.append(\n", brief)
         for name in ("app.js", "templates.js", "transcript_edit.js", "jobs.js", "audio.js", "playback.js", "export.js", "recap.js", "regenerate.js"):
             src = (REPO / "web" / name).read_text(encoding="utf-8")
@@ -1195,6 +1198,103 @@ class DesignA12ServerTest(ServerCase, unittest.TestCase):
         self.assertTrue(after["signed"])
         self.assertEqual(after["exceptions"], before["exceptions"])
         self.assertEqual(after["pending"]["count"], 0)
+
+
+class DesignA13ClientPageTest(unittest.TestCase):
+    """Design A ticket 13: the case folder and the home page's to-sign overview (DESIGN.md §4.1, §4.3)."""
+
+    TPL = HTML.split('<template id="tpl-client">')[1].split("</template>")[0]
+
+    def test_the_folder_top_to_bottom(self):
+        order = [self.TPL.index(part) for part in ('class="client-name"', 'dz-pick', 'class="card last-plan"',
+                                                    'class="card aids"', 'class="session-list"', 'class="card ask-card"')]
+        self.assertEqual(order, sorted(order))
+        self.assertIn('<button type="button" class="primary dz-pick">上傳晤談錄音</button>', self.TPL)
+        self.assertIn('<button type="button" class="dz-record">開始錄音</button>', self.TPL)
+        self.assertIn('class="card last-plan" hidden', self.TPL)  # no heading until there is a signed note
+        self.assertIn('class="card aids" hidden', self.TPL)       # no measures while the clinical aids are off
+        self.assertIn('frag.querySelector(".aids").hidden = !brief.outcome;', JS)
+        self.assertIn('el("blockquote", { class: "plan-quote" }', JS)
+        self.assertIn(".plan-quote { margin: 0; padding-left: var(--space-3); border-left: 2px solid var(--line); font-family: var(--font-serif);", CSS)
+
+    def test_no_english_beside_the_titles(self):
+        self.assertNotIn('<small lang="en">', HTML)
+        for gone in ("Clients", "Pre-session brief", "Ask about this client", "會談前摘要"):
+            self.assertNotIn(gone, HTML, gone)
+
+    def test_session_status_words(self):
+        status = JS.split("function sessionStatus(m) {")[1].split("\n}")[0]
+        for word in ("處需要處理`", '"可以簽核"', "`已由${m.signed_by", '"尚未產生紀錄"', "m.pending ?"):
+            self.assertIn(word, status, word)
+        self.assertIn("...[...meta].reverse().map(sessionRow)", JS)  # newest first
+        jobs = (REPO / "web" / "jobs.js").read_text(encoding="utf-8")
+        self.assertIn('"轉寫中…"', jobs)
+
+    def test_home_lists_what_waits_to_be_signed(self):
+        home = JS.split("function toSignCard(clients) {")[1].split("\n}")[0]
+        self.assertIn("`${items.length} 份會談待簽核`", home)
+        self.assertIn("openSession(m.session_id, null, e.currentTarget)", home)
+        boot = JS.split("loadClients().then((clients) => {")[-1].split("\n});")[0]
+        self.assertIn("showHome(); // the home page", boot)
+
+
+@unittest.skipUnless(shutil.which("node"), "node runs the page's own sessionStatus")
+class DesignA13ServerTest(ServerCase, unittest.TestCase):
+    """The client page's status words come from the session page's count."""
+
+    def setUp(self):
+        super().setUp()
+        for sid in ("C001-S03", "C001-S04", "C002-S05"):  # a draft for each, as opening them makes
+            self.call(f"/api/sessions/{sid}/open", {})
+
+    def page_status(self, m):
+        body = "function sessionStatus(m) {" + JS.split("function sessionStatus(m) {")[1].split("\n}")[0] + "\n}"
+        out = subprocess.run([shutil.which("node"), "-e", body + f"\nprocess.stdout.write(sessionStatus({json.dumps(m, ensure_ascii=False)}));"],
+                             capture_output=True, text=True, encoding="utf-8", check=True)
+        return out.stdout
+
+    def test_list_status_matches_the_session_status_line(self):
+        _, brief = self.call("/api/clients/C001/brief")
+        unsigned = [m for m in brief["sessions_meta"] if m["processed"] and not m["signed"]]
+        self.assertTrue(unsigned)
+        for m in unsigned:
+            _, view = self.call(f"/api/sessions/{m['session_id']}/open", {})
+            self.assertEqual(m["pending"], view["pending"]["count"], m["session_id"])
+            n = view["pending"]["count"]
+            self.assertEqual(self.page_status(m), f"{n} 處需要處理" if n else "可以簽核")
+        self.assertIsNone(brief["last_plan"])  # nothing signed yet: no 上次計畫
+
+    def test_signed_session_shows_who_and_the_plan_is_quoted(self):
+        sid = "C002-S05"
+        _, view = self.call(f"/api/sessions/{sid}/open", {})
+        sections = {k: [{"text": s["text"], "evidence": s["evidence"], "source": s["source"],
+                         "confirmed_by_therapist": s["status"] != "supported"} for s in v if s["source"] != "therapist"]
+                    for k, v in view["note"]["sections"].items()}
+        from haven import templates
+        field = templates.plan_field(view["note"]["template"])  # SOAP's P here (tests/helpers.py), QUAL's 後續計畫 by default
+        sections[field.key] = [{"text": "下次練習在課堂上先發言一次。", "evidence": [], "source": "therapist", "confirmed_by_therapist": True}]
+        note = {"template": view["note"]["template"], "sections": sections}
+        if view["note"]["template"] == "QUAL":
+            note["not_discussed"] = ["SAFETY"]
+        status, sig = self.call(f"/api/sessions/{sid}/sign", {"signed_by": "王心理師", "base_revision": view["revision"], "note": note})
+        self.assertEqual(status, 200, sig)
+        _, brief = self.call("/api/clients/C002/brief")
+        m = next(m for m in brief["sessions_meta"] if m["session_id"] == sid)
+        self.assertEqual((m["signed_by"], m["signed_at"]), (sig["signed_by"], sig["signed_at"]))
+        self.assertTrue(self.page_status(m).startswith("已由王心理師簽核 "))
+        self.assertEqual(brief["last_plan"]["sentences"], ["下次練習在課堂上先發言一次。"])
+        self.assertEqual(brief["last_plan"]["label"], field.label)
+        self.assertEqual(brief["last_plan"]["session_id"], sid)
+
+    def test_home_count_is_the_unsigned_drafts(self):
+        _, clients = self.call("/api/clients")
+        to_sign = [m["session_id"] for c in clients for m in c["to_sign"]]
+        expected = []
+        for c in clients:
+            _, brief = self.call(f"/api/clients/{c['id']}/brief")
+            expected += [m["session_id"] for m in brief["sessions_meta"] if m.get("processed") and not m.get("signed")]
+        self.assertEqual(sorted(to_sign), sorted(expected))
+        self.assertTrue(to_sign)
 
 
 if __name__ == "__main__":

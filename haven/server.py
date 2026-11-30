@@ -349,7 +349,21 @@ def _client_summary(c: dict) -> dict:
         "presenting_concern": c["presenting_concern"],
         "sessions": c.get("sessions", []),
         "alert_count": len(alerts),
+        "to_sign": _to_sign(c),
     }
+
+
+def _to_sign(c: dict) -> list[dict]:
+    """The client's sessions with a draft and no signature, for the home page's
+    「N 份會談待簽核」 (Design A ticket 13, DESIGN.md §4.1). Read from the store only."""
+    out = []
+    for sid in c.get("sessions", []):
+        result = store.get_result(sid)
+        if result is None or store.get_signature(sid) is not None:
+            continue
+        out.append({"session_id": sid, "session_no": result.get("session_no"), "date": result.get("date"),
+                    "title": session_title.get(sid)})
+    return out
 
 
 # Why an admin may open a client's signed records. Following clinical practice an

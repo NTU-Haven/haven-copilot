@@ -698,9 +698,10 @@ document.addEventListener("keydown", (e) => {
   closeDrawer();
 });
 
-// The client list, with nothing opened (the breadcrumb's 個案).
+// The home page (the breadcrumb's 個案): the client list beside the sessions waiting to be
+// signed (DESIGN.md §4.1, Design A ticket 13). Each one opens its paper directly.
 function showHome() {
-  ++nav;
+  const my = ++nav;
   session = null;
   edited = false;
   currentClient = null;
@@ -708,9 +709,22 @@ function showHome() {
   setPage("home");
   renderSysInfo();
   setSimNote();
-  put(document.getElementById("main"), el("div", { class: "empty" }, "選擇左側個案開始。"));
+  const main = document.getElementById("main");
+  put(main, toSignCard(knownClients));
+  loadClients().then((clients) => { if (my === nav) put(main, toSignCard(clients)); }); // fresh after a signing
   const first = document.querySelector("#client-list button");
   if (first) first.focus();
+}
+
+function toSignCard(clients) {
+  const items = (clients || []).flatMap((c) => (c.to_sign || []).map((m) => ({ ...m, alias: c.alias })));
+  return el("section", { class: "card to-sign", "aria-labelledby": "to-sign-title" },
+    el("h1", { id: "to-sign-title", tabindex: "-1" }, "待簽核的會談"),
+    el("p", { class: "to-sign-count" }, items.length ? `${items.length} 份會談待簽核` : "目前沒有待簽核的會談。"),
+    items.length ? el("ul", { class: "to-sign-list" }, items.map((m) => el("li", {},
+      el("button", { type: "button", onclick: (e) => { if (leaveOk()) openSession(m.session_id, null, e.currentTarget); } },
+        el("span", { class: "who" }, m.alias), el("span", {}, sessionName(m)))))) : null,
+    el("p", { class: "muted" }, "選擇左側個案，可以上傳錄音或查看所有會談。"));
 }
 
 let knownClients = [];        // the client list as last loaded (for the next free id)
@@ -834,8 +848,36 @@ function sessionName(m) {
 
 function sessionLabel(m) {
   if (m.missing) return `${m.session_id}（找不到逐字稿）`;
-  const state = m.signed ? "已確認" : m.processed ? "待確認" : "尚未產生紀錄";
-  return `${sessionName(m)}・${state}`;
+  return `${sessionName(m)}・${sessionStatus(m)}`;
+}
+
+// The client page's status for a session, from the server's count (sessions_meta "pending",
+// signing.pending_of_draft): the same number the session page's status line starts from.
+function sessionStatus(m) {
+  if (m.missing) return "找不到逐字稿";
+  if (m.signed) {
+    const d = /^\d{4}-(\d{2})-(\d{2})/.exec(m.signed_at || "");
+    return `已由${m.signed_by || "心理師"}簽核${d ? ` ${d[1]}/${d[2]}` : ""}`;
+  }
+  if (!m.processed) return "尚未產生紀錄";
+  return m.pending ? `${m.pending} 處需要處理` : "可以簽核";
+}
+
+// 「第 N 次」 or the therapist's own name, for the row whose date has a column of its own.
+function sessionRowName(m) {
+  return m.title || `第 ${m.session_no} 次`;
+}
+
+function sessionRow(m) {
+  const d = /^\d{4}-(\d{2})-(\d{2})/.exec(m.date || "");
+  const status = el("span", { class: `s-status${m.signed ? " signed" : m.processed && m.pending ? " todo" : ""}` }, sessionStatus(m));
+  const name = el("span", { class: "s-name" }, m.missing ? m.session_id : sessionRowName(m));
+  const open = el("button", { type: "button", class: "session-open", title: m.session_id, disabled: !!m.missing,
+    onclick: (e) => openSession(m.session_id, null, e.currentTarget) },
+    el("span", { class: "s-date" }, d ? `${d[1]}/${d[2]}` : ""), name, status);
+  const rename = m.missing ? null : el("button", { type: "button", class: "rename", title: "替這次會談取名", "aria-label": `替 ${sessionName(m)} 改名`,
+    onclick: (e) => renameInPlace(e.currentTarget, m, () => { name.textContent = sessionRowName(m); }) }, "改名");
+  return el("li", { class: "session-row", "data-id": m.session_id }, open, rename);
 }
 
 // Renames a session in place: the name turns into a text box; Enter saves, Esc cancels.
@@ -895,6 +937,8 @@ async function openClient(id) {
   setSimNote(meta.some((m) => m.simulated === false) ? "real" : "simulated");
 
   // Outcome alerts and charts are clinical aids: off by default, and the server then sends none.
+  // On, they sit under the last plan (DESIGN.md §4.3).
+  frag.querySelector(".aids").hidden = !brief.outcome;
   if (brief.outcome) {
     const alerts = brief.outcome.alerts;
     frag.querySelector(".alerts").append(...(alerts.length
@@ -905,32 +949,28 @@ async function openClient(id) {
     if (review) frag.querySelector(".alerts").append(el("div", { class: "review" }, `建議：${review.review}`));
     frag.querySelector(".charts").append(...brief.outcome.measures.map(chart));
   }
-  for (const r of [...(brief.record_access || [])].reverse()) { // newest ends up first, above the measures
-    frag.querySelector(".alerts").prepend(el("div", { class: "alert access" }, el("b", {}, "紀錄調閱　"),
+  for (const r of [...(brief.record_access || [])].reverse()) { // newest ends up first, under the client's name
+    frag.querySelector(".access-log").prepend(el("div", { class: "alert access" }, el("b", {}, "紀錄調閱　"),
       `${fmtDateTime(r.ts)}，管理者 ${r.by} 調閱了這位個案的已確認紀錄。事由：${r.reason}（${r.note}）`));
   }
 
+  // 上次計畫 (DESIGN.md §4.3): the plan section of the latest signed note, quoted in the serif.
+  // No signed note: the whole block stays hidden — no empty heading, never "nullnull".
   const plan = frag.querySelector(".last-plan");
-  if ((brief.not_processed || []).length) {
-    plan.append(el("div", { class: "review" }, `較新的會談（${brief.not_processed.join("、")}）還沒有產生紀錄，以下摘要不包含它們。`));
-  }
-  if (brief.last_session) {
-    const ls = brief.last_session;
-    add(plan,
-      el("div", {}, `最近一次有紀錄的會談：第 ${ls.session_no} 次（${ls.date}）`,
-        ls.risk_level ? `，風險線索：${RISK_NAMES[ls.risk_level] ?? ls.risk_level}` : ""),
-      brief.plan.length ? el("div", { class: "plan-title" }, "上次計畫（已確認的紀錄，或草稿中通過查核的句子）：") : null,
-      brief.plan.length ? el("ul", {}, brief.plan.map((p) => el("li", {}, p))) : null,
-    );
+  const lp = brief.last_plan;
+  plan.hidden = !lp;
+  if (lp) {
+    add(plan.querySelector(".plan-body"),
+      lp.sentences.length
+        ? el("blockquote", { class: "plan-quote" }, lp.sentences.map((t) => el("p", {}, t)))
+        : el("p", { class: "muted" }, `第 ${lp.session_no} 次的紀錄沒有寫${lp.label}。`),
+      el("p", { class: "plan-source" }, `第 ${lp.session_no} 次會談（${lp.date}）・${lp.label}・已由${lp.signed_by}簽核`));
   }
 
-  frag.querySelector(".session-buttons").append(...jobButtons(brief.jobs), ...meta.map((m) => {
-    const open = el("button", { type: "button", title: m.session_id, disabled: !!m.missing,
-      onclick: (e) => openSession(m.session_id, null, e.currentTarget) }, sessionLabel(m));
-    const rename = m.missing ? null : el("button", { type: "button", class: "rename", title: "替這次會談取名", "aria-label": `替 ${sessionName(m)} 改名`,
-      onclick: (e) => renameInPlace(e.currentTarget, m, () => { open.textContent = sessionLabel(m); }) }, "改名");
-    return el("span", { class: "session-item" }, open, rename);
-  }));
+  // The sessions, newest first; one still being transcribed is at the top (DESIGN.md §4.3).
+  frag.querySelector(".session-list").append(
+    ...jobButtons(brief.jobs).map((b) => el("li", { class: "session-row job" }, b)),
+    ...[...meta].reverse().map(sessionRow));
   frag.querySelector(".sessions-empty").hidden = meta.length > 0 || (brief.jobs || []).length > 0;
 
   const upForm = frag.querySelector(".upload-form");
@@ -3030,9 +3070,10 @@ loadClients().then((clients) => {
     openSession(sid);
   } else if (params.get("home") === "1") {
     showHome();
+  } else if (clients.length && clients.some((c) => c.id === params.get("client"))) {
+    openClient(params.get("client"));
   } else if (clients.length) {
-    const wanted = params.get("client");
-    openClient(clients.some((c) => c.id === wanted) ? wanted : clients[0].id);
+    showHome(); // the home page: the client list and what waits to be signed (DESIGN.md §4.1)
   } else if (me.user && me.user.role === "admin") {
     openAdmin();
   } else if (me.user) {

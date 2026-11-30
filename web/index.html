@@ -42,7 +42,7 @@
   </div>
   <div class="layout">
     <aside class="sidebar">
-      <h2>個案 <small lang="en">Clients</small></h2>
+      <h2>個案</h2>
       <ul id="client-list"></ul>
       <button type="button" class="add" id="new-client-btn" hidden>＋ 新增個案</button>
       <p class="sim-note" id="sim-note" role="status" aria-live="polite">選擇個案後，這裡會顯示資料是模擬會談還是真實個案。</p>
@@ -100,22 +100,14 @@
 
   <footer class="privacy-note">機密個案資料，請勿未經授權分享。</footer>
   <template id="tpl-client">
+    <!-- Design A ticket 13 (DESIGN.md §4.3): the case folder, top to bottom — the client and the
+         upload; the last signed plan; the measures (clinical aids only); the sessions; the questions. -->
     <section class="card brief">
       <div class="card-head">
         <h1 class="client-name" tabindex="-1"></h1>
         <span class="concern"></span>
       </div>
-      <h3>會談前摘要 <small lang="en">Pre-session brief</small></h3>
-      <div class="alerts"></div>
-      <div class="charts"></div>
-      <div class="last-plan"></div>
-    </section>
-    <section class="card sessions-card">
-      <h3>會談</h3>
-      <div class="session-buttons"></div>
-      <div class="sessions-empty" hidden>
-        <p>這位個案還沒有會談。上傳第一段晤談錄音（或會後口述），Haven 會在主機轉寫並產生紀錄草稿。</p>
-      </div>
+      <div class="access-log"></div>
       <!-- UX round 1, ticket 05: uploading is the client page's one primary action. -->
       <div class="dropzone">
         <p class="dz-title">把晤談錄音檔拖到這裡</p>
@@ -162,8 +154,23 @@
         </form>
         <p class="upload-msg" role="status" aria-live="polite"></p>
     </section>
-    <section class="card">
-      <h3>個案問答 <small lang="en">Ask about this client</small></h3>
+    <section class="card last-plan" hidden aria-labelledby="last-plan-title">
+      <h3 id="last-plan-title">上次計畫</h3>
+      <div class="plan-body"></div>
+    </section>
+    <section class="card aids" hidden aria-label="量表追蹤（臨床輔助）">
+      <div class="alerts"></div>
+      <div class="charts"></div>
+    </section>
+    <section class="card sessions-card">
+      <h3>會談</h3>
+      <ol class="session-list"></ol>
+      <div class="sessions-empty" hidden>
+        <p>這位個案還沒有會談。上傳第一段晤談錄音（或會後口述），Haven 會在主機轉寫並產生紀錄草稿。</p>
+      </div>
+    </section>
+    <section class="card ask-card">
+      <h3>個案問答</h3>
       <form class="ask-form">
         <label class="sr-only" for="ask-q">想查的內容</label>
         <input type="text" id="ask-q" name="q" placeholder="例如：哪幾次提到父親？" required maxlength="500">
