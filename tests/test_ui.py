@@ -397,10 +397,11 @@ class UxRound2SourceTest(unittest.TestCase):
 
     def test_02_confirmed_block_is_short_and_archive_can_be_undone(self):
         box = JS.split("function signedBox(r)")[1].split("\n}")[0]
-        shown = box.split("return el(\"div\", { class: \"signed-box\" },")[1]
+        # Design A ticket 12: the block is a section in a fixed order; the hashes stay in 詳細資訊.
+        shown = box.split('return el("section", { class: "signed-box"')[1]
         self.assertNotIn("紀錄雜湊", shown)  # inside 詳細資訊, not in view
         self.assertIn('el("summary", {}, "詳細資訊")', box)
-        self.assertIn("已確認的紀錄不能修改，如需更正請新增補充紀錄。", box)
+        self.assertIn("已簽核的紀錄不能修改，如需更正請新增補充紀錄。", box)
         export = (REPO / "web" / "export.js").read_text(encoding="utf-8")
         self.assertNotIn("匯出（不含逐字稿", export)
         self.assertIn("/unarchive`", export)
@@ -1120,6 +1121,80 @@ class DesignA11ServerTest(ServerCase, unittest.TestCase):
         self.assertEqual(signing.exceptions(note), {"kept": 2, "kept_no_basis": 1})
         _, view = self.call("/api/sessions/C001-S04/open", {})
         self.assertEqual(set(view["exceptions"]), {"kept", "kept_no_basis"})
+
+
+class DesignA12SignedViewTest(unittest.TestCase):
+    """Design A ticket 12: the signed paper (DESIGN.md §6.6)."""
+
+    MARGIN = JS.split("function signedMargin(s) {")[1].split("\n}")[0]
+    BOX = JS.split("function signedBox(r) {")[1].split("\n}")[0]
+
+    def test_no_edit_entry_and_no_tick_on_a_signed_paper(self):
+        cell = JS.split("function marginCell(sectionKey, s, row) {")[1].split("\n}")[0]
+        self.assertIn("if (locked) return signedMargin(s);", cell.split("const state = rowState(s);")[0])
+        for gone in ("startEdit", "removeSentence", "keep(", "ai-tag good", "evButtons", "✓"):
+            self.assertNotIn(gone, self.MARGIN, gone)
+        render = JS.split("function renderNote() {")[1].split("\n}")[0]
+        self.assertIn('locked ? null : el("button", { type: "button", class: "add"', render)
+
+    def test_the_margin_reads_what_the_sign_off_summary_read(self):
+        self.assertIn("flaggedSentences().includes(s)", self.MARGIN)
+        self.assertIn("keptFlagged().includes(s)", self.MARGIN)
+        self.assertIn("您保留此句：${basis ? `依據：${basis}` : \"未寫依據\"}", self.MARGIN)
+        self.assertIn("margin-note signed-exception", self.MARGIN)
+        # the kept sentences of a signed note are put back where the summary looks for them
+        load = JS.split("// A saved working draft brings back what the therapist had already confirmed; a signed note,")[1].split("\n  if (!r.signed)")[0]
+        self.assertIn("if (s.confirmed_by_therapist) confirmed.add(s.key);", load)
+        attest = JS.split("function attestRow(key, locked) {")[1].split("\n}")[0]
+        self.assertIn("${shortSectionName(key)}：心理師確認未談及", attest)
+        self.assertIn(".margin-note.signed-exception { border: 0; background: transparent; padding: 0; color: var(--muted);", CSS)
+
+    def test_status_line_says_signed_and_has_no_next(self):
+        line = JS.split("function renderStatusLine() {")[1].split("\n}")[0]
+        signed = line.split("if (session.signed) {")[1].split("} else {")[0]
+        self.assertIn("簽核`", signed)
+        self.assertNotIn("next-pending", signed)
+
+    def test_the_end_of_the_paper_in_order(self):
+        order = [self.BOX.index(part) for part in (
+            'el("div", { class: "signature-record" }', "    exportPart,", "    details,", 'el("div", { class: "addenda-part" }', "      form));")]
+        self.assertEqual(order, sorted(order))
+        self.assertIn('el("ol", { class: "addenda"', self.BOX)  # oldest first, as the server lists them
+        self.assertIn("${a.author}・${fmtDateTime(a.created_at)}", self.BOX)
+
+    def test_every_sentence_result_is_in_the_check_details(self):
+        head = JS.split("function renderPageHead(r) {")[1].split("\n}")[0]
+        self.assertIn('locked ? el("div", { id: "check-detail-sentences" }) : null,', head)
+        details = JS.split("function renderCheckDetails() {")[1].split("\n}")[0]
+        self.assertIn('"逐句查核結果"', details)
+        self.assertIn("showSegments(ids, e.currentTarget)", details)
+
+
+class DesignA12ServerTest(ServerCase, unittest.TestCase):
+    """The signed note carries exactly what the sign-off summary counted."""
+
+    def test_exceptions_are_the_same_before_and_after_signing(self):
+        sid = "C002-S05"
+        _, view = self.call(f"/api/sessions/{sid}/open", {})
+        sections = {k: [{"text": s["text"], "evidence": s["evidence"], "source": s["source"]} for s in v if s["source"] != "therapist"]
+                    for k, v in view["note"]["sections"].items()}
+        first = next(iter(sections))
+        sections[first] += [
+            {"text": "心理師觀察到個案進門時眼眶泛紅。", "evidence": [], "source": "transcript",
+             "confirmed_by_therapist": True, "keep_reason": "會談中觀察到的非語言行為"},
+            {"text": "心理師觀察到個案說話時不斷搓手。", "evidence": [], "source": "transcript", "confirmed_by_therapist": True},
+        ]
+        note = {"template": view["note"]["template"], "sections": sections, "not_discussed": ["SAFETY"]}
+        status, checked = self.call(f"/api/sessions/{sid}/verify", dict(note, base_revision=view["revision"]))
+        self.assertEqual(status, 200, checked)
+        _, before = self.call(f"/api/sessions/{sid}/open", {})
+        self.assertEqual(before["exceptions"], {"kept": 2, "kept_no_basis": 1})
+        status, sig = self.call(f"/api/sessions/{sid}/sign", {"signed_by": "王心理師", "note": note, "base_revision": before["revision"]})
+        self.assertEqual(status, 200, sig)
+        _, after = self.call(f"/api/sessions/{sid}/open", {})
+        self.assertTrue(after["signed"])
+        self.assertEqual(after["exceptions"], before["exceptions"])
+        self.assertEqual(after["pending"]["count"], 0)
 
 
 if __name__ == "__main__":

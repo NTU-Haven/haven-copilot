@@ -343,7 +343,22 @@ button.add, .sentence button, .gate-item button { font-size: var(--fs-ui); paddi
 .sign-note { color: var(--muted); margin: var(--space-1) 0; }
 .gate-item { font-size: var(--fs-ui); padding: var(--space-1) var(--space-2); margin-bottom: var(--space-1); border-left: 4px solid var(--error); background: var(--error-bg); color: var(--ink); border-radius: var(--radius); display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .gate-item.done { border-left-color: var(--ink); background: transparent; color: var(--muted); }
-.signed-box { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); font-size: var(--fs-ui); }
+.signed-box { margin-top: var(--gap-section); padding-top: var(--space-4); border-top: 1px solid var(--ink); font-size: var(--fs-ui); max-width: var(--measure); }
+.signed-box h3 { margin: 0 0 var(--space-2); font-family: var(--font-serif); font-size: var(--fs-section); font-weight: 700; }
+.signed-box .signed { margin: 0 0 var(--space-1); color: var(--ink); }
+.signed-box .signed-note { color: var(--muted); margin: 0 0 var(--space-2); }
+.signature-record { margin-bottom: var(--space-5); }
+.signed-box .signed-details { margin: var(--space-2) 0 var(--space-5); }
+.addenda { list-style: none; margin: 0 0 var(--space-2); padding: 0; }
+/* Design A ticket 12: the signed margin keeps only the therapist's exceptions, small and grey. */
+.margin-note.signed-exception { border: 0; background: transparent; padding: 0; color: var(--muted); font-size: var(--fs-ui); }
+.margin-note.signed-exception p { margin: 0; }
+#check-detail-sentences h4 { margin: var(--space-2) 0 var(--space-1); font-size: var(--fs-ui); }
+#check-detail-sentences ol { margin: 0; padding-left: var(--space-4); display: grid; gap: var(--space-2); }
+#check-detail-sentences p { margin: 0; }
+#check-detail-sentences li { display: block; }
+#check-detail-sentences .detail-result button.ev { font-size: var(--fs-ui); padding: 0 var(--space-1); min-height: 0; }
+#check-detail-sentences .detail-result { color: var(--muted); display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: baseline; }
 .signed-box .hashes { color: var(--muted); font-size: var(--fs-ui); font-variant-numeric: tabular-nums; margin-top: var(--space-1); overflow-wrap: anywhere; }
 .addendum { padding: var(--space-1) 0; border-top: 1px solid var(--line); margin-top: var(--space-1); }
 .addendum .meta { color: var(--muted); font-size: var(--fs-ui); }

@@ -587,6 +587,7 @@ function renderPageHead(r) {
     locked ? null : el("section", { class: "more-sec" }, el("h2", {}, "紀錄模板"), templatePicker(r)),
     el("section", { class: "more-sec check-details" }, el("h2", {}, "查核明細"),
       el("ul", { id: "check-detail-list" }),
+      locked ? el("div", { id: "check-detail-sentences" }) : null,
       el("div", { id: "versions-box" })),
     el("section", { class: "more-sec" }, el("h2", {}, "引擎與耗時"), el("ul", { class: "session-info", id: "session-info" })));
   put(document.getElementById("page-head"),
@@ -1271,7 +1272,7 @@ function renderStatusLine() {
   let left, action = null;
   if (session.signed) {
     const sig = session.signature || {};
-    left = `已由 ${sig.signed_by || "心理師"} 於 ${fmtDateTime(sig.signed_at)} 確認`;
+    left = `已由 ${sig.signed_by || "心理師"} 於 ${fmtDateTime(sig.signed_at)} 簽核`;
   } else {
     const items = pendingItems();
     const at = items.findIndex((i) => i.key === pendingAt);
@@ -1726,8 +1727,23 @@ function evButtons(row, s) {
 }
 
 // The margin cell of one sentence: a note when something needs the therapist, else the quiet ✓ line.
+// Signed (DESIGN.md §6.6): no ✓ for a passed sentence; the margin keeps only what the therapist
+// answers for, in small grey words — the same kept sentences the sign-off summary listed.
+function signedMargin(s) {
+  const cell = el("div", { class: "margin pass", id: `note-${s.key}` });
+  if (!flaggedSentences().includes(s)) return cell;
+  const kept = keptFlagged().includes(s);
+  const basis = (keepReasons.get(s.key) || "").trim();
+  cell.className = "margin has-note";
+  cell.append(el("div", { class: "margin-note signed-exception", role: "note" },
+    el("p", {}, kept ? `您保留此句：${basis ? `依據：${basis}` : "未寫依據"}` : "簽核時仍帶查核標示"),
+    el("p", { class: "flag-kind" }, `查核結果：${flagName(s)}`)));
+  return cell;
+}
+
 function marginCell(sectionKey, s, row) {
   const locked = !!session.signed;
+  if (locked) return signedMargin(s);
   const state = rowState(s);
   const isMeasure = s.source === "measure";
   const editable = !locked && !isMeasure;
@@ -1956,6 +1972,11 @@ function renderNote() {
   renderSummary();
 }
 
+// 「安全相關敘述」 without the parenthesis the template adds to the title.
+function shortSectionName(key) {
+  return sectionName(key).replace(/（[^）]*）$/, "");
+}
+
 // An empty 安全相關敘述 (DESIGN.md §6.4): the margin offers 〔寫入安全相關內容〕〔本次會談未談及〕;
 // once stated, the paper says 「心理師確認本次會談未談及安全相關內容」 and the statement can be
 // taken back. Signed, it shows what the signed note carries.
@@ -1964,8 +1985,9 @@ function attestRow(key, locked) {
   if (locked) {
     return signedStatement
       ? el("div", { class: "sentence normal attest-row" }, el("div", { class: "body" }, el("span", { class: "txt" }, signedStatement.statement || notDiscussedText(key))),
-        el("div", { class: "margin pass" }, el("div", { class: "pass-line" }, el("span", { class: "human-line" },
-          `心理師表態${signedStatement.by ? `・${signedStatement.by}` : ""}${signedStatement.at ? `・${fmtDateTime(signedStatement.at)}` : ""}`))))
+        el("div", { class: "margin has-note" }, el("div", { class: "margin-note signed-exception", role: "note" },
+          el("p", {}, `${shortSectionName(key)}：心理師確認未談及`),
+          el("p", { class: "flag-kind" }, [signedStatement.by, signedStatement.at ? fmtDateTime(signedStatement.at) : ""].filter(Boolean).join("・")))))
       : el("p", { class: "empty-section" }, emptyText(key, locked));
   }
   if (attested.has(key)) {
@@ -2130,6 +2152,23 @@ function renderCheckDetails() {
       && (session.signed ? s.confirmed_by_therapist : confirmed.has(s.key))).length],
   ];
   put(list, rows.map(([label, n]) => el("li", {}, el("span", {}, label), el("span", { class: "n" }, `${n} 句`))));
+  // Signed (DESIGN.md §6.6): the paper's margin keeps only the exceptions; each sentence's full
+  // result, with its citations, is here.
+  const each = document.getElementById("check-detail-sentences");
+  if (!each || !session.signed) return;
+  put(each, el("h3", {}, "逐句查核結果"),
+    Object.entries(sentences).filter(([, items]) => items.some((s) => s.text.trim())).map(([key, items]) =>
+      el("div", { class: "detail-section" }, el("h4", {}, sectionName(key)),
+        el("ol", {}, items.filter((s) => s.text.trim()).map((s) => {
+          const t = aiTag(s);
+          return el("li", {},
+            el("p", { class: "detail-text" }, s.text.trim()),
+            el("p", { class: "detail-result" }, el("span", { class: `ai-tag ${t.cls}` }, `${t.mark} ${t.name}`),
+              s.reason && s.status !== "supported" ? el("span", {}, s.reason) : null,
+              s.confirmed_by_therapist && s.status !== "supported" ? el("span", {}, `您保留${s.keep_reason ? `（依據：${s.keep_reason}）` : "（未寫依據）"}`) : null,
+              evidenceRanges(s.evidence).map((ids) => el("button", { type: "button", class: "ev",
+                onclick: (e) => showSegments(ids, e.currentTarget) }, rangeLabel(ids)))));
+        })))));
 }
 
 // Previous versions of the draft, read only (UX round 2, ticket 06): listed in the check
@@ -2297,13 +2336,13 @@ function renderSession(r, focusSeg) {
   edited = false;
   verifying = false;
   adoptNote(r.note);
-  if (!r.signed) { // a saved working draft brings back what the therapist had already confirmed
-    for (const s of allSentences()) {
-      if (s.confirmed_by_therapist) confirmed.add(s.key);
-      if (s.keep_reason) keepReasons.set(s.key, s.keep_reason);
-    }
-    for (const d of r.draft_dismissals || []) dismissed.set(d.segment_id, d.reason);
+  // A saved working draft brings back what the therapist had already confirmed; a signed note,
+  // what was kept at signing (its margin reads keptFlagged, as the sign-off summary did).
+  for (const s of allSentences()) {
+    if (s.confirmed_by_therapist) confirmed.add(s.key);
+    if (s.keep_reason) keepReasons.set(s.key, s.keep_reason);
   }
+  if (!r.signed) for (const d of r.draft_dismissals || []) dismissed.set(d.segment_id, d.reason);
   const locked = !!r.signed;
   setSimNote(r.simulated === false ? "real" : "simulated");
   const main = document.getElementById("main");
@@ -2469,15 +2508,22 @@ function showMessage(text, bad) {
   if (box) box.replaceChildren(el("span", { class: bad ? "problem" : "" }, text));
 }
 
-// Signature details and the addenda of a signed note. The note above stays as signed.
+// The end of a signed paper (DESIGN.md §6.6), in this order: the signature record (with its
+// details), the export, the addenda (author and time, oldest first, as the server lists them)
+// and the box for a new one. The note above stays as signed.
 function signedBox(r) {
   const sig = r.signature;
-  const list = el("div", { class: "addenda" });
-  const draw = (items) => list.replaceChildren(...items.map((a) => el("div", { class: "addendum" },
-    el("div", { class: "meta" }, `補充說明・${a.author}・${fmtDateTime(a.created_at)}`), el("div", {}, a.text))));
+  const list = el("ol", { class: "addenda", "aria-label": "補充紀錄" });
+  const none = el("p", { class: "muted no-addenda" }, "還沒有補充紀錄。");
+  const draw = (items) => {
+    put(list, items.map((a) => el("li", { class: "addendum" },
+      el("div", { class: "meta" }, `${a.author}・${fmtDateTime(a.created_at)}`), el("div", {}, a.text))));
+    list.hidden = !items.length;
+    none.hidden = !!items.length;
+  };
   draw(r.addenda || []);
   const form = el("form", { class: "addendum-form" },
-    el("textarea", { name: "text", rows: "2", required: true, maxlength: "4000", placeholder: "補充說明（只能新增，不會改動已確認的紀錄）", "aria-label": "補充說明" }),
+    el("textarea", { name: "text", rows: "2", required: true, maxlength: "4000", placeholder: "補充紀錄（只能新增，不會改動已簽核的紀錄）", "aria-label": "新增補充紀錄" }),
     el("input", { type: "text", name: "author", required: true, maxlength: "80", value: me.user ? me.user.display_name : "",
       readOnly: !!me.user, "aria-label": "您的姓名", placeholder: "您的姓名" }),
     el("button", { type: "submit" }, "新增補充紀錄"),
@@ -2489,23 +2535,28 @@ function signedBox(r) {
         const out = await post(`/api/sessions/${encodeURIComponent(r.session_id)}/addendum`, { text: form.text.value, author: form.author.value });
         draw(out.addenda);
         form.text.value = "";
-        showMessage("已新增補充說明。");
+        showMessage("已新增補充紀錄。");
       } catch (err) {
-        showMessage(`無法新增補充說明：${err.message}`, true);
+        showMessage(`無法新增補充紀錄：${err.message}`, true);
       }
     });
   });
-  // The confirmed block (UX round 2, ticket 02): who and when, the addenda and the export in
-  // view; the hashes, the rules version and the archive number inside 詳細資訊.
+  // the hashes, the rules version and the archive number stay inside 詳細資訊 (UX round 2, ticket 02)
   const details = el("details", { class: "signed-details" }, el("summary", {}, "詳細資訊"),
     sig.note_sha256 ? el("div", { class: "hashes", title: "確認時由伺服器計算，用來比對紀錄與逐字稿之後有沒有被改動；不是電子簽章" },
       el("div", {}, `紀錄雜湊 ${sig.note_sha256}`), el("div", {}, `逐字稿雜湊 ${sig.transcript_sha256}`),
       el("div", {}, `查核規則版本 ${sig.verifier_version}`)) : null);
   const exportPart = exportBox(r, details); // web/export.js; puts the archive number into details
-  return el("div", { class: "signed-box" },
-    el("div", { class: "signed" }, `✓ 已由 ${sig.signed_by} 於 ${fmtDateTime(sig.signed_at)} 確認`),
-    el("p", { class: "signed-note" }, "已確認的紀錄不能修改，如需更正請新增補充紀錄。"),
-    list, form, exportPart, details);
+  return el("section", { class: "signed-box", "aria-labelledby": "signed-title" },
+    el("div", { class: "signature-record" },
+      el("h3", { id: "signed-title" }, "簽核紀錄"),
+      el("p", { class: "signed" }, `已由 ${sig.signed_by} 於 ${fmtDateTime(sig.signed_at)} 簽核`),
+      el("p", { class: "signed-note" }, "已簽核的紀錄不能修改，如需更正請新增補充紀錄。")),
+    exportPart,
+    details, // the hashes and the archive number: after the export they belong to
+    el("div", { class: "addenda-part" }, el("h3", {}, "補充紀錄"), list,
+      none,
+      form));
 }
 
 // ----- verifying and signing -----
