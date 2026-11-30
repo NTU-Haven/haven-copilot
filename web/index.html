@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Haven 心港</title>
   <link rel="stylesheet" href="style.css">
+  <!-- Before the page draws: a forced light theme for a projector (Design A ticket 15). -->
+  <script src="theme.js"></script>
 </head>
 <body>
   <header class="topbar">
@@ -14,6 +16,7 @@
     <!-- The session page's breadcrumb, case tag, 逐字稿 and 更多 (Design A ticket 03); empty elsewhere. -->
     <div class="page-head" id="page-head"></div>
     <div class="topbar-right">
+      <button type="button" id="theme-btn" aria-pressed="false" hidden title="系統是深色模式時，改用淺色畫面（投影時較清楚）；再按一次回到深色">投影用淺色</button>
       <div class="status" id="status" role="status" aria-live="polite">連線中…</div>
       <div class="account" id="account" hidden>
         <span id="account-name"></span>

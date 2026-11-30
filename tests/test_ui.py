@@ -41,8 +41,9 @@ def contrast(a: str, b: str) -> float:
 
 
 class ContrastTest(unittest.TestCase):
-    """6.7: UX-19, rewritten for Design A ticket 01 (DESIGN.md §10.1). Every text colour on every
-    background it is used on, 4.5:1 or better, in both themes."""
+    """6.7: UX-19, rewritten for Design A ticket 01 (DESIGN.md §10.1) and ticket 15 (§10.2). Every
+    text colour on every background it is used on, 4.5:1 or better, in the light theme and in the
+    two dark palettes: the dark interface (desk, header, drawer, margin) and the light paper."""
 
     TOKENS = {"desk", "paper", "ink", "muted", "line", "evidence", "attention", "attention-bg",
               "verified", "error", "error-bg", "brand"}
@@ -55,10 +56,15 @@ class ContrastTest(unittest.TestCase):
              ("paper", "ink"),  # the primary button: solid ink
              ("brand", "paper")]
 
+    DARK = ':root:not([data-theme="light"]) {'
+    PAPER = ':root:not([data-theme="light"]) .paper {'
+
     @staticmethod
     def themes():
-        light, rest = CSS.split("@media (prefers-color-scheme: dark)", 1)
-        return {"light": palette(light.split(":root {", 1)[1]), "dark": palette(rest.split("}\n}")[0])}
+        light = CSS.split(":root {", 1)[1].split("\n}", 1)[0]
+        dark = CSS.split(ContrastTest.DARK, 1)[1].split("}", 1)[0]
+        paper = CSS.split(ContrastTest.PAPER, 1)[1].split("}", 1)[0]
+        return {"light": palette(light), "dark interface": palette(dark), "dark: light paper": palette(paper)}
 
     def test_light_and_dark(self):
         for name, colours in self.themes().items():
@@ -73,6 +79,12 @@ class ContrastTest(unittest.TestCase):
             "desk": "#E6E8EB", "paper": "#FFFFFF", "ink": "#1E2630", "muted": "#4F5966", "line": "#C7CCD2",
             "evidence": "#2A5599", "attention": "#8A4B00", "attention-bg": "#FFF4E0", "verified": "#2E6B4F",
             "error": "#A3211A", "error-bg": "#FBE5E3", "brand": "#25605B"})
+
+    def test_the_margin_on_the_desk_uses_the_dark_interface(self):
+        # From the mid width the margin sits on the desk: it takes the interface palette back.
+        margin = CSS.split(':root:not([data-theme="light"]) .paper .margin {', 1)[1].split("}", 1)[0]
+        self.assertEqual(palette(margin), self.themes()["dark interface"])
+        self.assertIn("color: var(--ink);", margin)  # the inherited colour is the paper's, set it again
 
     def test_borders_are_visible(self):
         # The card border was 1.32:1 on white and vanished on a projector. DESIGN.md sets --line to
@@ -731,7 +743,8 @@ class DesignA05PaperTest(unittest.TestCase):
 
     def test_line_length_and_margin_follow_the_width(self):
         self.assertIn("body.page-session main { container: page / inline-size; }", CSS)
-        mid = CSS.split("@container page (min-width: 940px) {")[1].split("\n}")[0]
+        # the layout tier is the top-level rule; ticket 15's dark margin palette nests one of its own
+        mid = CSS.split("\n@container page (min-width: 940px) {")[1].split("\n}")[0]
         self.assertIn("--measure: 32; --margin-w: 260px;", mid)
         self.assertIn("calc(var(--measure) * var(--fs-body) + 2 * var(--paper-pad))", mid)
         self.assertIn("grid-template-columns: minmax(0, 1fr) var(--margin-w)", mid)  # a row: words, then the margin
@@ -1367,6 +1380,36 @@ class DesignA14ServerTest(ServerCase, unittest.TestCase):
         except urllib.error.HTTPError as err:
             status = err.code
         self.assertEqual(status, 409)
+
+
+class DesignA15DarkModeTest(unittest.TestCase):
+    """Design A ticket 15: dark desk, light paper, and the light theme forced for a projector."""
+
+    THEME = (REPO / "web" / "theme.js").read_text(encoding="utf-8")
+
+    def test_paper_stays_light_and_apart_from_the_desk(self):
+        themes = ContrastTest.themes()
+        paper, desk = themes["dark: light paper"], themes["dark interface"]
+        self.assertEqual(paper["paper"].upper(), "#ECEAE4")  # DESIGN.md §10.2's soft grey-beige
+        self.assertEqual(paper["ink"].upper(), "#1E2630")    # the words stay ink
+        self.assertGreaterEqual(contrast(paper["paper"], desk["desk"]), 10)
+        self.assertGreaterEqual(contrast(paper["line"], desk["desk"]), 3)  # the paper's edge
+        # the dark margin has its own amber and evidence blue, not the paper's
+        self.assertNotEqual(desk["attention"], paper["attention"])
+        self.assertNotEqual(desk["evidence"], paper["evidence"])
+
+    def test_forced_light_survives_a_reload_and_can_be_undone(self):
+        head = HTML.split("</head>")[0]
+        self.assertIn('<script src="theme.js"></script>', head)  # before the page draws; no inline script
+        self.assertLess(head.index('href="style.css"'), head.index("theme.js"))
+        self.assertIn('const THEME_KEY = "haven.theme";', self.THEME)
+        self.assertIn('localStorage.setItem(THEME_KEY, "light")', self.THEME)
+        self.assertIn("localStorage.removeItem(THEME_KEY)", self.THEME)
+        self.assertIn('document.documentElement.setAttribute("data-theme", "light")', self.THEME)
+        self.assertIn('btn.setAttribute("aria-pressed", String(light));', self.THEME)
+        self.assertIn('<button type="button" id="theme-btn" aria-pressed="false" hidden', HTML)
+        for sel in (':root:not([data-theme="light"]) {', ':root:not([data-theme="light"]) .paper {'):
+            self.assertIn(sel, CSS)
 
 
 if __name__ == "__main__":

@@ -63,22 +63,55 @@
   --gap-sentence: .5em;
   --gap-section: 2em;
 }
-/* Dark: the existing dark palette under the new names. The dark desk with light paper
-   is ticket 15 (DESIGN.md §10.2). */
+/* Dark (DESIGN.md §10.2, Design A ticket 15): a dark desk, header, drawer, margin and client
+   page; the paper stays light, a soft grey-beige, with ink words. Two palettes, both checked
+   by tests/test_ui.py at 4.5:1: the dark interface, and the light paper. <html data-theme="light">
+   (web/theme.js, the header's 投影用淺色 button) forces the light theme for a projector. */
+:root { color-scheme: light; }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --desk: #15171a;
-    --paper: #1e2125;
+    --paper: #1f2328;       /* cards, buttons and the drawer on the dark desk */
     --ink: #e8e6e1;
-    --muted: #a6acb4;
+    --muted: #a9b0b9;
     --line: #5b616a;
-    --evidence: #7cc0b8;
-    --attention: #e6b05a;
+    --evidence: #9db9ef;    /* the evidence blue, lightened for the dark margin */
+    --attention: #e8b25c;   /* the amber, lightened for the dark margin */
     --attention-bg: #3a2e17;
     --verified: #7fd0a0;
     --error: #f59a92;
     --error-bg: #3d2120;
     --brand: #7cc0b8;
+  }
+  /* The paper: light and softened, the words still ink. */
+  :root:not([data-theme="light"]) .paper {
+    color-scheme: light;
+    --desk: #dedad1;        /* a ground on the paper (an open citation, a read-only field) */
+    --paper: #eceae4;
+    --ink: #1e2630;
+    --muted: #4f5966;
+    --line: #b3b7bd;
+    --evidence: #2a5599;
+    --attention: #8a4b00;
+    --attention-bg: #fbeed3;
+    --verified: #2e6b4f;
+    --error: #a3211a;
+    --error-bg: #f6dcd8;
+    --brand: #25605b;
+  }
+}
+/* Dark: from the mid width the margin sits on the desk, so its notes use the dark interface
+   palette again (the same values as :root above); below it they are on the paper. */
+@media (prefers-color-scheme: dark) {
+  @container page (min-width: 940px) {
+    :root:not([data-theme="light"]) .paper .margin {
+      color-scheme: dark;
+      color: var(--ink); /* inherited colour is the paper's ink, worked out already: set it again here */
+      --desk: #15171a; --paper: #1f2328; --ink: #e8e6e1; --muted: #a9b0b9; --line: #5b616a;
+      --evidence: #9db9ef; --attention: #e8b25c; --attention-bg: #3a2e17; --verified: #7fd0a0;
+      --error: #f59a92; --error-bg: #3d2120; --brand: #7cc0b8;
+    }
   }
 }
 * { box-sizing: border-box; }
@@ -685,3 +718,7 @@ html:has(> body.page-session) { scroll-padding-top: calc(var(--head-h) + var(--s
 .margin-note.aid .note-title { color: var(--muted); }
 .margin-note.aid .cites { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .margin-note.aid button.ev { border-color: transparent; background: transparent; color: var(--evidence); padding: 0 var(--space-1); }
+
+/* Design A ticket 15: 投影用淺色 — shown only while the system is dark (web/theme.js). */
+#theme-btn[hidden] { display: none; }
+#theme-btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
