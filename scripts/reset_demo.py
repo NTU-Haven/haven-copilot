@@ -3,6 +3,7 @@
     python3 scripts/reset_demo.py                      # start clean with the current engine
     python3 scripts/reset_demo.py --from data/haven.demo.db   # start from drafts prepared earlier with a model
     python3 scripts/reset_demo.py --no-example         # do not plant the example error
+    python3 scripts/reset_demo.py --accounts           # also make the demo accounts (sign-in becomes required)
 
 What it does:
 1. Moves the current database aside (data/haven.db-backup-<time with microseconds>); nothing is deleted.
@@ -13,6 +14,11 @@ What it does:
    The rule engine only quotes the transcript, so without this there is nothing red
    to show. The session page says in a banner that the sentence was planted, and the
    audit log records it. It is the error a 7B model made in the first demo.
+
+With --accounts, one admin and two therapists are made from scripts/demo_accounts.json
+(simulated data; the passwords live only in that file and are never printed) and the demo
+clients are assigned to the therapists as scripts/add_user.py assign does. Without the
+flag no account is created or removed.
 
 It refuses to run when the data directory holds a session that is not marked
 simulated: this is a demo tool and must never move a clinic's records aside.
@@ -28,10 +34,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from haven import config, store  # noqa: E402
+from add_user import assign  # noqa: E402  (scripts/ is on sys.path when this runs as a script)
+from haven import accounts, config, files, store  # noqa: E402
 from haven.agents.writer import FALLBACK_ENGINE  # noqa: E402
 from haven.orchestrator import Orchestrator, load_clients  # noqa: E402
 
+DEMO_ACCOUNTS = Path(__file__).resolve().parent / "demo_accounts.json"
 EXAMPLE_SESSION = "C001-S04"
 EXAMPLE = {"text": "安排下週五提前會談。", "evidence": [19]}
 EXAMPLE_NOTICE = ("示範用：「安排下週五提前會談。」是 scripts/reset_demo.py 放進去的錯誤句（逐字稿 #19 說的是這週五），"
@@ -48,10 +56,34 @@ def backup_name(db: Path) -> Path:
     return candidate
 
 
+def load_demo_accounts(path: Path = DEMO_ACCOUNTS) -> list[dict]:
+    """Reads the seed file; raises SystemExit with a message when it is unusable."""
+    try:
+        users = json.loads(path.read_text(encoding="utf-8"))["users"]
+        for u in users:
+            u["username"], u["display_name"], u["password"]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise SystemExit(f"demo 帳號 seed 檔無法使用（{path}）：{e!r}")
+    return users
+
+
+def make_demo_accounts(users: list[dict], seed: Path = DEMO_ACCOUNTS) -> None:
+    files.secure_data_dir()
+    for u in users:
+        made = accounts.set_user(u["username"], u["display_name"], u["password"], u.get("role", "therapist"))
+        ids = list(u.get("clients", []))
+        if ids:
+            assign(made["username"], ids)
+        store.audit("demo_account_made", f"{made['username']} role={made['role']} clients={len(ids)}")
+        print(f"account {made['username']} ({made['display_name']}, {made['role']})" + (f": {', '.join(ids)}" if ids else ""))
+    print(f"demo accounts made. Sign-in is now required; usernames and passwords are in {seed} (simulated data).")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--from", dest="source", type=Path, help="a database prepared earlier (for example data/haven.demo.db)")
     parser.add_argument("--no-example", action="store_true", help="do not plant the example error in C001-S04")
+    parser.add_argument("--accounts", action="store_true", help="also make the demo admin and therapist accounts from scripts/demo_accounts.json")
     args = parser.parse_args()
 
     real = [p.name for p in sorted(config.SESSIONS_DIR.glob("*.json"))
@@ -60,6 +92,7 @@ def main() -> int:
         print(f"refusing: {config.SESSIONS_DIR} holds sessions not marked simulated ({', '.join(real)}). "
               "This script is for demo data only.", file=sys.stderr)
         return 1
+    demo_users = load_demo_accounts() if args.accounts else []
     if args.source and not args.source.is_file():
         print(f"no such database: {args.source}", file=sys.stderr)
         return 1
@@ -111,6 +144,8 @@ def main() -> int:
                     made += ", example error planted"
             v = result["verification"]
             print(f"{session_id}: {made}; {v['supported']}/{v['total']} supported, {v['unsupported']} unsupported, risk={(result['risk'] or {}).get('level', 'off')}")
+    if args.accounts:
+        make_demo_accounts(demo_users)
     print("ready: no session is signed.")
     return 0
 
