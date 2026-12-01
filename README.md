@@ -168,6 +168,13 @@ python3 -m haven
 - **With a model**, nothing is planted: the model's own flagged sentences are the demonstration, and they differ from run to run.
 - `--from <file>` starts from a database prepared earlier instead of an empty one, with its signatures removed, for example a local `data/haven.demo.db` made with `scripts/prepare_demo.py` while a model was running. That file is not in the repository (databases are ignored by git). Its drafts are re-checked under the current rules, and paraphrased sentences pass only if the same model is running to check them.
 
+**Demo with sign-in and roles (accounts, assignment, admin grant).** By default the demo has no accounts, so Haven opens without a sign-in and the admin page is not shown. To show them:
+
+1. Reset with accounts: `python scripts/reset_demo.py --accounts` (PowerShell; `python3` elsewhere). It makes one admin (`admin`) and two therapists (`wang`, `lin`) from [scripts/demo_accounts.json](scripts/demo_accounts.json) and assigns C001 to `wang` and C002 to `lin` (`therapist_user` in `data/clients.json`; do not commit that change, nor `data/users.json`). The usernames and passwords are in that seed file, which is simulated data for demonstration only; the script never prints them.
+2. Start Haven (`python -m haven`) and sign in as `wang`: only 小安 (C001) is listed. Sign in as `lin` and only C002 is listed.
+3. Sign in as `admin` on the main PC: **帳號與個案指派** shows the accounts and who holds which client. Opening a client's records needs a written reason, and the grant lasts a limited time and is written to the audit log.
+4. Without `--accounts`, `reset_demo.py` neither makes nor removes accounts. To go back to the sign-in-free demo, delete `data/users.json`.
+
 Then, in two parts. **Part A needs no model and no speech-to-text** (`HAVEN_LLM=demo`); **Part B needs a speech-to-text server**, and a note written by a real model needs the B70.
 
 **Part A: the simulated sessions (demo engine)**

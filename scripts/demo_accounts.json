@@ -1,0 +1,8 @@
+{
+  "_notice": "示範用模擬資料：這裡的帳號與密碼只給 scripts/reset_demo.py --accounts 建立 demo 帳號用，不是真實帳號。不要把它們用在任何真實環境。",
+  "users": [
+    {"username": "admin", "display_name": "示範所長", "role": "admin", "password": "demo-admin-2026", "clients": []},
+    {"username": "wang", "display_name": "王心理師", "role": "therapist", "password": "demo-wang-2026", "clients": ["C001"]},
+    {"username": "lin", "display_name": "林心理師", "role": "therapist", "password": "demo-lin-2026", "clients": ["C002"]}
+  ]
+}
