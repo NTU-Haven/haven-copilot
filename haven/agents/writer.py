@@ -195,7 +195,8 @@ def _rule_based(t: Transcript, template: str, segments: list[Segment] | None = N
     segments = t.segments if segments is None else segments
     risky, _, protective = _risk_segments(t)
     after = {a.id: b for a, b in zip(t.segments, t.segments[1:])}
-    s_items, a_items, p_items, r_items = [], [], [], []
+    before = {b.id: a for a, b in zip(t.segments, t.segments[1:])}
+    s_items, a_items, p_items, r_items, i_items = [], [], [], [], []
     for seg in segments:
         if seg.id in risky or seg.id in protective:
             # Never subject to the sentence limits below.
@@ -221,9 +222,18 @@ def _rule_based(t: Transcript, template: str, segments: list[Segment] | None = N
                     p_items.append(_plan_sentence(clause, proposed, seg, reply))
                 else:
                     a_items.append(NoteSentence(f"心理師指出：{third_person(clause, 'therapist')}。", [seg.id]))
+                    # An exchange: what the client just said, then what the therapist did with it.
+                    prev = before.get(seg.id)
+                    if (prev is not None and prev.speaker == "client" and prev.speaker_source != recap.SOURCE
+                            and prev.id not in risky and prev.id not in protective and len(prev.text) > 6):
+                        said = third_person(prev.text, "client")
+                        said = said[2:] if said.startswith("個案") else said
+                        i_items.append(NoteSentence(
+                            f"個案表示{said.rstrip('。！？')}；心理師指出：{third_person(clause, 'therapist').rstrip('。！？')}。",
+                            [prev.id, seg.id]))
     # Each field takes what its template's ``fallback`` names; the others stay empty.
     found = {"subjective": s_items[:6], "assessment": a_items[:4], "plan": p_items[:5], "risk": r_items,
-             "therapist": a_items[:4] + p_items[:5]}
+             "therapist": a_items[:4] + p_items[:5], "interview": i_items[:6]}
     return {f.key: list(found.get(f.fallback, [])) for f in templates.get(template).generated}
 
 

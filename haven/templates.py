@@ -20,7 +20,8 @@ Template-level settings:
 ``Field.fallback`` names what the rule engine (no model, or a part the model did
 not answer) fills the field with: "subjective" (what the client said about
 feelings and measures), "assessment" and "plan" (therapist lines), "therapist"
-(both of those), "risk" (risk and protective lines). None: the rule engine leaves the field empty.
+(both of those), "risk" (risk and protective lines), "interview" (one line per exchange: what
+the client said, then what the therapist did with it, citing both). None: the rule engine leaves the field empty.
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ from dataclasses import dataclass, field
 GENERATE = "generate"
 HUMAN_ONLY = "human_only"
 AI_MODES = (GENERATE, HUMAN_ONLY)
-FALLBACKS = ("subjective", "assessment", "plan", "therapist", "risk")
+FALLBACKS = ("subjective", "assessment", "plan", "therapist", "risk", "interview")
 DEFAULT = "SOAP"  # the template of the original demo data; the product default is default_id()
 
 
@@ -259,29 +260,38 @@ QUAL = register(Template(
 ))
 
 
-# --- PIE: Problem / Intervention / Evaluation --------------------------------------
-# P is what the client said, I is what the therapist said or did (named by nobody but the
-# therapist), E is the therapist's own and optional, and the safety field is a restatement
-# of what was said. No risk or measures field. The key SAFETY keeps the attestation text.
+# --- PIE v2: 單次晤談質化紀錄 v2 ---------------------------------------------------
+# 晤談內容 is one sentence per issue (client statement -> therapist handling -> client
+# response), 作業與約定 holds what was agreed, the safety field restates what was said.
+# 心理師觀察, 評估與概念化 (optional) and 後續計畫 (required) are the therapist's own and never
+# reach the model. No risk or measures field. The key SAFETY keeps the attestation text.
 
 PIE = register(Template(
-    id="PIE", version=1, name="PIE 會談紀錄",
+    id="PIE", version=2, name="單次晤談質化紀錄 v2",
     fields=(
-        Field("P", "P 個案陳述的問題",
-              "個案陳述的問題（" + _Q_COMMON + "只寫個案說出口的困擾與主訴，以「個案表示…」開頭並保留否定語、時間和主詞，"
-              "引用的段落必須是個案說的；沒有就留空陣列）",
-              fallback="subjective"),
-        Field("I", "I 心理師的介入",
-              "心理師的介入（" + _Q_COMMON + "只寫心理師在會談中說了或做了什麼，例如提問、反映、練習、回饋、約定；"
-              "以「心理師…」開頭，引用的段落必須是心理師說的；不要替介入命名，也不要歸類為任何治療技術或學派；沒有就留空陣列）",
-              fallback="therapist"),
-        Field("E", "E 心理師評估", "", ai_mode=HUMAN_ONLY, optional=True, empty="未填寫",
-              hint="可由心理師自行撰寫，也可以留空；不會送給模型。"),
+        Field("CONTENT", "晤談內容",
+              "晤談內容（" + _Q_COMMON + "依議題分段，每個議題只寫一句，順序是：個案陳述 → 心理師處遇 → 個案回應，"
+              "例如「個案表示…；心理師…；個案回應…」；每句同時引用該議題中個案說的段落和心理師說的段落，至少各一段；"
+              "保留否定語、時間和主詞；只寫心理師說了或做了什麼，不要替介入命名，也不要歸類為任何治療技術或學派；"
+              "沒有就留空陣列）",
+              fallback="interview",
+              hint="每個議題一句：個案陳述、心理師處遇、個案回應。"),
+        Field("HOMEWORK", "作業與約定",
+              "作業與約定（" + _Q_COMMON + "只寫會談中已經談定的新作業、練習、轉介、安全計畫與求助資源、下次會談時間，"
+              "連同個案的回應（同意、猶豫或拒絕）；心理師只是提議、逐字稿中沒有談定的事，寫「心理師提議…」並附個案的回應；"
+              "不要寫沒有說出口的安排；沒有就留空陣列）",
+              fallback="plan",
+              hint="只寫會談中談定的作業、轉介、下次時間；提議而未談定的寫成「心理師提議」。"),
         Field("SAFETY", "安全相關敘述（僅原文整理，不評估）",
               "安全相關敘述（逐字稿中提到自殺、自傷、傷害他人、受暴或受虐、物質使用，以及保護因子與安全措施，" + _Q_COMMON
               + "只整理說了什麼，保留否定語、時間和主詞；不要評估嚴重程度；沒有提到就留空陣列）",
               fallback="risk", attest_empty=True,
               hint="只整理逐字稿裡說到的安全相關內容，不是風險評估。"),
+        Field("OBSERVATION", "心理師觀察", "", ai_mode=HUMAN_ONLY, optional=True, empty="未填寫",
+              hint="外觀、情緒表現、非語言行為、語速等觀察；可由心理師自行撰寫，也可以留空；不會送給模型。"),
+        Field("FORMULATION", "評估與概念化", "", ai_mode=HUMAN_ONLY, optional=True, empty="未填寫",
+              hint="可由心理師自行撰寫，也可以留空；不會送給模型。"),
+        Field("NEXT", "後續計畫", "", ai_mode=HUMAN_ONLY, hint="由心理師自行撰寫；不會送給模型。"),
     ),
 ))
 
