@@ -1,5 +1,5 @@
-"""Ticket PIE 01: the PIE template (P client statement, I therapist intervention,
-E therapist evaluation, safety restatement), drafted, confirmed and exported."""
+"""Ticket PIE 07: PIE v2 (單次晤談質化紀錄 v2): 晤談內容, 作業與約定, 安全相關敘述 drafted by the
+writer; 心理師觀察, 評估與概念化, 後續計畫 the therapist's own. Drafted, confirmed and exported."""
 
 import json
 import threading
@@ -30,7 +30,7 @@ class FakeChat(BaseHTTPRequestHandler):
         else:
             draft = _rule_based(load_transcript(SID), "PIE")
             reply = {k: [{"text": s.text, "evidence": s.evidence} for s in v] for k, v in draft.items()}
-            reply["E"] = [{"text": "個案有憂鬱傾向。", "evidence": [1]}]  # a misbehaving model
+            reply["FORMULATION"] = [{"text": "個案有憂鬱傾向。", "evidence": [1]}]  # a misbehaving model
         data = json.dumps({"choices": [{"message": {"content": json.dumps(reply, ensure_ascii=False)}}]}, ensure_ascii=False).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -44,25 +44,27 @@ class FakeChat(BaseHTTPRequestHandler):
 
 class PieDefinitionTest(unittest.TestCase):
     def test_definition(self):
-        self.assertEqual((PIE.id, PIE.version, PIE.name), ("PIE", 1, "PIE 會談紀錄"))
-        self.assertEqual(PIE.keys, ("P", "I", "E", "SAFETY"))
+        self.assertEqual((PIE.id, PIE.version, PIE.name), ("PIE", 2, "單次晤談質化紀錄 v2"))
+        self.assertEqual(PIE.keys, ("CONTENT", "HOMEWORK", "SAFETY", "OBSERVATION", "FORMULATION", "NEXT"))
         self.assertEqual([f.label for f in PIE.fields],
-                         ["P 個案陳述的問題", "I 心理師的介入", "E 心理師評估", "安全相關敘述（僅原文整理，不評估）"])
-        self.assertEqual([f.ai_mode for f in PIE.fields], ["generate", "generate", "human_only", "generate"])
-        self.assertEqual([f.optional for f in PIE.fields], [False, False, True, False])
-        self.assertEqual([f.attest_empty for f in PIE.fields], [False, False, False, True])
+                         ["晤談內容", "作業與約定", "安全相關敘述（僅原文整理，不評估）", "心理師觀察", "評估與概念化", "後續計畫"])
+        self.assertEqual([f.ai_mode for f in PIE.fields], ["generate"] * 3 + ["human_only"] * 3)
+        self.assertEqual([f.optional for f in PIE.fields], [False, False, False, True, True, False])
+        self.assertEqual([f.attest_empty for f in PIE.fields], [False, False, True, False, False, False])
+        self.assertEqual([f.empty for f in PIE.fields][3:5], ["未填寫", "未填寫"])
         self.assertIsNone(PIE.risk_field)
         self.assertIsNone(PIE.measures_field)
-        e = PIE.fields[2]
-        self.assertEqual(e.empty, "未填寫")
-        self.assertEqual(e.hint, "可由心理師自行撰寫，也可以留空；不會送給模型。")
-        self.assertIn("個案表示", PIE.fields[0].instructions)
-        self.assertIn("心理師", PIE.fields[1].instructions)
-        self.assertIn("不要替介入命名", PIE.fields[1].instructions)
+
+    def test_instructions(self):
+        content, homework = PIE.fields[0].instructions, PIE.fields[1].instructions
+        for text in ("依議題", "每個議題只寫一句", "個案陳述 → 心理師處遇 → 個案回應", "不要替介入命名", "不做任何臨床推論", "保留否定語、時間和主詞"):
+            self.assertIn(text, content)
+        for text in ("已經談定", "作業", "轉介", "下次會談時間", "個案的回應", "心理師提議"):
+            self.assertIn(text, homework)
 
 
 class PiePromptTest(unittest.TestCase):
-    def test_prompt_has_p_i_safety_and_not_e(self):
+    def test_prompt_has_the_three_ai_fields_and_none_of_the_therapists(self):
         srv = ThreadingHTTPServer(("127.0.0.1", 0), FakeChat)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         self.addCleanup(srv.shutdown)
@@ -72,12 +74,12 @@ class PiePromptTest(unittest.TestCase):
         sent = json.dumps(FakeChat.bodies, ensure_ascii=False)
         for f in PIE.generated:
             self.assertIn(f.instructions, sent)
-        e = PIE.fields[2]
-        for text in (e.label, e.hint, human_fields.PLACEHOLDER):
-            self.assertNotIn(text, sent)
-        self.assertNotIn('"E"', sent)
-        self.assertNotIn("心理師評估", SYSTEM_PROMPT)
-        self.assertEqual(note.sections["E"], [])  # what the model put there was dropped
+        for f in PIE.fields:
+            if f.ai_mode == "human_only":
+                self.assertNotIn(f'"{f.key}"', sent)
+                self.assertNotIn(f.hint, sent)
+        self.assertNotIn(human_fields.PLACEHOLDER, sent)
+        self.assertEqual(note.sections["FORMULATION"], [])  # what the model put there was dropped
 
 
 class PieApiTest(ServerCase, unittest.TestCase):
@@ -87,69 +89,81 @@ class PieApiTest(ServerCase, unittest.TestCase):
         self.assertEqual(status, 200, r)
         return r
 
-    def test_listed_and_not_the_default_yet(self):
+    def test_listed(self):
         status, r = self.call("/api/templates")
         self.assertEqual(status, 200)
         p = next(t for t in r if t["id"] == "PIE")
-        self.assertEqual(p["name"], "PIE 會談紀錄")
+        self.assertEqual((p["name"], p["version"]), ("單次晤談質化紀錄 v2", 2))
         self.assertNotIn("instructions", json.dumps(p, ensure_ascii=False))
-        self.assertTrue({"SOAP", "QUAL"} <= {t["id"] for t in r})
 
-    def test_view_order_and_citations_by_speaker(self):
+    def test_view_order_and_citations(self):
         v = self.pie("C001-S03")
         self.assertEqual(v["template"]["id"], "PIE")
-        self.assertEqual(list(v["note"]["sections"]), ["P", "I", "E", "SAFETY"])
+        sections = v["note"]["sections"]
+        self.assertEqual(list(sections), list(PIE.keys))
         self.assertEqual(store.get_result("C001-S03")["template_id"], "PIE")
-        self.assertEqual(v["note"]["sections"]["E"], [])  # optional: starts empty, no placeholder
-        tr = load_transcript("C001-S03")
-        who = {s.id: s.speaker for s in tr.segments}
-        p, i = v["note"]["sections"]["P"], v["note"]["sections"]["I"]
-        self.assertTrue(p and i)
-        for s in p:
+        self.assertEqual(store.get_result("C001-S03")["template_version"], 2)
+        self.assertEqual(sections["OBSERVATION"], [])  # optional: starts empty, no placeholder
+        self.assertEqual(sections["FORMULATION"], [])
+        self.assertTrue(human_fields.is_placeholder(sections["NEXT"][0]["text"]))
+        who = {s.id: s.speaker for s in load_transcript("C001-S03").segments}
+        self.assertTrue(sections["CONTENT"])
+        for s in sections["CONTENT"]:  # the client's statement and the therapist's handling, in one sentence
+            self.assertEqual({who[e] for e in s["evidence"]}, {"client", "therapist"}, s)
+        self.assertTrue(sections["HOMEWORK"], "the demo engine should find the agreed plan")
+        for s in sections["HOMEWORK"]:
             self.assertTrue(s["evidence"])
-            self.assertEqual({who[e] for e in s["evidence"]}, {"client"}, s)
-        for s in i:
-            self.assertTrue(s["evidence"])
-            self.assertEqual({who[e] for e in s["evidence"]}, {"therapist"}, s)
+            self.assertIn("therapist", {who[e] for e in s["evidence"]})
 
-    def test_e_empty_signs_and_exports_as_not_filled(self):
+    def test_signing_with_the_optional_fields_empty_and_export(self):
         sid = "C001-S04"
         r = self.pie(sid)
-        note = {"template": "PIE", "sections": sections_for_signing(r), "base_revision": r["revision"],
-                "not_discussed": ["SAFETY"]}
-        self.assertEqual(note["sections"]["E"], [])
+        note = {"template": "PIE", "sections": sections_for_signing(r, {"NEXT": "下週續談睡眠作業。"}),
+                "base_revision": r["revision"], "not_discussed": ["SAFETY"]}
+        self.assertEqual(note["sections"]["OBSERVATION"], [])
+        self.assertEqual(note["sections"]["FORMULATION"], [])
         status, v = self.call(f"/api/sessions/{sid}/verify", note)
         self.assertEqual(status, 200, v)
         self.assertTrue(v["verification"]["ready_to_sign"], v["verification"])
         note["base_revision"] = v["revision"]
         status, sig = self.call(f"/api/sessions/{sid}/sign", {"signed_by": "王", "note": note})
         self.assertEqual(status, 200, sig)
-        self.assertEqual(store.get_signed_note(sid)["sections"]["E"], [])
+        signed = store.get_signed_note(sid)["sections"]
+        self.assertEqual((signed["OBSERVATION"], signed["FORMULATION"]), ([], []))
         for fmt in ("md", "txt"):
             status, text, _ = raw(self.base, f"/api/sessions/{sid}/export?format={fmt}")
             self.assertEqual(status, 200)
             text = text.decode("utf-8")
-            after = text.split("E 心理師評估")[1].split("安全相關敘述")[0]
-            self.assertIn("未填寫", after, fmt)
+            for label, nxt in (("心理師觀察", "評估與概念化"), ("評估與概念化", "後續計畫")):
+                self.assertIn("未填寫", text.split(label)[1].split(nxt)[0], (fmt, label))
+
+    def test_next_placeholder_blocks_signing(self):
+        sid = "C001-S04"
+        r = self.pie(sid)
+        note = {"template": "PIE", "sections": sections_for_signing(r), "base_revision": r["revision"], "not_discussed": ["SAFETY"]}
+        status, body = self.call(f"/api/sessions/{sid}/sign", {"signed_by": "王", "note": note})
+        self.assertEqual(status, 409, body)
+        self.assertIsNone(store.get_signature(sid))
 
     def test_empty_safety_without_the_statement_is_refused(self):
         sid = "C002-S05"
         r = self.pie(sid)
         self.assertEqual(r["note"]["sections"]["SAFETY"], [], "this test needs an empty safety field")
-        note = {"template": "PIE", "sections": sections_for_signing(r), "base_revision": r["revision"]}
+        note = {"template": "PIE", "sections": sections_for_signing(r, {"NEXT": "下週續談。"}), "base_revision": r["revision"]}
         status, body = self.call(f"/api/sessions/{sid}/sign", {"signed_by": "王", "note": note})
         self.assertEqual(status, 409, body)
         self.assertEqual(body["needs_attestation"], ["SAFETY"])
         self.assertIsNone(store.get_signature(sid))
 
-    def test_e_text_is_the_therapists_and_can_be_edited(self):
+    def test_therapist_text_is_the_therapists_and_can_be_edited(self):
         sid = "C001-S03"
         r = self.pie(sid)
-        sections = sections_for_signing(r, {"E": "個案睡眠與情緒的關聯，待下次討論。"})
+        sections = sections_for_signing(r, {"FORMULATION": "個案睡眠與情緒的關聯，待下次討論。", "OBSERVATION": "個案語速偏慢。"})
         status, v = self.call(f"/api/sessions/{sid}/verify", {"template": "PIE", "sections": sections, "base_revision": r["revision"]})
         self.assertEqual(status, 200, v)
-        s = v["note"]["sections"]["E"][0]
-        self.assertEqual((s["source"], s["status"]), ("therapist", "supported"))
+        for key in ("FORMULATION", "OBSERVATION"):
+            s = v["note"]["sections"][key][0]
+            self.assertEqual((s["source"], s["status"]), ("therapist", "supported"))
 
 
 if __name__ == "__main__":
