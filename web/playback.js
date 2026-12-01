@@ -28,12 +28,13 @@ function decoratePlayback(r) {
   const bar = el("div", { class: "player-bar", id: "player-bar" });
   if (reason) {
     bar.append(el("span", { class: "muted", role: "status" }, reason));
+    if (r.audio_status === "available") bar.append(audioDeleteButton({ id: "player-audio-delete" })); // webm: cannot play, can delete
     lines.before(bar);
     return;
   }
   const audioEl = el("audio", { controls: "", preload: "none", "aria-label": "原始錄音" });
   const note = el("span", { class: "muted", id: "player-note", role: "status" }, "點段落前的 ▶ 從該段開始播放。");
-  bar.append(audioEl, note);
+  bar.append(audioEl, note, audioDeleteButton({ id: "player-audio-delete" }));
   lines.before(bar);
   const state = { sid: r.session_id, audio: audioEl, ticket: null, fetchedAt: 0, stopAt: null, note, estimated: false };
   playState = state;
