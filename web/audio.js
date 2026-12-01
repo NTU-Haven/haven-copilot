@@ -15,10 +15,12 @@ function fmtAudioTime(iso) {
 // (可回放 / 已清除 / 清除失敗); the details and the delete button open on a click (UX round 1).
 function decorateAudio(r) {
   const box = document.querySelector("section.transcript");
-  if (!box || !r) return;
+  if (!r) return;
+  if (!box) { syncMoreAudio(r); return; }
   const old = document.getElementById("audio-notice");
   const wasOpen = !!(old && old.open);
   if (old) old.remove();
+  syncMoreAudio(r);
   let state = null, cls = "", details = [];
   if (r.audio_status === "deleted") {
     state = "已清除";
@@ -40,6 +42,23 @@ function decorateAudio(r) {
     el("summary", { role: "status" }, `原始錄音：${state}`),
     el("div", { class: "audio-details" }, details));
   (box.querySelector(".drawer-head") || box.firstElementChild).after(notice); // the transcript drawer's title row (Design A 04)
+}
+
+// Ticket 04: two more entries to the same delete (beside the player, and in the 更多 menu),
+// shown only while the recording is available. They share deleteAudio and its confirm text;
+// after a delete, decorateAudio/decoratePlayback redraw all places from the new status.
+function audioDeleteButton(extra) {
+  const btn = el("button", { type: "button", class: "audio-delete", onclick: () => deleteAudio(btn), ...extra }, "刪除原始錄音");
+  return btn;
+}
+
+function syncMoreAudio(r) {
+  const old = document.getElementById("more-audio");
+  if (old) old.remove();
+  const panel = document.getElementById("more-panel");
+  if (!panel || !r || r.audio_status !== "available") return;
+  panel.prepend(el("section", { class: "more-sec", id: "more-audio" },
+    el("h2", {}, "原始錄音"), audioDeleteButton({ id: "more-audio-delete" })));
 }
 
 async function deleteAudio(btn) {

@@ -185,7 +185,7 @@ Then, in two parts. **Part A needs no model and no speech-to-text** (`HAVEN_LLM=
 
 1. On the client page press **〔上傳晤談錄音〕** (or **〔開始錄音〕** to record in the browser); the form opens in place. Choose 完整晤談錄音 (or 會後口述), tick the consent box and 這是模擬會談, and press **〔轉寫並產生紀錄〕**. Upload m4a, mp3 or wav if you want to listen back (browser recordings work but cannot be played back). The new session appears in the session list with its progress (轉寫 → 說話者 → 草稿), and a failed job has a retry button. Speech-to-text is `HAVEN_ASR=faster-whisper` on a laptop or `HAVEN_ASR=openai` with Whisper on the B70; the speaker guesses and a model-written note need a local LLM (the B70 for the full-size model). With `HAVEN_LLM=demo` the note is the rule engine's quotes.
 2. In the transcript drawer, play a line to hear it from that line's start; the page shows how many hours the audio will be kept. Correct a line, confirm the guessed speakers, rewrite the placeholder fields, press **我已依目前逐字稿核對**, then sign and export as in Part A.
-3. After signing, the page says 「原始錄音已於 … 清除（原因：已確認）」; the transcript and the note stay. The therapist can also delete the audio earlier with 「刪除原始錄音」.
+3. After signing, the page says 「原始錄音已於 … 清除（原因：已確認）」; the transcript and the note stay. The therapist can also delete the audio earlier with 「刪除原始錄音」, offered beside the playback player, in the 更多 menu, and in the opened 原始錄音 status label (all while the audio is available; same confirmation).
 
 The real end-to-end run on the B70 (recording to export, with sign-out and sign-in in between) is a separate procedure, [docs/release-gate/README.md](docs/release-gate/README.md), **not yet run**. The demo video script is [docs/video-script.md](docs/video-script.md).
 

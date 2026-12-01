@@ -313,6 +313,27 @@ class UxRound1SourceTest(unittest.TestCase):
         drawer = review.split("const transcript = ")[1].split("const notePanel = ")[0]
         self.assertEqual(drawer.count('class: "primary"'), 1)
 
+    def test_04b_delete_audio_entries_beside_player_and_in_more_menu(self):
+        # ticket 04: three entries (status label, player, 更多), one delete function and one confirm
+        audio = (REPO / "web" / "audio.js").read_text(encoding="utf-8")
+        play = (REPO / "web" / "playback.js").read_text(encoding="utf-8")
+        self.assertEqual(audio.count("confirm("), 1)
+        self.assertIn("刪除原始錄音？刪除後無法復原，也無法再回聽；逐字稿與草稿仍會保留。", audio)
+        self.assertIn("function audioDeleteButton(", audio)
+        self.assertIn("onclick: () => deleteAudio(btn)", audio)
+        self.assertIn('id: "audio-delete-btn"', audio)           # the status label's own button stays
+        self.assertIn('id: "player-audio-delete"', play)         # beside the player
+        self.assertIn('id: "more-audio-delete"', audio)          # in the 更多 menu
+        sync = audio.split("function syncMoreAudio(")[1].split("\n}")[0]
+        self.assertIn('r.audio_status !== "available"', sync)    # only while available
+        self.assertIn("syncMoreAudio(r)", audio.split("function decorateAudio(")[1].split("\nasync function")[0])
+        # a delete redraws the label, the player and the menu from the new status
+        after = audio.split("async function deleteAudio(")[1]
+        self.assertIn("decorateAudio(session)", after)
+        self.assertIn("decoratePlayback(session)", after)
+        self.assertIn('if (r.audio_status === "available") bar.append(audioDeleteButton', play)
+        self.assertNotIn("innerHTML", audio + play)
+
     def test_05_upload_area_says_what_the_server_accepts(self):
         from haven import server
         zone = HTML.split('class="dz-formats">')[1].split("</p>")[0]
