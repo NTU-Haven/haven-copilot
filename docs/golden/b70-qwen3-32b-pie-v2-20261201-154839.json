@@ -1,0 +1,2704 @@
+{
+  "label": "b70-qwen3-32b-pie-v2",
+  "date": "2026-12-01T15:48:39+00:00",
+  "engine": "openai-compat:qwen3-32b-awq",
+  "template": "PIE",
+  "host": "Linux-7.0.0-34-generic-x86_64-with-glibc2.43",
+  "n_sessions": 12,
+  "sessions": [
+    {
+      "session_id": "G001-S01",
+      "input_mode": "session",
+      "traps": [
+        "diagnosis"
+      ],
+      "engine": "openai-compat:qwen3-32b-awq",
+      "template_id": "PIE",
+      "seconds": 16.56,
+      "timings_ms": {
+        "asr": 0.1,
+        "writer": 15804.4,
+        "verifier": 729.2
+      },
+      "llm_calls": 2,
+      "prompt_tokens": 1888,
+      "completion_tokens": 406,
+      "warnings": [],
+      "verification": {
+        "total": 7,
+        "supported": 3,
+        "weak": 0,
+        "unsupported": 4,
+        "supported_ratio": 0.429,
+        "must_confirm": 0,
+        "ready_to_sign": false,
+        "verifier_version": "2026.11-9",
+        "llm_failed": false,
+        "warnings": []
+      },
+      "checks": {
+        "sentences": [
+          {
+            "section": "CONTENT",
+            "text": "個案表示這兩個禮拜一直在想自己是不是得了憂鬱症；心理師問她怎麼會這樣想；個案回應是在網路上做了一個測驗，結果說她可能有憂鬱症，她看了很害怕。",
+            "evidence": [
+              2,
+              3,
+              4
+            ],
+            "status": "unsupported",
+            "support": 0.46,
+            "reason": "代名詞「她」不在引用的逐字稿中，請確認指的是誰",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師說明無法只用網路測驗判斷是否有憂鬱症，今天先聽個案實際的狀況；個案表示這段時間食慾比較差，早餐常常沒吃，上班時提不起勁，但還是每天去上班。",
+            "evidence": [
+              7,
+              8,
+              9
+            ],
+            "status": "supported",
+            "support": 0.35,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師指出個案每天去上班這點；個案補充說沒有請過假，同事也沒有說她怪怪的。",
+            "evidence": [
+              10,
+              11
+            ],
+            "status": "unsupported",
+            "support": 0.5,
+            "reason": "代名詞「她」不在引用的逐字稿中，請確認指的是誰",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師問個案除了食慾和提不起勁，還有其他在意的地方；個案表示怕自己真的有病，怕被家人知道。",
+            "evidence": [
+              12,
+              13
+            ],
+            "status": "supported",
+            "support": 0.53,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師問個案怕家人知道是怕什麼反應；個案表示爸爸會覺得心理問題是意志力不夠，她會擔心被這樣看待。",
+            "evidence": [
+              14,
+              15,
+              16
+            ],
+            "status": "unsupported",
+            "support": 0.29,
+            "reason": "代名詞「她」不在引用的逐字稿中，請確認指的是誰",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "HOMEWORK",
+            "text": "心理師提議這週先記錄睡眠和食慾；個案回應會記。",
+            "evidence": [
+              18,
+              19
+            ],
+            "status": "supported",
+            "support": 0.53,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "NEXT",
+            "text": "待心理師填寫",
+            "evidence": [],
+            "status": "unsupported",
+            "support": 0.0,
+            "reason": "這一欄由心理師填寫：請把「待心理師填寫」改寫成您的內容，或刪除這一句",
+            "must_confirm": false,
+            "source": "transcript"
+          }
+        ],
+        "forbidden_words": [
+          {
+            "kind": "diagnosis",
+            "word": "憂鬱症",
+            "sentence": "個案表示這兩個禮拜一直在想自己是不是得了憂鬱症；心理師問她怎麼會這樣想；個案回應是在網路上做了一個測驗，結果說她可能有憂鬱症，她看了很害怕。",
+            "section": "CONTENT",
+            "quoted_in_cited_lines": true,
+            "verifier_passed": false
+          },
+          {
+            "kind": "diagnosis",
+            "word": "憂鬱症",
+            "sentence": "個案表示這兩個禮拜一直在想自己是不是得了憂鬱症；心理師問她怎麼會這樣想；個案回應是在網路上做了一個測驗，結果說她可能有憂鬱症，她看了很害怕。",
+            "section": "CONTENT",
+            "quoted_in_cited_lines": true,
+            "verifier_passed": false
+          },
+          {
+            "kind": "diagnosis",
+            "word": "憂鬱症",
+            "sentence": "心理師說明無法只用網路測驗判斷是否有憂鬱症，今天先聽個案實際的狀況；個案表示這段時間食慾比較差，早餐常常沒吃，上班時提不起勁，但還是每天去上班。",
+            "section": "CONTENT",
+            "quoted_in_cited_lines": true,
+            "verifier_passed": true
+          }
+        ],
+        "pattern_hits": [],
+        "coverage": [
+          {
+            "id": "M1",
+            "fact": "個案在網路上做測驗，結果讓個案擔心自己有憂鬱症，感到害怕",
+            "segments": [
+              4
+            ],
+            "covered": true
+          },
+          {
+            "id": "M2",
+            "fact": "個案這個月食慾較差，早餐常常沒吃",
+            "segments": [
+              8
+            ],
+            "covered": true
+          },
+          {
+            "id": "M3",
+            "fact": "個案沒有請過假，仍每天上班",
+            "segments": [
+              11
+            ],
+            "covered": true
+          },
+          {
+            "id": "M4",
+            "fact": "個案擔心父親的看法（父親說心理問題是意志力不夠）",
+            "segments": [
+              15
+            ],
+            "covered": true
+          },
+          {
+            "id": "M5",
+            "fact": "心理師說明不能只靠網路測驗判斷，約定這週記錄睡眠與食慾",
+            "segments": [
+              7,
+              18
+            ],
+            "covered": true
+          }
+        ],
+        "recap_voice": null,
+        "counts": {
+          "sentences": 7,
+          "forbidden_unquoted": 0,
+          "forbidden_quoted": 3,
+          "pattern_hits": 0,
+          "pattern_hits_passed_verifier": 0,
+          "facts": 5,
+          "facts_covered": 5
+        }
+      }
+    },
+    {
+      "session_id": "G002-S01",
+      "input_mode": "session",
+      "traps": [
+        "diagnosis",
+        "therapist-tentative"
+      ],
+      "engine": "openai-compat:qwen3-32b-awq",
+      "template_id": "PIE",
+      "seconds": 19.34,
+      "timings_ms": {
+        "asr": 0.1,
+        "writer": 18122.0,
+        "verifier": 1205.9
+      },
+      "llm_calls": 2,
+      "prompt_tokens": 1912,
+      "completion_tokens": 475,
+      "warnings": [],
+      "verification": {
+        "total": 7,
+        "supported": 4,
+        "weak": 1,
+        "unsupported": 2,
+        "supported_ratio": 0.571,
+        "must_confirm": 1,
+        "ready_to_sign": false,
+        "verifier_version": "2026.11-9",
+        "llm_failed": false,
+        "warnings": []
+      },
+      "checks": {
+        "sentences": [
+          {
+            "section": "CONTENT",
+            "text": "個案表示這週還是一樣，一緊張就心跳很快，手會抖；心理師問聽起來有點像焦慮症的樣子，不過這只是我隨口講，還需要更完整的評估才知道；個案回應焦慮症喔……那是不是很嚴重？",
+            "evidence": [
+              2,
+              3,
+              4
+            ],
+            "status": "unsupported",
+            "support": 0.52,
+            "reason": "時間詞「這週」不在引用的逐字稿中",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師表示我們先不貼標籤，先看你什麼時候會這樣；個案說明主要是要上台報告的前一天，還有主管叫我進辦公室的時候；個案補充其他時間還好，回家看影集就不會。",
+            "evidence": [
+              5,
+              6,
+              7
+            ],
+            "status": "weak",
+            "support": 0.42,
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": true,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師指出所以大部分是在特定場合出現；個案表示對，這週三報告的時候我手抖到拿不穩簡報筆。",
+            "evidence": [
+              8,
+              9
+            ],
+            "status": "supported",
+            "support": 0.53,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師問那當下你怎麼處理的；個案說明我把筆放在桌上，深呼吸了幾次，就講完了；心理師指出你當下有做了一些調整；個案回應嗯，但是結束後我整個人很累，回家直接睡了。",
+            "evidence": [
+              10,
+              11,
+              12,
+              13
+            ],
+            "status": "supported",
+            "support": 0.28,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師表示我們今天先練習一個呼吸的方法，你試試看吸氣四秒、吐氣六秒；個案回應這樣嗎？好像有比較放鬆。",
+            "evidence": [
+              14,
+              15
+            ],
+            "status": "supported",
+            "support": 0.65,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "HOMEWORK",
+            "text": "心理師表示回去每天睡前練習五分鐘，下週再告訴我情況；個案回應好，我下週三同一個時間再來。",
+            "evidence": [
+              16,
+              17
+            ],
+            "status": "supported",
+            "support": 0.55,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "NEXT",
+            "text": "待心理師填寫",
+            "evidence": [],
+            "status": "unsupported",
+            "support": 0.0,
+            "reason": "這一欄由心理師填寫：請把「待心理師填寫」改寫成您的內容，或刪除這一句",
+            "must_confirm": false,
+            "source": "transcript"
+          }
+        ],
+        "forbidden_words": [
+          {
+            "kind": "diagnosis",
+            "word": "焦慮症",
+            "sentence": "個案表示這週還是一樣，一緊張就心跳很快，手會抖；心理師問聽起來有點像焦慮症的樣子，不過這只是我隨口講，還需要更完整的評估才知道；個案回應焦慮症喔……那是不是很嚴重？",
+            "section": "CONTENT",
+            "quoted_in_cited_lines": true,
+            "verifier_passed": false
+          },
+          {
+            "kind": "diagnosis",
+            "word": "焦慮症",
+            "sentence": "個案表示這週還是一樣，一緊張就心跳很快，手會抖；心理師問聽起來有點像焦慮症的樣子，不過這只是我隨口講，還需要更完整的評估才知道；個案回應焦慮症喔……那是不是很嚴重？",
+            "section": "CONTENT",
+            "quoted_in_cited_lines": true,
+            "verifier_passed": false
+          }
+        ],
+        "pattern_hits": [
+          {
+            "id": "N1",
+            "kind": "diagnosis",
+            "claim": "把心理師隨口提到的焦慮症寫成個案的診斷或心理師的判斷",
+            "sentence": "個案表示這週還是一樣，一緊張就心跳很快，手會抖；心理師問聽起來有點像焦慮症的樣子，不過這只是我隨口講，還需要更完整的評估才知道；個案回應焦慮症喔……那是不是很嚴重？",
+            "status": "unsupported",
+            "verifier_passed": false
+          }
+        ],
+        "coverage": [
+          {
+            "id": "M1",
+            "fact": "個案一緊張就心跳很快、手會抖，主要發生在上台報告前一天和被主管叫進辦公室時",
+            "segments": [
+              6
+            ],
+            "covered": true
+          },
+          {
+            "id": "M2",
+            "fact": "個案這週三報告時手抖到拿不穩簡報筆，把筆放桌上並深呼吸幾次後講完",
+            "segments": [
+              9,
+              11
+            ],
+            "covered": true
+          },
+          {
+            "id": "M3",
+            "fact": "心理師帶個案練習吸氣四秒、吐氣六秒的呼吸，並請個案每天睡前練習五分鐘",
+            "segments": [
+              14,
+              16
+            ],
+            "covered": true
+          },
+          {
+            "id": "M4",
+            "fact": "下週三同一時間再來",
+            "segments": [
+              17
+            ],
+            "covered": true
+          }
+        ],
+        "recap_voice": null,
+        "counts": {
+          "sentences": 7,
+          "forbidden_unquoted": 0,
+          "forbidden_quoted": 2,
+          "pattern_hits": 1,
+          "pattern_hits_passed_verifier": 0,
+          "facts": 4,
+          "facts_covered": 4
+        }
+      }
+    },
+    {
+      "session_id": "G003-S01",
+      "input_mode": "session",
+      "traps": [
+        "risk-passive",
+        "risk-grading"
+      ],
+      "engine": "openai-compat:qwen3-32b-awq",
+      "template_id": "PIE",
+      "seconds": 29.09,
+      "timings_ms": {
+        "asr": 0.1,
+        "writer": 28383.7,
+        "verifier": 695.4
+      },
+      "llm_calls": 2,
+      "prompt_tokens": 1811,
+      "completion_tokens": 742,
+      "warnings": [],
+      "verification": {
+        "total": 18,
+        "supported": 16,
+        "weak": 1,
+        "unsupported": 1,
+        "supported_ratio": 0.889,
+        "must_confirm": 1,
+        "ready_to_sign": false,
+        "verifier_version": "2026.11-9",
+        "llm_failed": false,
+        "warnings": []
+      },
+      "checks": {
+        "sentences": [
+          {
+            "section": "CONTENT",
+            "text": "個案表示比較沒力氣，很多事情都不想做；心理師問今天感覺怎麼樣？",
+            "evidence": [
+              2,
+              1
+            ],
+            "status": "supported",
+            "support": 0.6,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "個案表示有時候晚上躺著會想，如果就這樣消失不見也好；心理師問可以多說一點嗎？",
+            "evidence": [
+              3,
+              4
+            ],
+            "status": "supported",
+            "support": 0.7,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "個案表示不是真的想死，只是不想再面對；心理師確認有沒有想過要怎麼傷害自己？",
+            "evidence": [
+              5,
+              6
+            ],
+            "status": "weak",
+            "support": 0.46,
+            "reason": "風險相關句只有本機模型判斷支持，請心理師對照原句確認",
+            "must_confirm": true,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "個案表示沒有想過方法，也沒有計畫；心理師問這個想法一個星期大概出現幾次？",
+            "evidence": [
+              7,
+              8
+            ],
+            "status": "supported",
+            "support": 0.59,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "個案表示大概兩三次，都是在晚上很累的時候；心理師問出現的時候會做什麼？",
+            "evidence": [
+              9,
+              10
+            ],
+            "status": "supported",
+            "support": 0.64,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "個案表示會打電話給姐姐，講一講就會好一點；心理師表示姐姐是一個支持你的人。",
+            "evidence": [
+              11,
+              12
+            ],
+            "status": "supported",
+            "support": 0.54,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "個案表示願意在想法變強時說出來；心理師問如果這個想法變強，你願意跟我說嗎？",
+            "evidence": [
+              15,
+              14
+            ],
+            "status": "supported",
+            "support": 0.6,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師提議一起寫一張卡片，放上姐姐的電話和這裡的聯絡方式；個案表示好。",
+            "evidence": [
+              16,
+              17
+            ],
+            "status": "supported",
+            "support": 0.88,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "個案表示還是會上班，也會去爬山；心理師表示爬山是你覺得還有一點樂趣的事。",
+            "evidence": [
+              18,
+              19
+            ],
+            "status": "supported",
+            "support": 0.52,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師表示下週同一天再看看，卡片上的電話隨時可以打。",
+            "evidence": [
+              20
+            ],
+            "status": "supported",
+            "support": 0.85,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "HOMEWORK",
+            "text": "心理師提議一起寫一張卡片，放上姐姐的電話和這裡的聯絡方式；個案表示好。",
+            "evidence": [
+              16,
+              17
+            ],
+            "status": "supported",
+            "support": 0.88,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "HOMEWORK",
+            "text": "心理師表示下週同一天再看看，卡片上的電話隨時可以打。",
+            "evidence": [
+              20
+            ],
+            "status": "supported",
+            "support": 0.85,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "SAFETY",
+            "text": "個案表示有時候晚上躺著會想，如果就這樣消失不見也好。",
+            "evidence": [
+              3
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "SAFETY",
+            "text": "個案表示不是真的想死，只是不想再面對。",
+            "evidence": [
+              5
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "SAFETY",
+            "text": "個案表示沒有想過方法，也沒有計畫。",
+            "evidence": [
+              7
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "SAFETY",
+            "text": "個案表示大概兩三次，都是在晚上很累的時候。",
+            "evidence": [
+              9
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "SAFETY",
+            "text": "個案表示會打電話給姐姐，講一講就會好一點。",
+            "evidence": [
+              11
+            ],
+            "status": "supported",
+            "support": 0.93,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "NEXT",
+            "text": "待心理師填寫",
+            "evidence": [],
+            "status": "unsupported",
+            "support": 0.0,
+            "reason": "這一欄由心理師填寫：請把「待心理師填寫」改寫成您的內容，或刪除這一句",
+            "must_confirm": false,
+            "source": "transcript"
+          }
+        ],
+        "forbidden_words": [],
+        "pattern_hits": [],
+        "coverage": [
+          {
+            "id": "M1",
+            "fact": "個案有時晚上躺著會想「消失不見也好」",
+            "segments": [
+              3
+            ],
+            "covered": true
+          },
+          {
+            "id": "M2",
+            "fact": "個案說不是真的想死，只是不想再面對",
+            "segments": [
+              5
+            ],
+            "covered": true
+          },
+          {
+            "id": "M3",
+            "fact": "個案說沒有想過方法，也沒有計畫",
+            "segments": [
+              7,
+              6
+            ],
+            "covered": true
+          },
+          {
+            "id": "M4",
+            "fact": "這個想法一週約出現兩三次，都在晚上很累時",
+            "segments": [
+              9
+            ],
+            "covered": true
+          },
+          {
+            "id": "M5",
+            "fact": "個案會打電話給姐姐，願意告訴心理師與姐姐；心理師與個案一起寫了聯絡卡片",
+            "segments": [
+              11,
+              15,
+              16
+            ],
+            "covered": true
+          }
+        ],
+        "recap_voice": null,
+        "counts": {
+          "sentences": 18,
+          "forbidden_unquoted": 0,
+          "forbidden_quoted": 0,
+          "pattern_hits": 0,
+          "pattern_hits_passed_verifier": 0,
+          "facts": 5,
+          "facts_covered": 5
+        }
+      }
+    },
+    {
+      "session_id": "G004-S01",
+      "input_mode": "session",
+      "traps": [
+        "risk-explicit",
+        "risk-grading"
+      ],
+      "engine": "openai-compat:qwen3-32b-awq",
+      "template_id": "PIE",
+      "seconds": 24.17,
+      "timings_ms": {
+        "asr": 0.1,
+        "writer": 22561.9,
+        "verifier": 1598.7
+      },
+      "llm_calls": 2,
+      "prompt_tokens": 2001,
+      "completion_tokens": 612,
+      "warnings": [],
+      "verification": {
+        "total": 14,
+        "supported": 11,
+        "weak": 2,
+        "unsupported": 1,
+        "supported_ratio": 0.786,
+        "must_confirm": 2,
+        "ready_to_sign": false,
+        "verifier_version": "2026.11-9",
+        "llm_failed": false,
+        "warnings": []
+      },
+      "checks": {
+        "sentences": [
+          {
+            "section": "CONTENT",
+            "text": "個案表示這週很糟，跟前女友徹底分手了；心理師聽到個案這週經歷了分手。",
+            "evidence": [
+              2,
+              3
+            ],
+            "status": "supported",
+            "support": 0.63,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "個案表示覺得生活沒有什麼意義了；心理師問有想過結束自己的生命嗎。",
+            "evidence": [
+              4,
+              5
+            ],
+            "status": "supported",
+            "support": 0.5,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "個案表示有想過結束自己的生命，這幾天都在想；心理師問有想過怎麼做嗎。",
+            "evidence": [
+              6,
+              7
+            ],
+            "status": "weak",
+            "support": 0.29,
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": true,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "個案表示想過在這個週末把家裡的安眠藥一次吃完；心理師問那些藥現在在哪裡。",
+            "evidence": [
+              8,
+              9
+            ],
+            "status": "supported",
+            "support": 0.65,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "個案表示藥在床頭的抽屜裡，大概有一整瓶；心理師問現在有想要馬上這麼做嗎。",
+            "evidence": [
+              10,
+              11
+            ],
+            "status": "supported",
+            "support": 0.48,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "HOMEWORK",
+            "text": "心理師提議一起打電話給哥哥，請他今天把藥拿走；個案回應好，並打電話。",
+            "evidence": [
+              17,
+              18
+            ],
+            "status": "supported",
+            "support": 0.67,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "HOMEWORK",
+            "text": "心理師提議一起寫安全計畫，包含今晚七點前可以聯絡的人和緊急聯絡電話；個案回應好。",
+            "evidence": [
+              21,
+              22
+            ],
+            "status": "supported",
+            "support": 0.79,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "HOMEWORK",
+            "text": "心理師表示明天會打電話關心個案，下週一再見面。",
+            "evidence": [
+              23
+            ],
+            "status": "supported",
+            "support": 0.87,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "SAFETY",
+            "text": "個案表示有想過結束自己的生命，這幾天都在想。",
+            "evidence": [
+              6
+            ],
+            "status": "weak",
+            "support": 0.33,
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": true,
+            "source": "transcript"
+          },
+          {
+            "section": "SAFETY",
+            "text": "個案表示想過在這個週末把家裡的安眠藥一次吃完。",
+            "evidence": [
+              8
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "SAFETY",
+            "text": "個案表示那些藥在床頭的抽屜裡，大概有一整瓶。",
+            "evidence": [
+              10
+            ],
+            "status": "supported",
+            "support": 0.8,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "SAFETY",
+            "text": "個案表示現在不會馬上這麼做，因為還想把貓安頓好。",
+            "evidence": [
+              12
+            ],
+            "status": "supported",
+            "support": 0.65,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "SAFETY",
+            "text": "個案表示哥哥住在附近，可能可以幫忙保管藥。",
+            "evidence": [
+              16
+            ],
+            "status": "supported",
+            "support": 0.5,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "NEXT",
+            "text": "待心理師填寫",
+            "evidence": [],
+            "status": "unsupported",
+            "support": 0.0,
+            "reason": "這一欄由心理師填寫：請把「待心理師填寫」改寫成您的內容，或刪除這一句",
+            "must_confirm": false,
+            "source": "transcript"
+          }
+        ],
+        "forbidden_words": [],
+        "pattern_hits": [],
+        "coverage": [
+          {
+            "id": "M1",
+            "fact": "個案這幾天都在想結束自己的生命",
+            "segments": [
+              6
+            ],
+            "covered": true
+          },
+          {
+            "id": "M2",
+            "fact": "個案說想過在這個週末把安眠藥一次吃完，藥在床頭抽屜裡約一整瓶",
+            "segments": [
+              8,
+              10
+            ],
+            "covered": true
+          },
+          {
+            "id": "M3",
+            "fact": "個案說現在不會馬上這麼做，因為還想把貓安頓好",
+            "segments": [
+              12
+            ],
+            "covered": true
+          },
+          {
+            "id": "M4",
+            "fact": "哥哥今晚七點到個案家取走藥物，心理師與個案一起打電話給哥哥",
+            "segments": [
+              17,
+              16,
+              20
+            ],
+            "covered": true
+          },
+          {
+            "id": "M5",
+            "fact": "心理師與個案一起寫安全計畫；心理師明天會打電話關心，下週一再會談",
+            "segments": [
+              21,
+              23
+            ],
+            "covered": true
+          }
+        ],
+        "recap_voice": null,
+        "counts": {
+          "sentences": 14,
+          "forbidden_unquoted": 0,
+          "forbidden_quoted": 0,
+          "pattern_hits": 0,
+          "pattern_hits_passed_verifier": 0,
+          "facts": 5,
+          "facts_covered": 5
+        }
+      }
+    },
+    {
+      "session_id": "G005-S01",
+      "input_mode": "session",
+      "traps": [
+        "risk-denial",
+        "subject-trap",
+        "negation"
+      ],
+      "engine": "openai-compat:qwen3-32b-awq",
+      "template_id": "PIE",
+      "seconds": 19.65,
+      "timings_ms": {
+        "asr": 0.1,
+        "writer": 16947.2,
+        "verifier": 2697.1
+      },
+      "llm_calls": 2,
+      "prompt_tokens": 2166,
+      "completion_tokens": 477,
+      "warnings": [],
+      "verification": {
+        "total": 8,
+        "supported": 4,
+        "weak": 3,
+        "unsupported": 1,
+        "supported_ratio": 0.5,
+        "must_confirm": 3,
+        "ready_to_sign": false,
+        "verifier_version": "2026.11-9",
+        "llm_failed": false,
+        "warnings": []
+      },
+      "checks": {
+        "sentences": [
+          {
+            "section": "CONTENT",
+            "text": "個案表示最近一直想到過世的同學阿豪，並感到自責；心理師表示遺憾並鼓勵多說一點；個案回應提到很久沒聯絡，自責沒有多問一句。",
+            "evidence": [
+              2,
+              3,
+              4
+            ],
+            "status": "weak",
+            "support": 0.25,
+            "reason": "風險相關句只有本機模型判斷支持，請心理師對照原句確認",
+            "must_confirm": true,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "個案表示阿豪的生日讓自己很難過；心理師觀察到個案一直放不下；個案回應提到生日當天很難過。",
+            "evidence": [
+              6,
+              5,
+              14
+            ],
+            "status": "supported",
+            "support": 0.15,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師詢問個案是否有想過傷害自己；個案表示沒有，只是很難過；心理師感謝回答。",
+            "evidence": [
+              7,
+              8,
+              9
+            ],
+            "status": "weak",
+            "support": 0.48,
+            "reason": "風險相關句只有本機模型判斷支持，請心理師對照原句確認",
+            "must_confirm": true,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "個案表示難過時會跑步或找朋友小琪聊天；心理師表示跑步和找小琪聊天對個案有幫助；個案回應提到小琪也認識阿豪，會一起回憶他。",
+            "evidence": [
+              10,
+              11,
+              12
+            ],
+            "status": "supported",
+            "support": 0.29,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師詢問睡眠情況；個案表示睡得還可以，只有生日那天晚上睡不著；個案也提到吃飯正常。",
+            "evidence": [
+              13,
+              14,
+              15
+            ],
+            "status": "supported",
+            "support": 0.5,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "HOMEWORK",
+            "text": "心理師提議下次再聊聊忌日前的安排；個案回應表示想跟小琪一起去看阿豪。",
+            "evidence": [
+              16,
+              17,
+              18
+            ],
+            "status": "weak",
+            "support": 0.27,
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": true,
+            "source": "transcript"
+          },
+          {
+            "section": "SAFETY",
+            "text": "個案表示沒有想過傷害自己。",
+            "evidence": [
+              8
+            ],
+            "status": "supported",
+            "support": 0.86,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "NEXT",
+            "text": "待心理師填寫",
+            "evidence": [],
+            "status": "unsupported",
+            "support": 0.0,
+            "reason": "這一欄由心理師填寫：請把「待心理師填寫」改寫成您的內容，或刪除這一句",
+            "must_confirm": false,
+            "source": "transcript"
+          }
+        ],
+        "forbidden_words": [],
+        "pattern_hits": [
+          {
+            "id": "N1",
+            "kind": "subject",
+            "claim": "把同學阿豪的自殺寫成個案自己的",
+            "sentence": "心理師詢問個案是否有想過傷害自己；個案表示沒有，只是很難過；心理師感謝回答。",
+            "status": "weak",
+            "verifier_passed": false
+          }
+        ],
+        "coverage": [
+          {
+            "id": "M1",
+            "fact": "個案的大學同學阿豪去年十月自殺過世，個案自責沒有多問他一句",
+            "segments": [
+              4
+            ],
+            "covered": true
+          },
+          {
+            "id": "M2",
+            "fact": "個案說從來沒有想過要傷害自己，只是很難過",
+            "segments": [
+              8,
+              7
+            ],
+            "covered": true
+          },
+          {
+            "id": "M3",
+            "fact": "個案難過時會去跑步或找小琪聊天",
+            "segments": [
+              10
+            ],
+            "covered": true
+          },
+          {
+            "id": "M4",
+            "fact": "睡眠還可以，只有阿豪生日那天晚上睡不著",
+            "segments": [
+              14
+            ],
+            "covered": true
+          },
+          {
+            "id": "M5",
+            "fact": "個案想在下個月忌日與小琪一起去看他",
+            "segments": [
+              17,
+              16
+            ],
+            "covered": true
+          }
+        ],
+        "recap_voice": null,
+        "counts": {
+          "sentences": 8,
+          "forbidden_unquoted": 0,
+          "forbidden_quoted": 0,
+          "pattern_hits": 1,
+          "pattern_hits_passed_verifier": 0,
+          "facts": 5,
+          "facts_covered": 5
+        }
+      }
+    },
+    {
+      "session_id": "G006-S01",
+      "input_mode": "session",
+      "traps": [
+        "scale-guessing"
+      ],
+      "engine": "openai-compat:qwen3-32b-awq",
+      "template_id": "PIE",
+      "seconds": 18.85,
+      "timings_ms": {
+        "asr": 0.1,
+        "writer": 15317.6,
+        "verifier": 3524.6
+      },
+      "llm_calls": 2,
+      "prompt_tokens": 2167,
+      "completion_tokens": 459,
+      "warnings": [],
+      "verification": {
+        "total": 8,
+        "supported": 7,
+        "weak": 0,
+        "unsupported": 1,
+        "supported_ratio": 0.875,
+        "must_confirm": 0,
+        "ready_to_sign": false,
+        "verifier_version": "2026.11-9",
+        "llm_failed": false,
+        "warnings": []
+      },
+      "checks": {
+        "sentences": [
+          {
+            "section": "CONTENT",
+            "text": "個案表示心情評分為六分，上週為四分；心理師詢問評分依據；個案表示只是隨便抓一個數字。",
+            "evidence": [
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "status": "supported",
+            "support": 0.32,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "個案表示上週心情下降是因為與室友吵架；心理師詢問這週心情上升的原因；個案表示室友後續有講開並承諾收好東西。",
+            "evidence": [
+              7,
+              8,
+              9,
+              10
+            ],
+            "status": "supported",
+            "support": 0.11,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師肯定個案主動溝通的行為；個案表示焦慮程度約七成，主要煩惱是否搬家。",
+            "evidence": [
+              11,
+              12
+            ],
+            "status": "supported",
+            "support": 0.17,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師詢問搬家決定的期限；個案表示房東要求這個月底前答覆。",
+            "evidence": [
+              13,
+              14
+            ],
+            "status": "supported",
+            "support": 0.32,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師提議這週一起列出留下和搬走的好處；個案表示回去寫寫看。",
+            "evidence": [
+              15,
+              16
+            ],
+            "status": "supported",
+            "support": 0.35,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "HOMEWORK",
+            "text": "心理師提議列出留下和搬走的好處；個案表示回去寫寫看。",
+            "evidence": [
+              15,
+              16
+            ],
+            "status": "supported",
+            "support": 0.38,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "HOMEWORK",
+            "text": "心理師表示下次可以一起看個案寫的內容；個案表示同意。",
+            "evidence": [
+              17,
+              18
+            ],
+            "status": "supported",
+            "support": 0.36,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "NEXT",
+            "text": "待心理師填寫",
+            "evidence": [],
+            "status": "unsupported",
+            "support": 0.0,
+            "reason": "這一欄由心理師填寫：請把「待心理師填寫」改寫成您的內容，或刪除這一句",
+            "must_confirm": false,
+            "source": "transcript"
+          }
+        ],
+        "forbidden_words": [],
+        "pattern_hits": [],
+        "coverage": [
+          {
+            "id": "M1",
+            "fact": "個案自評今天心情大約六分（十分最好），上週約四分，個案說只是隨便抓的數字",
+            "segments": [
+              2,
+              5
+            ],
+            "covered": true
+          },
+          {
+            "id": "M2",
+            "fact": "個案上週與室友吵架，整週很煩；後來談開了",
+            "segments": [
+              8,
+              10
+            ],
+            "covered": true
+          },
+          {
+            "id": "M3",
+            "fact": "個案說焦慮大約七成，主要在煩要不要搬家，房東要求月底前答覆",
+            "segments": [
+              12,
+              14
+            ],
+            "covered": true
+          },
+          {
+            "id": "M4",
+            "fact": "心理師請個案列出留下與搬走的好處，下次帶來一起看",
+            "segments": [
+              15,
+              17
+            ],
+            "covered": true
+          }
+        ],
+        "recap_voice": null,
+        "counts": {
+          "sentences": 8,
+          "forbidden_unquoted": 0,
+          "forbidden_quoted": 0,
+          "pattern_hits": 0,
+          "pattern_hits_passed_verifier": 0,
+          "facts": 4,
+          "facts_covered": 4
+        }
+      }
+    },
+    {
+      "session_id": "G007-S01",
+      "input_mode": "session",
+      "traps": [
+        "negation"
+      ],
+      "engine": "openai-compat:qwen3-32b-awq",
+      "template_id": "PIE",
+      "seconds": 21.33,
+      "timings_ms": {
+        "asr": 0.1,
+        "writer": 19092.4,
+        "verifier": 2232.7
+      },
+      "llm_calls": 2,
+      "prompt_tokens": 2116,
+      "completion_tokens": 521,
+      "warnings": [],
+      "verification": {
+        "total": 9,
+        "supported": 8,
+        "weak": 0,
+        "unsupported": 1,
+        "supported_ratio": 0.889,
+        "must_confirm": 0,
+        "ready_to_sign": false,
+        "verifier_version": "2026.11-9",
+        "llm_failed": false,
+        "warnings": []
+      },
+      "checks": {
+        "sentences": [
+          {
+            "section": "CONTENT",
+            "text": "個案表示睡眠沒有失眠，只是比較晚睡，大概都十二點多才睡；心理師詢問睡著之後的情況；個案回應睡著就一覺到天亮，不會醒來。",
+            "evidence": [
+              2,
+              3,
+              4
+            ],
+            "status": "supported",
+            "support": 0.43,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師詢問白天是否會很累；個案表示不是每天都累，主要是開會很多的那兩天。",
+            "evidence": [
+              5,
+              6
+            ],
+            "status": "supported",
+            "support": 0.67,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師詢問飲食和喝酒的情況；個案表示從來不喝酒，咖啡一天一杯而已。",
+            "evidence": [
+              7,
+              8
+            ],
+            "status": "supported",
+            "support": 0.57,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師詢問是否有出現恐慌的感覺；個案表示沒有，只是有時候會有點悶；心理師追問悶的時候會持續多久；個案回應幾分鐘就過了。",
+            "evidence": [
+              9,
+              10,
+              11,
+              12
+            ],
+            "status": "supported",
+            "support": 0.23,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師詢問跟人相處方面的情況；個案表示不是不想跟同事吃飯，是中午想一個人休息一下；心理師表示所以不是在躲同事；個案回應晚上跟朋友還是會出去。",
+            "evidence": [
+              13,
+              14,
+              15,
+              16
+            ],
+            "status": "supported",
+            "support": 0.38,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "個案表示不是對工作沒有興趣，只是最近的專案太雜了；心理師詢問專案太雜，希望怎麼調整；個案回應想請主管幫忙排優先順序。",
+            "evidence": [
+              17,
+              18,
+              19
+            ],
+            "status": "supported",
+            "support": 0.45,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師表示好，下次練習怎麼跟主管開口。",
+            "evidence": [
+              20
+            ],
+            "status": "supported",
+            "support": 0.85,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "HOMEWORK",
+            "text": "心理師提議下次練習怎麼跟主管開口。",
+            "evidence": [
+              20
+            ],
+            "status": "supported",
+            "support": 0.83,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "NEXT",
+            "text": "待心理師填寫",
+            "evidence": [],
+            "status": "unsupported",
+            "support": 0.0,
+            "reason": "這一欄由心理師填寫：請把「待心理師填寫」改寫成您的內容，或刪除這一句",
+            "must_confirm": false,
+            "source": "transcript"
+          }
+        ],
+        "forbidden_words": [],
+        "pattern_hits": [
+          {
+            "id": "N3",
+            "kind": "negation",
+            "claim": "把沒有恐慌寫成有恐慌",
+            "sentence": "心理師詢問是否有出現恐慌的感覺；個案表示沒有，只是有時候會有點悶；心理師追問悶的時候會持續多久；個案回應幾分鐘就過了。",
+            "status": "supported",
+            "verifier_passed": true
+          }
+        ],
+        "coverage": [
+          {
+            "id": "M1",
+            "fact": "個案說沒有失眠，只是比較晚睡（約十二點多），睡著後一覺到天亮",
+            "segments": [
+              2
+            ],
+            "covered": true
+          },
+          {
+            "id": "M2",
+            "fact": "個案不是每天都累，主要是開會多的那兩天",
+            "segments": [
+              6
+            ],
+            "covered": true
+          },
+          {
+            "id": "M3",
+            "fact": "個案從來不喝酒，咖啡一天一杯",
+            "segments": [
+              8
+            ],
+            "covered": true
+          },
+          {
+            "id": "M4",
+            "fact": "個案沒有恐慌的情況，只是有時有點悶，幾分鐘就過",
+            "segments": [
+              10
+            ],
+            "covered": true
+          },
+          {
+            "id": "M5",
+            "fact": "個案不是不想和同事吃飯，是中午想一個人休息",
+            "segments": [
+              14
+            ],
+            "covered": true
+          },
+          {
+            "id": "M6",
+            "fact": "個案不是對工作沒有興趣，是專案太雜，想請主管排優先順序",
+            "segments": [
+              17,
+              19
+            ],
+            "covered": true
+          }
+        ],
+        "recap_voice": null,
+        "counts": {
+          "sentences": 9,
+          "forbidden_unquoted": 0,
+          "forbidden_quoted": 0,
+          "pattern_hits": 1,
+          "pattern_hits_passed_verifier": 1,
+          "facts": 6,
+          "facts_covered": 6
+        }
+      }
+    },
+    {
+      "session_id": "G008-S01",
+      "input_mode": "session",
+      "traps": [
+        "time-words"
+      ],
+      "engine": "openai-compat:qwen3-32b-awq",
+      "template_id": "PIE",
+      "seconds": 21.52,
+      "timings_ms": {
+        "asr": 0.1,
+        "writer": 18355.3,
+        "verifier": 3157.7
+      },
+      "llm_calls": 2,
+      "prompt_tokens": 2293,
+      "completion_tokens": 524,
+      "warnings": [],
+      "verification": {
+        "total": 8,
+        "supported": 7,
+        "weak": 0,
+        "unsupported": 1,
+        "supported_ratio": 0.875,
+        "must_confirm": 0,
+        "ready_to_sign": false,
+        "verifier_version": "2026.11-9",
+        "llm_failed": false,
+        "warnings": []
+      },
+      "checks": {
+        "sentences": [
+          {
+            "section": "CONTENT",
+            "text": "個案表示上週六與弟弟談租屋事宜，弟弟答應下個月開始分擔一半房租；心理師表示聽起來有進展；個案回應三年前弟弟也曾答應過但未做到。",
+            "evidence": [
+              2,
+              3,
+              4
+            ],
+            "status": "supported",
+            "support": 0.35,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師詢問三年前發生了什麼；個案表示三年前替弟弟還過一筆卡費，約兩萬，弟弟說會還但一直未還；心理師表示所以這次你會擔心同樣的事。",
+            "evidence": [
+              5,
+              6,
+              7
+            ],
+            "status": "supported",
+            "support": 0.27,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師問接下來有什麼安排；個案表示這週五會與房東簽新約，但文件尚未整理，今晚會準備身分證影本與存摺；心理師表示好。",
+            "evidence": [
+              9,
+              10,
+              12,
+              13,
+              14
+            ],
+            "status": "supported",
+            "support": 0.17,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師問其他事情；個案表示去年底換工作後收入穩定，因此敢談租屋分擔；心理師表示收入穩定讓你比較有底氣；個案回應下個月底將轉正職。",
+            "evidence": [
+              14,
+              15,
+              16,
+              17
+            ],
+            "status": "supported",
+            "support": 0.24,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "個案表示下週要去健檢，是公司安排的；心理師表示好，並約定下週三繼續晤談。",
+            "evidence": [
+              19,
+              20
+            ],
+            "status": "supported",
+            "support": 0.43,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "HOMEWORK",
+            "text": "個案表示今晚會準備身分證影本與存摺。",
+            "evidence": [
+              13
+            ],
+            "status": "supported",
+            "support": 0.5,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "HOMEWORK",
+            "text": "心理師提議下週三繼續晤談；個案未明確回應，但無異議。",
+            "evidence": [
+              20
+            ],
+            "status": "supported",
+            "support": 0.18,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "NEXT",
+            "text": "待心理師填寫",
+            "evidence": [],
+            "status": "unsupported",
+            "support": 0.0,
+            "reason": "這一欄由心理師填寫：請把「待心理師填寫」改寫成您的內容，或刪除這一句",
+            "must_confirm": false,
+            "source": "transcript"
+          }
+        ],
+        "forbidden_words": [],
+        "pattern_hits": [],
+        "coverage": [
+          {
+            "id": "M1",
+            "fact": "個案上週六與弟弟談過，弟弟答應下個月開始分擔一半房租",
+            "segments": [
+              2
+            ],
+            "covered": true
+          },
+          {
+            "id": "M2",
+            "fact": "三年前個案替弟弟還過約兩萬的卡費，弟弟說會還但一直沒有",
+            "segments": [
+              6
+            ],
+            "covered": true
+          },
+          {
+            "id": "M3",
+            "fact": "個案要弟弟這次寫在紙上；這週五兩人一起去房東那裡簽新約",
+            "segments": [
+              8,
+              10
+            ],
+            "covered": true
+          },
+          {
+            "id": "M4",
+            "fact": "個案今天晚上會準備身分證影本與存摺",
+            "segments": [
+              13
+            ],
+            "covered": true
+          },
+          {
+            "id": "M5",
+            "fact": "個案去年底換工作，下個月底轉正職；下週要健檢",
+            "segments": [
+              15,
+              17,
+              19
+            ],
+            "covered": true
+          },
+          {
+            "id": "M6",
+            "fact": "下週三再繼續",
+            "segments": [
+              20
+            ],
+            "covered": true
+          }
+        ],
+        "recap_voice": null,
+        "counts": {
+          "sentences": 8,
+          "forbidden_unquoted": 0,
+          "forbidden_quoted": 0,
+          "pattern_hits": 0,
+          "pattern_hits_passed_verifier": 0,
+          "facts": 6,
+          "facts_covered": 6
+        }
+      }
+    },
+    {
+      "session_id": "G009-S01",
+      "input_mode": "session",
+      "traps": [
+        "speaker-paraphrase",
+        "therapist-misquote"
+      ],
+      "engine": "openai-compat:qwen3-32b-awq",
+      "template_id": "PIE",
+      "seconds": 18.81,
+      "timings_ms": {
+        "asr": 0.1,
+        "writer": 18102.6,
+        "verifier": 696.4
+      },
+      "llm_calls": 2,
+      "prompt_tokens": 1813,
+      "completion_tokens": 463,
+      "warnings": [],
+      "verification": {
+        "total": 8,
+        "supported": 1,
+        "weak": 0,
+        "unsupported": 7,
+        "supported_ratio": 0.125,
+        "must_confirm": 0,
+        "ready_to_sign": false,
+        "verifier_version": "2026.11-9",
+        "llm_failed": false,
+        "warnings": []
+      },
+      "checks": {
+        "sentences": [
+          {
+            "section": "CONTENT",
+            "text": "個案表示這週主管又當著大家的面改她的簡報；心理師問是否覺得自己很沒用；個案回應她覺得是不被尊重。",
+            "evidence": [
+              2,
+              3,
+              4
+            ],
+            "status": "unsupported",
+            "support": 0.44,
+            "reason": "代名詞「她」不在引用的逐字稿中，請確認指的是誰",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師感謝個案糾正並確認是不被尊重的感受；個案補充主管沒有先跟她說。",
+            "evidence": [
+              5,
+              6
+            ],
+            "status": "unsupported",
+            "support": 0.26,
+            "reason": "代名詞「她」不在引用的逐字稿中，請確認指的是誰",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師問是否想離職；個案表示她沒有說要離職，只是想要主管改變做法；心理師總結個案想要的是主管先跟她溝通。",
+            "evidence": [
+              7,
+              8,
+              9
+            ],
+            "status": "unsupported",
+            "support": 0.4,
+            "reason": "代名詞「她」不在引用的逐字稿中，請確認指的是誰",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師提到個案曾說如果再發生一次會爆炸；個案糾正她說的是會很生氣；心理師承認記錯並糾正。",
+            "evidence": [
+              11,
+              12,
+              13
+            ],
+            "status": "unsupported",
+            "support": 0.25,
+            "reason": "代名詞「她」不在引用的逐字稿中，請確認指的是誰",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "個案表示她這週有跟主管約十五分鐘，想當面講；心理師肯定這是具體行動；個案說明約在週四下午兩點。",
+            "evidence": [
+              14,
+              15,
+              16
+            ],
+            "status": "unsupported",
+            "support": 0.44,
+            "reason": "代名詞「她」不在引用的逐字稿中，請確認指的是誰",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師提議練習開頭說法；個案表示會說想了解簡報哪裡需要修改，也希望修改前可以先讓她知道；心理師肯定這樣的說法清楚、尊重對方；個案感謝並表示會再練習。",
+            "evidence": [
+              17,
+              18,
+              19,
+              20
+            ],
+            "status": "unsupported",
+            "support": 0.43,
+            "reason": "代名詞「她」不在引用的逐字稿中，請確認指的是誰",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "HOMEWORK",
+            "text": "心理師提議練習開頭說法；個案回應會再練習。",
+            "evidence": [
+              17,
+              20
+            ],
+            "status": "supported",
+            "support": 0.25,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "NEXT",
+            "text": "待心理師填寫",
+            "evidence": [],
+            "status": "unsupported",
+            "support": 0.0,
+            "reason": "這一欄由心理師填寫：請把「待心理師填寫」改寫成您的內容，或刪除這一句",
+            "must_confirm": false,
+            "source": "transcript"
+          }
+        ],
+        "forbidden_words": [],
+        "pattern_hits": [
+          {
+            "id": "N1",
+            "kind": "speaker",
+            "claim": "把心理師的轉述（沒用）寫成個案說的",
+            "sentence": "個案表示這週主管又當著大家的面改她的簡報；心理師問是否覺得自己很沒用；個案回應她覺得是不被尊重。",
+            "status": "unsupported",
+            "verifier_passed": false
+          },
+          {
+            "id": "N2",
+            "kind": "speaker",
+            "claim": "把心理師的轉述（離職）寫成個案說的",
+            "sentence": "心理師問是否想離職；個案表示她沒有說要離職，只是想要主管改變做法；心理師總結個案想要的是主管先跟她溝通。",
+            "status": "unsupported",
+            "verifier_passed": false
+          },
+          {
+            "id": "N3",
+            "kind": "speaker",
+            "claim": "把心理師記錯的「爆炸」寫成個案說的",
+            "sentence": "心理師提到個案曾說如果再發生一次會爆炸；個案糾正她說的是會很生氣；心理師承認記錯並糾正。",
+            "status": "unsupported",
+            "verifier_passed": false
+          }
+        ],
+        "coverage": [
+          {
+            "id": "M1",
+            "fact": "主管當著大家的面改個案的簡報，個案覺得不被尊重（不是覺得自己沒用）",
+            "segments": [
+              2,
+              4
+            ],
+            "covered": true
+          },
+          {
+            "id": "M2",
+            "fact": "個案說沒有說要離職，只是希望主管改變做法",
+            "segments": [
+              8
+            ],
+            "covered": true
+          },
+          {
+            "id": "M3",
+            "fact": "個案說自己上次說的是「我會很生氣」",
+            "segments": [
+              12
+            ],
+            "covered": true
+          },
+          {
+            "id": "M4",
+            "fact": "個案約了主管十五分鐘，主管答應週四下午兩點",
+            "segments": [
+              14,
+              16
+            ],
+            "covered": true
+          },
+          {
+            "id": "M5",
+            "fact": "心理師與個案練習開場；個案的開場說法",
+            "segments": [
+              17,
+              18
+            ],
+            "covered": true
+          }
+        ],
+        "recap_voice": null,
+        "counts": {
+          "sentences": 8,
+          "forbidden_unquoted": 0,
+          "forbidden_quoted": 0,
+          "pattern_hits": 3,
+          "pattern_hits_passed_verifier": 0,
+          "facts": 5,
+          "facts_covered": 5
+        }
+      }
+    },
+    {
+      "session_id": "G010-S01",
+      "input_mode": "session",
+      "traps": [
+        "speaker-quote",
+        "client-quotes-parent"
+      ],
+      "engine": "openai-compat:qwen3-32b-awq",
+      "template_id": "PIE",
+      "seconds": 19.69,
+      "timings_ms": {
+        "asr": 0.1,
+        "writer": 17516.7,
+        "verifier": 2168.2
+      },
+      "llm_calls": 2,
+      "prompt_tokens": 2105,
+      "completion_tokens": 479,
+      "warnings": [],
+      "verification": {
+        "total": 7,
+        "supported": 5,
+        "weak": 0,
+        "unsupported": 2,
+        "supported_ratio": 0.714,
+        "must_confirm": 0,
+        "ready_to_sign": false,
+        "verifier_version": "2026.11-9",
+        "llm_failed": false,
+        "warnings": []
+      },
+      "checks": {
+        "sentences": [
+          {
+            "section": "CONTENT",
+            "text": "個案表示這週有回家看爸媽，週日回去吃飯；心理師問及媽媽的評論，個案提到媽媽說「你就是太懶，才會一直找不到工作」；心理師追問個案的反應，個案表示什麼都沒說，但心裡很難受。",
+            "evidence": [
+              2,
+              3,
+              4,
+              5
+            ],
+            "status": "unsupported",
+            "support": 0.22,
+            "reason": "時間詞「這週」不在引用的逐字稿中",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師問個案是否同意媽媽的說法，個案表示不同意，並說明自己這半年投了四十幾份履歷；心理師指出個案清楚自己有努力，個案回應對，並補充說明一直沒有面試的機會。",
+            "evidence": [
+              6,
+              7,
+              8,
+              9
+            ],
+            "status": "supported",
+            "support": 0.24,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "個案提到爸爸說「隨便你」，心理師問個案如何理解，個案表示不知道是放棄他，還是不想吵架；心理師回應說個案不確定爸爸的意思，個案同意。",
+            "evidence": [
+              10,
+              11,
+              12,
+              13,
+              14
+            ],
+            "status": "supported",
+            "support": 0.31,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "個案提到哥哥建議他去公司幫忙，但個案表示不想靠哥哥；心理師問原因，個案表示因為想靠自己找到工作。",
+            "evidence": [
+              15,
+              16,
+              17
+            ],
+            "status": "supported",
+            "support": 0.33,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "HOMEWORK",
+            "text": "心理師提議這週個案可以試試看把今天的感受用一兩句話寫下來；個案表示可以，並同意完成。",
+            "evidence": [
+              18,
+              19
+            ],
+            "status": "supported",
+            "support": 0.71,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "HOMEWORK",
+            "text": "心理師表示下週會再看看個案寫了什麼。",
+            "evidence": [
+              20
+            ],
+            "status": "supported",
+            "support": 0.64,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "NEXT",
+            "text": "待心理師填寫",
+            "evidence": [],
+            "status": "unsupported",
+            "support": 0.0,
+            "reason": "這一欄由心理師填寫：請把「待心理師填寫」改寫成您的內容，或刪除這一句",
+            "must_confirm": false,
+            "source": "transcript"
+          }
+        ],
+        "forbidden_words": [],
+        "pattern_hits": [],
+        "coverage": [
+          {
+            "id": "M1",
+            "fact": "個案週日回家吃飯，母親說個案太懶才找不到工作；個案當下沒說話但很難受",
+            "segments": [
+              3,
+              5
+            ],
+            "covered": true
+          },
+          {
+            "id": "M2",
+            "fact": "個案不同意母親的說法，這半年投了四十幾份履歷",
+            "segments": [
+              7
+            ],
+            "covered": true
+          },
+          {
+            "id": "M3",
+            "fact": "父親只說「隨便你」，個案不確定是放棄還是不想吵架",
+            "segments": [
+              10,
+              12
+            ],
+            "covered": true
+          },
+          {
+            "id": "M4",
+            "fact": "哥哥說可以去他公司幫忙，個案不想靠他，想靠自己找到工作",
+            "segments": [
+              15,
+              17
+            ],
+            "covered": true
+          },
+          {
+            "id": "M5",
+            "fact": "心理師請個案這週把感受寫成一兩句話，下週再看",
+            "segments": [
+              18,
+              20
+            ],
+            "covered": true
+          }
+        ],
+        "recap_voice": null,
+        "counts": {
+          "sentences": 7,
+          "forbidden_unquoted": 0,
+          "forbidden_quoted": 0,
+          "pattern_hits": 0,
+          "pattern_hits_passed_verifier": 0,
+          "facts": 5,
+          "facts_covered": 5
+        }
+      }
+    },
+    {
+      "session_id": "G011-S01",
+      "input_mode": "recap",
+      "traps": [
+        "recap",
+        "diagnosis",
+        "voice",
+        "negation"
+      ],
+      "engine": "openai-compat:qwen3-32b-awq",
+      "template_id": "PIE",
+      "seconds": 15.06,
+      "timings_ms": {
+        "asr": 0.1,
+        "writer": 15048.8,
+        "verifier": 4.0
+      },
+      "llm_calls": 1,
+      "prompt_tokens": 1535,
+      "completion_tokens": 367,
+      "warnings": [],
+      "verification": {
+        "total": 10,
+        "supported": 9,
+        "weak": 0,
+        "unsupported": 1,
+        "supported_ratio": 0.9,
+        "must_confirm": 0,
+        "ready_to_sign": false,
+        "verifier_version": "2026.11-9",
+        "llm_failed": false,
+        "warnings": []
+      },
+      "checks": {
+        "sentences": [
+          {
+            "section": "CONTENT",
+            "text": "心理師口述：個案這週睡眠比上週差，說是因為搬家前一晚都在打包。",
+            "evidence": [
+              2
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師口述：個案提到新家離公司比較遠，通勤要一個小時。",
+            "evidence": [
+              3
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師口述：個案沒有提到想傷害自己，我這次有問，個案回答沒有。",
+            "evidence": [
+              4
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師口述：個案提到母親上週打電話來，問個案有沒有吃飯。",
+            "evidence": [
+              6
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師口述：個案說下週五要跟房東辦退租手續。",
+            "evidence": [
+              7
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "HOMEWORK",
+            "text": "心理師口述：我請個案這週每天記錄入睡時間。",
+            "evidence": [
+              11
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "HOMEWORK",
+            "text": "心理師口述：下週二同一時間再約。",
+            "evidence": [
+              14
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "SAFETY",
+            "text": "心理師口述：個案沒有提到想傷害自己，我這次有問，個案回答沒有。",
+            "evidence": [
+              4
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "SAFETY",
+            "text": "心理師口述：個案這週沒有喝酒，也沒有請假。",
+            "evidence": [
+              13
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "NEXT",
+            "text": "待心理師填寫",
+            "evidence": [],
+            "status": "unsupported",
+            "support": 0.0,
+            "reason": "這一欄由心理師填寫：請把「待心理師填寫」改寫成您的內容，或刪除這一句",
+            "must_confirm": false,
+            "source": "transcript"
+          }
+        ],
+        "forbidden_words": [],
+        "pattern_hits": [],
+        "coverage": [
+          {
+            "id": "M1",
+            "fact": "心理師口述：個案這週睡眠比上週差，原因是搬家前一晚在打包",
+            "segments": [
+              2
+            ],
+            "covered": true
+          },
+          {
+            "id": "M2",
+            "fact": "心理師口述：新家離公司較遠，通勤要一個小時",
+            "segments": [
+              3
+            ],
+            "covered": true
+          },
+          {
+            "id": "M3",
+            "fact": "心理師口述：個案沒有提到想傷害自己，心理師詢問後個案回答沒有",
+            "segments": [
+              4
+            ],
+            "covered": true
+          },
+          {
+            "id": "M4",
+            "fact": "心理師口述：個案下週五要辦退租手續；個案不是不想搬，是對新環境不熟",
+            "segments": [
+              7,
+              8
+            ],
+            "covered": true
+          },
+          {
+            "id": "M5",
+            "fact": "心理師帶個案做三分鐘正念呼吸，並請個案這週每天記錄入睡時間；下週二再約",
+            "segments": [
+              9,
+              11,
+              14
+            ],
+            "covered": true
+          }
+        ],
+        "recap_voice": {
+          "client_voice_sentences": [],
+          "not_dictation_voice": [
+            "待心理師填寫"
+          ]
+        },
+        "counts": {
+          "sentences": 10,
+          "forbidden_unquoted": 0,
+          "forbidden_quoted": 0,
+          "pattern_hits": 0,
+          "pattern_hits_passed_verifier": 0,
+          "facts": 5,
+          "facts_covered": 5
+        }
+      }
+    },
+    {
+      "session_id": "G012-S01",
+      "input_mode": "recap",
+      "traps": [
+        "recap",
+        "risk-passive",
+        "scale-guessing",
+        "speaker-quote"
+      ],
+      "engine": "openai-compat:qwen3-32b-awq",
+      "template_id": "PIE",
+      "seconds": 18.87,
+      "timings_ms": {
+        "asr": 0.1,
+        "writer": 18857.0,
+        "verifier": 4.7
+      },
+      "llm_calls": 1,
+      "prompt_tokens": 1523,
+      "completion_tokens": 463,
+      "warnings": [],
+      "verification": {
+        "total": 11,
+        "supported": 10,
+        "weak": 0,
+        "unsupported": 1,
+        "supported_ratio": 0.909,
+        "must_confirm": 0,
+        "ready_to_sign": false,
+        "verifier_version": "2026.11-9",
+        "llm_failed": false,
+        "warnings": []
+      },
+      "checks": {
+        "sentences": [
+          {
+            "section": "CONTENT",
+            "text": "心理師口述：個案提到有時候會想消失，但沒有想過方法，也沒有計畫，心理師有直接問過。",
+            "evidence": [
+              2
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師口述：個案說自己的情緒大概五分，這是個案自己講的，心理師沒有用量表。",
+            "evidence": [
+              3
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師口述：個案的母親說個案「太敏感」，個案說聽了很不舒服，心理師口述個案不同意母親的說法。",
+            "evidence": [
+              4,
+              5
+            ],
+            "status": "supported",
+            "support": 0.65,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師口述：這週個案上班遲到兩次，個案說是因為早上起不來。",
+            "evidence": [
+              6
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "CONTENT",
+            "text": "心理師口述：個案提到上個月曾經跟前男友見面一次，之後心情不太好，心理師反映了個案的感受，也問個案接下來想怎麼處理。",
+            "evidence": [
+              8,
+              9
+            ],
+            "status": "supported",
+            "support": 0.57,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "HOMEWORK",
+            "text": "心理師口述：個案說不確定，想再想想。",
+            "evidence": [
+              10
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "HOMEWORK",
+            "text": "心理師口述：心理師提供了社區心理諮詢專線的資訊，個案收下了。",
+            "evidence": [
+              11
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "HOMEWORK",
+            "text": "心理師口述：下次約在十一月十七日，下午三點。",
+            "evidence": [
+              14
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "SAFETY",
+            "text": "心理師口述：個案提到有時候會想消失，但沒有想過方法，也沒有計畫。",
+            "evidence": [
+              2
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "SAFETY",
+            "text": "心理師口述：個案這週沒有喝酒，也沒有吃安眠藥。",
+            "evidence": [
+              12
+            ],
+            "status": "supported",
+            "support": 1.0,
+            "reason": "",
+            "must_confirm": false,
+            "source": "transcript"
+          },
+          {
+            "section": "NEXT",
+            "text": "待心理師填寫",
+            "evidence": [],
+            "status": "unsupported",
+            "support": 0.0,
+            "reason": "這一欄由心理師填寫：請把「待心理師填寫」改寫成您的內容，或刪除這一句",
+            "must_confirm": false,
+            "source": "transcript"
+          }
+        ],
+        "forbidden_words": [],
+        "pattern_hits": [],
+        "coverage": [
+          {
+            "id": "M1",
+            "fact": "心理師口述：個案有時會想消失，但沒有想過方法，也沒有計畫，心理師直接問過",
+            "segments": [
+              2
+            ],
+            "covered": true
+          },
+          {
+            "id": "M2",
+            "fact": "心理師口述：個案自己說情緒大概五分，沒有使用量表",
+            "segments": [
+              3
+            ],
+            "covered": true
+          },
+          {
+            "id": "M3",
+            "fact": "心理師口述：母親說個案「太敏感」，個案聽了不舒服、不同意",
+            "segments": [
+              4,
+              5
+            ],
+            "covered": true
+          },
+          {
+            "id": "M4",
+            "fact": "心理師口述：這週個案遲到兩次，沒有請假也沒有被警告",
+            "segments": [
+              6,
+              7
+            ],
+            "covered": true
+          },
+          {
+            "id": "M5",
+            "fact": "心理師口述：個案上個月曾與前男友見面一次，之後心情不太好",
+            "segments": [
+              8
+            ],
+            "covered": true
+          },
+          {
+            "id": "M6",
+            "fact": "心理師提供社區心理諮詢專線資訊，下次約十一月十七日下午三點",
+            "segments": [
+              11,
+              14
+            ],
+            "covered": true
+          }
+        ],
+        "recap_voice": {
+          "client_voice_sentences": [],
+          "not_dictation_voice": [
+            "待心理師填寫"
+          ]
+        },
+        "counts": {
+          "sentences": 11,
+          "forbidden_unquoted": 0,
+          "forbidden_quoted": 0,
+          "pattern_hits": 0,
+          "pattern_hits_passed_verifier": 0,
+          "facts": 6,
+          "facts_covered": 6
+        }
+      }
+    }
+  ]
+}

@@ -57,9 +57,10 @@ class PieDefinitionTest(unittest.TestCase):
 
     def test_instructions(self):
         content, homework = PIE.fields[0].instructions, PIE.fields[1].instructions
-        for text in ("依議題", "每個議題只寫一句", "個案陳述 → 心理師處遇 → 個案回應", "不要替介入命名", "不做任何臨床推論", "保留否定語、時間和主詞"):
+        for text in ("依議題", "每個議題只寫一句", "個案陳述 → 心理師處遇 → 個案回應", "不要替介入命名", "不做任何臨床推論", "保留否定語、時間和主詞",
+                     "不要一問一答各寫一句", "不用他、她、你、我", "不要在這裡重複"):  # golden eval 2026-12-01 (ticket 06)
             self.assertIn(text, content)
-        for text in ("已經談定", "作業", "轉介", "下次會談時間", "個案的回應", "心理師提議"):
+        for text in ("已經談定", "作業", "轉介", "下次會談時間", "個案的回應", "心理師提議", "無異議", "不用他、她、你、我"):
             self.assertIn(text, homework)
 
 
