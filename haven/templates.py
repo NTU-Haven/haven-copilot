@@ -216,6 +216,33 @@ QUAL = register(Template(
 ))
 
 
+# --- PIE: Problem / Intervention / Evaluation --------------------------------------
+# P is what the client said, I is what the therapist said or did (named by nobody but the
+# therapist), E is the therapist's own and optional, and the safety field is a restatement
+# of what was said. No risk or measures field. The key SAFETY keeps the attestation text.
+
+PIE = register(Template(
+    id="PIE", version=1, name="PIE 會談紀錄",
+    fields=(
+        Field("P", "P 個案陳述的問題",
+              "個案陳述的問題（" + _Q_COMMON + "只寫個案說出口的困擾與主訴，以「個案表示…」開頭並保留否定語、時間和主詞，"
+              "引用的段落必須是個案說的；沒有就留空陣列）",
+              fallback="subjective"),
+        Field("I", "I 心理師的介入",
+              "心理師的介入（" + _Q_COMMON + "只寫心理師在會談中說了或做了什麼，例如提問、反映、練習、回饋、約定；"
+              "以「心理師…」開頭，引用的段落必須是心理師說的；不要替介入命名，也不要歸類為任何治療技術或學派；沒有就留空陣列）",
+              fallback="therapist"),
+        Field("E", "E 心理師評估", "", ai_mode=HUMAN_ONLY, optional=True, empty="未填寫",
+              hint="可由心理師自行撰寫，也可以留空；不會送給模型。"),
+        Field("SAFETY", "安全相關敘述（僅原文整理，不評估）",
+              "安全相關敘述（逐字稿中提到自殺、自傷、傷害他人、受暴或受虐、物質使用，以及保護因子與安全措施，" + _Q_COMMON
+              + "只整理說了什麼，保留否定語、時間和主詞；不要評估嚴重程度；沒有提到就留空陣列）",
+              fallback="risk", attest_empty=True,
+              hint="只整理逐字稿裡說到的安全相關內容，不是風險評估。"),
+    ),
+))
+
+
 # --- SAFE_SOAP: SOAP where only S and O are drafted --------------------------------
 # Spec §8.6. S and O hold only what the transcript supports, each sentence cited. A and P
 # are where clinical judgement lives, so they are human_only: the model never sees them.

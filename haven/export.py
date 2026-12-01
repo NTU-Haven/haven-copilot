@@ -84,7 +84,8 @@ def render(sid: str, fmt: str) -> str:
         texts = [s.get("text", "") for s in sections.get(key, []) if s.get("text")]
         stated = (note.get("attestations") or {}).get(key)
         # A field the therapist stated was not discussed prints that statement (Design A ticket 10).
-        empty_line = (stated.get("statement") or "心理師確認本次會談未談及此項內容") if stated else "（無）"
+        field_empty = next((f.empty for f in tpl.fields if f.key == key), None) if tpl else None  # PIE E: 未填寫
+        empty_line = (stated.get("statement") or "心理師確認本次會談未談及此項內容") if stated else (field_empty or "（無）")
         out += [f"- {t}" if md else t for t in texts] or [empty_line]
         out.append("")
     addenda = store.get_addenda(sid)
