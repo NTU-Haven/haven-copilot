@@ -614,7 +614,8 @@ class Handler(BaseHTTPRequestHandler):
         if parts == ["api", "status"]:
             return self._json(_status())
         if parts == ["api", "templates"]:
-            return self._json([t.public() for t in templates.enabled_templates()])
+            default = templates.default_id()  # the page names its conversion button after this one
+            return self._json([dict(t.public(), default=t.id == default) for t in templates.enabled_templates()])
         if parts == ["api", "clients"]:
             store.audit("list_clients", "")
             return self._json([_client_summary(c) for c in load_clients() if accounts.may_open(_user(), c)])

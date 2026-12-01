@@ -2091,6 +2091,7 @@ function renderNote() {
   const keepButton = idRow && idRow !== box ? { id: idRow.id, text: document.activeElement.textContent } : null;
   const locked = !!session.signed;
   box.replaceChildren(
+    legacyDraftRow() || "",
     speakerNoteRow() || "",
     ...Object.entries(sentences).map(([key, items]) => {
       const shown = items;
@@ -2591,10 +2592,11 @@ function renderSession(r, focusSeg) {
 
 async function regenerate(btn, chosen) {
   if (!(await confirmRegenerate())) return; // web/regenerate.js: the old draft is kept; see 先前版本 in the check details
-  const my = nav, sid = session.session_id, template = chosen || session.note.template;
+  const my = nav, sid = session.session_id, template = chosen || regenerateTemplate();
+  const query = template ? "?template=" + encodeURIComponent(template) : "";
   await busy(btn, "重新產生中", async () => {
     try {
-      const r = await post(`/api/sessions/${encodeURIComponent(sid)}/process?template=${encodeURIComponent(template)}`,
+      const r = await post(`/api/sessions/${encodeURIComponent(sid)}/process` + query,
         { base_revision: session.revision || 0, discard_edits: true });
       if (my !== nav) return;
       if (r.job_id) showJob(r); // 202: drafted in the background (web/jobs.js), opens the draft when done

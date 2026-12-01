@@ -21,6 +21,43 @@ function emptyText(key, locked) {
 }
 
 let templateList = null;
+let templateListAsked = false;
+
+// The open template a new draft uses by default (GET /api/templates marks it), or null until loaded.
+function defaultTemplate() {
+  if (!templateList || !templateList.length) return null;
+  return templateList.find((t) => t.default) || templateList[0];
+}
+
+// The template a plain 重新產生 uses: the draft's own while it is open, else the default
+// (a closed template would be refused with 400). Empty string lets the server pick its default.
+function regenerateTemplate() {
+  if (session.template && session.template.enabled === false) {
+    const d = defaultTemplate();
+    return d ? d.id : "";
+  }
+  return session.note.template;
+}
+
+// An unsigned draft whose template is no longer open: a visible button beside the draft
+// that drafts it again with the default template (same flow as 重新產生: confirmRegenerate,
+// discard_edits, the old draft goes to 先前版本). Nothing for a signed note or an open template.
+function legacyDraftRow() {
+  if (!session || session.signed || !session.template || session.template.enabled !== false) return null;
+  const d = defaultTemplate();
+  if (!d) {
+    if (!templateListAsked) {
+      templateListAsked = true;
+      api("/api/templates").then((list) => { templateList = list; renderNote(); }).catch(() => {});
+    }
+    return null;
+  }
+  return el("div", { class: "legacy-draft", id: "legacy-draft" },
+    el("span", {}, `這份草稿是用舊的「${session.template.name || session.note.template}」模板產生的，已不在開放的模板中。`),
+    el("button", { type: "button", class: "confirm", id: "legacy-convert",
+      title: "目前的草稿會留在「更多 › 查核明細」的「先前版本」",
+      onclick: (e) => regenerate(e.currentTarget, d.id) }, `改用 ${d.name} 重新產生`));
+}
 
 // A select built from GET /api/templates, and a button that drafts the note again
 // with the chosen template (the existing draft is discarded after a confirmation).

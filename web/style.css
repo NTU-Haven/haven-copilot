@@ -490,7 +490,7 @@ body.signed-out .status { visibility: hidden; }
 .seg .seg-edited { font-size: var(--fs-ui); color: var(--attention); background: var(--attention-bg); border-radius: var(--radius); padding: 0 var(--space-1); cursor: help; }
 .seg .seg-input { display: block; padding: var(--space-1) var(--space-1); border: 1px solid var(--ink); border-radius: var(--radius); background: var(--paper); }
 .seg .seg-hint { font-size: var(--fs-ui); color: var(--muted); }
-.review-banner { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; margin: 0 0 var(--space-2); padding: var(--space-2) var(--space-2); border-radius: var(--radius); background: var(--attention-bg); color: var(--ink); font-size: var(--fs-ui); }
+.legacy-draft, .review-banner { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; margin: 0 0 var(--space-2); padding: var(--space-2) var(--space-2); border-radius: var(--radius); background: var(--attention-bg); color: var(--ink); font-size: var(--fs-ui); }
 .sentence .reason.source-changed { background: var(--attention-bg); color: var(--ink); border-radius: var(--radius); padding: var(--space-1) var(--space-1); }
 /* background job processing view (web/jobs.js) */
 .job-steps { display: flex; gap: var(--space-3); list-style: none; padding: 0; margin: var(--space-2) 0; }

@@ -1544,5 +1544,73 @@ class WordmarkTest(unittest.TestCase):
         self.assertIn('<div class="brand"><span lang="en">Haven</span> <span class="zh">心港</span></div>', HTML)
 
 
+class LegacyDraftConvertTest(ServerCase, unittest.TestCase):
+    """Ticket 03: a draft of a template that is no longer open gets a visible 改用 PIE 重新產生."""
+
+    def setUp(self):
+        saved = (config.DEFAULT_TEMPLATE, config.ENABLED_TEMPLATES)
+        config.DEFAULT_TEMPLATE, config.ENABLED_TEMPLATES = "PIE", ("PIE", "QUAL")
+        self.addCleanup(lambda: (setattr(config, "DEFAULT_TEMPLATE", saved[0]), setattr(config, "ENABLED_TEMPLATES", saved[1])))
+
+    def _legacy(self, sid="C002-S05"):
+        status, r = self.call(f"/api/sessions/{sid}/process?template=QUAL", {"discard_edits": True})
+        self.assertIn(status, (200, 202), r)
+        config.ENABLED_TEMPLATES = ("PIE",)
+        status, view = self.call(f"/api/sessions/{sid}/open", {})
+        self.assertEqual(status, 200, view)
+        return view
+
+    def test_page_source_has_the_button_wired_to_regenerate(self):
+        js = (REPO / "web" / "templates.js").read_text(encoding="utf-8")
+        row = js[js.index("function legacyDraftRow"):]
+        self.assertIn("enabled !== false", row)
+        self.assertIn("session.signed", row)
+        self.assertIn("改用 ${d.name} 重新產生", row)
+        self.assertIn("regenerate(e.currentTarget, d.id)", row)
+        self.assertIn("legacyDraftRow()", JS)  # drawn in the draft block, not only in 更多
+        self.assertIn("regenerateTemplate()", JS)  # plain 重新產生 of a closed template uses the default
+        self.assertIn(".legacy-draft", CSS)
+
+    def test_templates_api_marks_the_default(self):
+        config.ENABLED_TEMPLATES = ("PIE", "QUAL")
+        status, body = self.call("/api/templates")
+        self.assertEqual([(t["id"], t["default"]) for t in body], [("PIE", True), ("QUAL", False)])
+
+    def test_closed_draft_is_marked_and_converts_to_pie_keeping_the_old_one(self):
+        view = self._legacy()
+        self.assertEqual((view["note"]["template"], view["template"]["enabled"]), ("QUAL", False))
+        before = store.get_result("C002-S05")["note"]
+        status, r = self.call("/api/sessions/C002-S05/process?template=PIE", {"base_revision": view["revision"]})
+        self.assertEqual(status, 200, r)
+        self.assertEqual((r["note"]["template"], r["template"]["enabled"]), ("PIE", True))
+        self.assertIn("QUAL", json.dumps(before, ensure_ascii=False))
+        self.assertEqual(r["superseded_drafts"], [])  # existing rule: only a draft with human edits is kept as a version
+
+    def test_edited_legacy_draft_needs_discard_edits(self):
+        view = self._legacy()
+        sections = {k: [{"text": s["text"], "evidence": s["evidence"], "source": s["source"]} for s in v]
+                    for k, v in view["note"]["sections"].items()}
+        key = next(iter(sections))
+        sections[key].append({"text": "心理師自己補上的一句。", "evidence": [], "origin": "ai"})
+        status, saved = self.call("/api/sessions/C002-S05/verify",
+                                  {"template": "QUAL", "sections": sections, "base_revision": view["revision"]})
+        self.assertEqual(status, 200, saved)
+        status, body = self.call("/api/sessions/C002-S05/process?template=PIE", {"base_revision": saved["revision"]})
+        self.assertEqual(status, 409, body)
+        self.assertTrue(body["has_edits"])
+        self.assertEqual(store.get_result("C002-S05")["note"]["template"], "QUAL")
+        status, r = self.call("/api/sessions/C002-S05/process?template=PIE", {"base_revision": saved["revision"], "discard_edits": True})
+        self.assertEqual(status, 200, r)
+        self.assertEqual(r["note"]["template"], "PIE")
+        self.assertEqual(len(r["superseded_drafts"]), 1)
+        self.assertEqual(r["superseded_drafts"][0]["note"]["template"], "QUAL")
+
+    def test_plain_process_of_a_closed_draft_uses_the_default(self):
+        view = self._legacy()
+        status, r = self.call("/api/sessions/C002-S05/process", {"base_revision": view["revision"]})
+        self.assertEqual(status, 200, r)
+        self.assertEqual(r["note"]["template"], "PIE")
+
+
 if __name__ == "__main__":
     unittest.main()
