@@ -53,7 +53,7 @@ function legacyDraftRow() {
     return null;
   }
   return el("div", { class: "legacy-draft", id: "legacy-draft" },
-    el("span", {}, `這份草稿是用舊的「${session.template.name || session.note.template}」模板產生的，已不在開放的模板中。`),
+    el("span", {}, `這份草稿是用舊的「${session.template.name || session.note.template}」模板產生的，已停用，不能用舊格式確認；請改用新模板重新產生。`),
     el("button", { type: "button", class: "confirm", id: "legacy-convert",
       title: "目前的草稿會留在「更多 › 查核明細」的「先前版本」",
       onclick: (e) => regenerate(e.currentTarget, d.id) }, `改用 ${d.name} 重新產生`));

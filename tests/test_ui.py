@@ -1605,6 +1605,23 @@ class LegacyDraftConvertTest(ServerCase, unittest.TestCase):
         self.assertEqual(len(r["superseded_drafts"]), 1)
         self.assertEqual(r["superseded_drafts"][0]["note"]["template"], "QUAL")
 
+    def test_closed_draft_is_never_signed_in_the_old_format(self):
+        view = self._legacy()
+        sections = {k: [{"text": s["text"], "evidence": s["evidence"], "source": s["source"]} for s in v]
+                    for k, v in view["note"]["sections"].items()}
+        status, body = self.call("/api/sessions/C002-S05/sign",
+                                 {"signed_by": "王心理師", "note": {"template": "QUAL", "sections": sections},
+                                  "base_revision": view["revision"]})
+        self.assertEqual(status, 409, body)
+        self.assertTrue(body["template_closed"])
+        self.assertIn("改用 ", body["message_zh"])
+        self.assertIsNone(store.get_signature("C002-S05"))
+        # the page says so under the button and points at the conversion, before any other item
+        todo = JS.split("function signTodo() {")[1].split("\n}")[0]
+        self.assertIn("session.template.enabled === false", todo)
+        self.assertLess(todo.index("closed: true"), todo.index("if (verifying)"))
+        self.assertIn('focusFirst("#legacy-convert")', todo)
+
     def test_plain_process_of_a_closed_draft_uses_the_default(self):
         view = self._legacy()
         status, r = self.call("/api/sessions/C002-S05/process", {"base_revision": view["revision"]})

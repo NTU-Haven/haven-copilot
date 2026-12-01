@@ -938,6 +938,15 @@ class Handler(BaseHTTPRequestHandler):
         result, transcript, measures = _draft(sid)
         _need_base(payload)
         _check_revision(result, payload)
+        closed = result["note"].get("template")
+        if closed not in templates.enabled_ids():
+            # A draft of a template that is no longer open is never signed in that format:
+            # the therapist drafts it again with an open one first (signed notes stay as they are).
+            default = templates.find(templates.default_id())
+            name = default.name if default else templates.default_id()
+            raise Refused(f"template {closed!r} is closed; draft the note again with an open template before signing",
+                          f"這份草稿的模板已停用，不能用舊格式確認。請先按「改用 {name} 重新產生」。",
+                          template_closed=True, template=closed)
         t_rev = transcript_edit.revision(sid)
         if transcript_edit.review_status(result, t_rev, False) == "needs_review":
             raise Refused("the transcript was corrected after the draft was last reviewed; mark it reviewed first",

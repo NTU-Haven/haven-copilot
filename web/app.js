@@ -1528,6 +1528,13 @@ function signTodo() {
   if (!session || session.signed) return [];
   const c = counts();
   const out = [];
+  // A draft of a template no longer open is never signed in that format (the server refuses
+  // it too): it is drafted again first, with the button above the note (web/templates.js).
+  if (session.template && session.template.enabled === false) {
+    const d = defaultTemplate();
+    out.push({ closed: true, text: `這份草稿的模板已停用，不能用舊格式確認：請先按上方的「改用 ${d ? d.name : "目前的模板"} 重新產生」。`,
+      label: "前往", run: () => focusFirst("#legacy-convert") });
+  }
   if (verifying) out.push({ text: "正在重新查核，請稍候。" });
   if (c.total === 0) out.push({ text: "紀錄是空的：請至少寫一句引用逐字稿的紀錄。" });
   // Everything else that stops it is one count, said by the status line (Design A ticket 06):
@@ -2920,14 +2927,17 @@ function renderSignArea() {
   const todo = signTodo();
   const items = pendingItems();
   // Everything left is above this block, at the end of the paper: the first place is 上方.
-  const text = !todo.length ? "" : items.length ? `還不能簽核：還有 ${items.length} 處需要您處理，第一處在上方的${pendingPlace(items[0])}。`
+  const closed = todo.length && todo[0].closed;
+  const text = !todo.length ? "" : closed ? `還不能簽核：${todo[0].text}`
+    : items.length ? `還不能簽核：還有 ${items.length} 處需要您處理，第一處在上方的${pendingPlace(items[0])}。`
     : `還不能簽核：${todo[0].text}`;
   const wsig = `${text}|${items.length ? items[0].key : ""}`;
   if (why.getAttribute("data-sig") === wsig) return;
   why.setAttribute("data-sig", wsig);
   const focused = document.activeElement && why.contains(document.activeElement);
   put(why, text ? el("span", {}, text) : null,
-    items.length ? el("button", { type: "button", id: "sign-first", onclick: () => { pendingAt = null; goPending(1); } }, "前往第一處") : null);
+    closed ? el("button", { type: "button", id: "sign-first", onclick: todo[0].run }, todo[0].label)
+      : items.length ? el("button", { type: "button", id: "sign-first", onclick: () => { pendingAt = null; goPending(1); } }, "前往第一處") : null);
   if (focused) { const b = document.getElementById("sign-first"); if (b) b.focus({ preventScroll: true }); else if (btn) btn.focus({ preventScroll: true }); }
 }
 
@@ -2945,7 +2955,8 @@ async function sign() {
   const todo = signTodo();
   if (todo.length) {
     renderSignArea(); // says why, under the button
-    if (pendingItems().length) { pendingAt = null; goPending(1); } // the first place, above this block
+    if (todo[0].closed) todo[0].run(); // a closed template: the 改用 … 重新產生 button above the note
+    else if (pendingItems().length) { pendingAt = null; goPending(1); } // the first place, above this block
     return;
   }
   const by = form.signed_by.value.trim();
