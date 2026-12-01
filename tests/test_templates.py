@@ -167,6 +167,9 @@ class WriterWithNewTemplateTest(unittest.TestCase):
 class TemplateApiTest(ServerCase, unittest.TestCase):
     def setUp(self):
         templates.register(TEST_TEMPLATE)
+        saved = config.ENABLED_TEMPLATES
+        config.ENABLED_TEMPLATES = saved + ("TESTGOALS",)
+        self.addCleanup(setattr, config, "ENABLED_TEMPLATES", saved)
         self.addCleanup(templates.unregister, TEST_TEMPLATE.id)
 
     def test_registered_template_drafts_through_the_api(self):

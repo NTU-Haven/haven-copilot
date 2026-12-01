@@ -46,9 +46,52 @@ def plan_field(template_id: str):
 
 def default_id() -> str:
     """The template a draft uses when the request names none: config.DEFAULT_TEMPLATE
-    (HAVEN_DEFAULT_TEMPLATE, QUAL unless set)."""
+    (HAVEN_DEFAULT_TEMPLATE, PIE unless set)."""
     from . import config
     return config.DEFAULT_TEMPLATE
+
+
+class TemplateNotEnabled(ValueError):
+    """A registered template that HAVEN_TEMPLATES does not open for new drafts; answered with 400."""
+
+    def __init__(self, template_id):
+        super().__init__(f"template {template_id!r} is not enabled")
+        self.template_id = template_id
+
+
+def enabled_ids() -> tuple[str, ...]:
+    from . import config
+    return tuple(config.ENABLED_TEMPLATES)
+
+
+def enabled_templates() -> list["Template"]:
+    """The templates a new draft may use, in HAVEN_TEMPLATES order. Reading an existing
+    draft or signed note uses get(), which knows every registered template."""
+    return [_REGISTRY[i] for i in enabled_ids() if i in _REGISTRY]
+
+
+def require_enabled(template_id) -> "Template":
+    """get() for a NEW draft: unknown id -> UnknownTemplate, not enabled -> TemplateNotEnabled."""
+    t = get(template_id)
+    if t.id not in enabled_ids():
+        raise TemplateNotEnabled(t.id)
+    return t
+
+
+def config_problems() -> list[str]:
+    """What is wrong with HAVEN_TEMPLATES / HAVEN_DEFAULT_TEMPLATE; empty when fine."""
+    from . import config
+    problems = []
+    ids = tuple(config.ENABLED_TEMPLATES)
+    if not ids:
+        problems.append("HAVEN_TEMPLATES is empty: list at least one template id")
+    for i in ids:
+        if i not in _REGISTRY:
+            problems.append(f"HAVEN_TEMPLATES names an unknown template {i!r} (registered: {', '.join(_REGISTRY)})")
+    if config.DEFAULT_TEMPLATE not in ids:
+        problems.append(f"the default template {config.DEFAULT_TEMPLATE!r} is not in HAVEN_TEMPLATES ({', '.join(ids)}); "
+                        "remove a stale HAVEN_DEFAULT_TEMPLATE or add it to HAVEN_TEMPLATES")
+    return problems
 
 
 class UnknownTemplate(ValueError):

@@ -294,7 +294,7 @@ def _session_view(sid: str) -> dict:
         result["note"] = store.get_signed_note(sid)
     # Field labels and hints for the page; None for a template no longer registered.
     tpl = templates.find(result["note"].get("template"))
-    result["template"] = tpl.public() if tpl else None
+    result["template"] = dict(tpl.public(), enabled=tpl.id in templates.enabled_ids()) if tpl else None
     if signature:
         note = result["note"]
         result["verification"] = signing.summarize(note)
@@ -545,6 +545,8 @@ class Handler(BaseHTTPRequestHandler):
         an unexpected error is a 500 with no detail, never a dropped connection."""
         try:
             return route()
+        except templates.TemplateNotEnabled as e:
+            self._error(HTTPStatus.BAD_REQUEST, str(e), "這個紀錄模板目前沒有開放，請改用預設模板。")
         except templates.UnknownTemplate as e:
             self._error(HTTPStatus.BAD_REQUEST, str(e), "沒有這個紀錄模板，請重新選擇模板。")
         except (BadRequest, signing.BadNote, transcript_edit.BadEdit) as e:
@@ -612,7 +614,7 @@ class Handler(BaseHTTPRequestHandler):
         if parts == ["api", "status"]:
             return self._json(_status())
         if parts == ["api", "templates"]:
-            return self._json([t.public() for t in templates.all_templates()])
+            return self._json([t.public() for t in templates.enabled_templates()])
         if parts == ["api", "clients"]:
             store.audit("list_clients", "")
             return self._json([_client_summary(c) for c in load_clients() if accounts.may_open(_user(), c)])
@@ -774,8 +776,8 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(ORCH.memory.ask(client, q.strip()))
 
     def _process(self, sid, query):
-        default = recap.DEFAULT_TEMPLATE if recap.mode_of(sid) == recap.RECAP else templates.default_id()  # QUAL for a recap
-        template = templates.get(query.get("template", [default])[0]).id  # unknown id: 400
+        default = recap.default_template() if recap.mode_of(sid) == recap.RECAP else templates.default_id()  # QUAL for a recap
+        template = templates.require_enabled(query.get("template", [default])[0]).id  # unknown or closed id: 400
         if not (config.SESSIONS_DIR / f"{sid}.json").is_file():
             raise _no_session()
         payload = self._payload() if self.headers.get("Content-Length") else {}
@@ -1640,6 +1642,10 @@ def serve() -> None:
     if not chain["ok"]:
         print(f"Haven: WARNING: the audit log does not verify (first bad row id {chain['first_bad_id']}). "
               "A row was changed, inserted or removed outside Haven. Run scripts/verify_audit.py.", file=sys.stderr)
+    template_problems = templates.config_problems()
+    if template_problems:
+        print("Haven will not start:\n" + "\n".join(f"  - {p}" for p in template_problems), file=sys.stderr)
+        sys.exit(2)
     warning = lan_warning(config.HOST)
     if warning:
         print(warning, file=sys.stderr)

@@ -27,8 +27,9 @@ let templateList = null;
 function templatePicker(r) {
   const box = el("div", { class: "template-picker" }); // titled 紀錄模板 by the 更多 menu section
   const fill = (list) => {
-    if (list.length < 2) {
-      box.append(el("button", { type: "button", id: "template-go", class: "link", onclick: (e) => regenerate(e.currentTarget) }, "重新產生"));
+    if (list.length < 2) { // one open template: nothing to choose, so no 紀錄模板 section at all
+      const sec = box.closest(".more-sec");
+      (sec || box).remove();
       return;
     }
     const select = el("select", { id: "template-pick", "aria-label": "紀錄模板" },

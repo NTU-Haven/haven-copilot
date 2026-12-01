@@ -1,4 +1,4 @@
-"""The product drafts with QUAL (單次晤談質化紀錄) unless HAVEN_DEFAULT_TEMPLATE says otherwise.
+"""The product drafts with PIE, and opens only PIE, unless HAVEN_DEFAULT_TEMPLATE / HAVEN_TEMPLATES say otherwise.
 
 The rest of the suite runs with SOAP as its default (tests/helpers.py), because it was written
 against SOAP's sections; these tests switch the product default back on."""
@@ -19,11 +19,22 @@ REPO = Path(__file__).resolve().parent.parent
 
 
 class ProductDefaultTest(unittest.TestCase):
-    def test_config_default_is_qual_when_unset(self):
-        env = {k: v for k, v in os.environ.items() if k != "HAVEN_DEFAULT_TEMPLATE"}
-        out = subprocess.run([sys.executable, "-c", "from haven import config, templates; print(templates.default_id())"],
-                             cwd=REPO, env=env, capture_output=True, text=True)
-        self.assertEqual(out.stdout.strip(), "QUAL", out.stderr)
+    def _run(self, code, **extra):
+        env = {k: v for k, v in os.environ.items() if k not in ("HAVEN_DEFAULT_TEMPLATE", "HAVEN_TEMPLATES")}
+        env.update(extra)
+        return subprocess.run([sys.executable, "-c", code], cwd=REPO, env=env, capture_output=True, text=True)
+
+    def test_config_default_is_pie_and_only_pie_is_open_when_unset(self):
+        out = self._run("from haven import templates; print(templates.default_id(), templates.enabled_ids(), templates.config_problems())")
+        self.assertEqual(out.stdout.strip(), "PIE ('PIE',) []", out.stderr)
+
+    def test_start_up_check_names_unknown_ids_and_a_closed_default(self):
+        code = "from haven import templates; print(templates.config_problems())"
+        self.assertIn("NOPE", self._run(code, HAVEN_TEMPLATES="PIE,NOPE").stdout)
+        closed = self._run(code, HAVEN_DEFAULT_TEMPLATE="QUAL").stdout  # a stale deploy setting
+        self.assertIn("QUAL", closed)
+        self.assertIn("not in HAVEN_TEMPLATES", closed)
+        self.assertEqual(self._run(code, HAVEN_TEMPLATES="PIE,SOAP").stdout.strip(), "[]")
 
     def test_writer_uses_the_configured_default(self):
         saved = config.DEFAULT_TEMPLATE
@@ -37,18 +48,46 @@ class ProductDefaultTest(unittest.TestCase):
 
 
 class ApiDefaultTest(ServerCase, unittest.TestCase):
-    def setUp(self):
-        self.saved = config.DEFAULT_TEMPLATE
-        config.DEFAULT_TEMPLATE = "QUAL"
-        self.addCleanup(setattr, config, "DEFAULT_TEMPLATE", self.saved)
+    """The product setting: PIE is the default and the only open template."""
 
-    def test_open_and_process_without_a_template_draft_qual(self):
-        status, r = self.call("/api/sessions/C002-S05/open", {})
-        self.assertEqual(status, 200, r)
-        self.assertEqual(r["note"]["template"], "QUAL")
+    def setUp(self):
+        saved = (config.DEFAULT_TEMPLATE, config.ENABLED_TEMPLATES)
+        config.DEFAULT_TEMPLATE, config.ENABLED_TEMPLATES = "PIE", ("PIE",)
+        self.addCleanup(lambda: (setattr(config, "DEFAULT_TEMPLATE", saved[0]), setattr(config, "ENABLED_TEMPLATES", saved[1])))
+
+    def test_process_without_a_template_drafts_pie(self):
         status, r = self.call("/api/sessions/C002-S05/process", {"discard_edits": True})
         self.assertEqual(status, 200, r)
-        self.assertEqual(r["note"]["template"], "QUAL")
+        self.assertEqual(r["note"]["template"], "PIE")
+        status, r = self.call("/api/sessions/C002-S05/open", {})
+        self.assertEqual(status, 200, r)
+        self.assertEqual(r["note"]["template"], "PIE")
+        self.assertTrue(r["template"]["enabled"])
+
+    def test_templates_api_lists_only_open_templates(self):
+        status, body = self.call("/api/templates")
+        self.assertEqual([t["id"] for t in body], ["PIE"])
+        config.ENABLED_TEMPLATES = ("PIE", "SOAP")
+        status, body = self.call("/api/templates")
+        self.assertEqual([t["id"] for t in body], ["PIE", "SOAP"])
+
+    def test_a_closed_or_unknown_template_is_refused_for_a_new_draft(self):
+        status, r = self.call("/api/sessions/C002-S05/process?template=SOAP", {"discard_edits": True})
+        self.assertEqual(status, 400, r)
+        self.assertTrue(r["message_zh"])
+        status, r = self.call("/api/sessions/C002-S05/process?template=NOPE", {"discard_edits": True})
+        self.assertEqual(status, 400, r)
+
+    def test_a_draft_of_a_closed_template_still_opens_and_refreshes(self):
+        config.ENABLED_TEMPLATES = ("PIE", "SOAP")
+        status, r = self.call("/api/sessions/C002-S05/process?template=SOAP", {"discard_edits": True})
+        self.assertIn(status, (200, 202), r)
+        config.ENABLED_TEMPLATES = ("PIE",)
+        status, r = self.call("/api/sessions/C002-S05/open", {})
+        self.assertEqual(status, 200, r)
+        self.assertEqual(r["note"]["template"], "SOAP")
+        self.assertFalse(r["template"]["enabled"])
+        self.assertTrue(r["template"]["fields"])
 
 
 if __name__ == "__main__":

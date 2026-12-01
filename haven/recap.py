@@ -16,7 +16,13 @@ SESSION = "session"
 RECAP = "recap"
 MODES = (SESSION, RECAP)
 SOURCE = "recap"
-DEFAULT_TEMPLATE = "QUAL"  # the template a recap draft uses unless the request names another
+DEFAULT_TEMPLATE = "QUAL"  # the template a recap draft prefers unless the request names another
+
+
+def default_template() -> str:
+    """QUAL when it is enabled, else the product default (a recap never needs a closed template)."""
+    from . import templates
+    return DEFAULT_TEMPLATE if DEFAULT_TEMPLATE in templates.enabled_ids() else templates.default_id()
 
 CONSENT_ZH = "本段口述僅含心理師整理，不含個案錄音"
 SPEAKERS_REFUSED = "a recap has only the therapist's voice; there are no speakers to confirm"

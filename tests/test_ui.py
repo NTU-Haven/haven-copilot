@@ -597,6 +597,11 @@ class Feedback3SourceTest(unittest.TestCase):
         dismiss = JS.split("function dismissCue(u) {")[1].split("\n}")[0]
         self.assertNotIn("true);", dismiss)  # a risk cue left out still needs a reason
 
+    def test_one_open_template_means_no_template_section(self):
+        tpl = (REPO / "web" / "templates.js").read_text(encoding="utf-8")
+        self.assertIn("list.length < 2", tpl)
+        self.assertIn('box.closest(".more-sec")', tpl)
+
     def test_optional_field_shows_it_may_stay_empty(self):
         tpl = (REPO / "web" / "templates.js").read_text(encoding="utf-8")
         self.assertIn("f.optional", tpl)
