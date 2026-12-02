@@ -2,7 +2,9 @@
 
 Audience: the vendor technician who installs the main PC on site. The clinic has no IT person, so everything here is done once, by you, before hand-over. Therapists connect from Windows/Mac laptops on the clinic LAN through a browser.
 
-Chapters 1-7 (the host) are below. Chapters 8-11 are written elsewhere and slotted in here.
+Read it top to bottom: chapters 1-7 prepare the host, 8-10 are the backup, restore and certificate chapters (kept in their own files, linked below), and chapter 11 is the hand-over checklist. The clinic's day-to-day guide, in Traditional Chinese, is [clinic-operator.md](clinic-operator.md); give it to the clinic at hand-over.
+
+Retention figures anywhere in these documents (original audio 72 h, backups 14 days + 12 months, access logs 30 days) are engineering defaults, not legally checked limits. Law references (心理師法, 個資法) stay marked 待核對 until checked against 全國法規資料庫.
 
 ## 1. Hardware
 
@@ -106,16 +108,28 @@ Leave `Unattended-Upgrade::Automatic-Reboot` off (a reboot in the middle of a se
 
 ## 8. Backup
 
-<!-- TODO(ticket 04): backup chapter, written by that ticket in its own file and linked here. -->
+Full chapter: [clinic-backup.md](clinic-backup.md). In order: set `HAVEN_ENCRYPT=1` first (and do the unlock test in chapter 11), then run `scripts/backup.py init | lp` to print the recovery sheet, label two USB drives `HAVEN-BACKUP-A` / `-B`, install the nightly timer, and run `sudo systemctl start haven-backup.service` once by hand. Check `data/backup_status.json` shows a success. Write the Haven passphrase on the sheet by hand and hand it to the clinic owner for the safe.
 
 ## 9. Restore
 
-<!-- TODO(ticket 05): restore chapter. -->
+Restore onto a new machine, and the first **restore verify** (`scripts/restore.py --verify`, do it on install day with the recovery sheet in hand), are in [clinic-backup.md](clinic-backup.md), sections 6 and 7. The `restore_verify_age` health check stays yellow until a verify has run.
 
 ## 10. Certificates for the laptops
 
-<!-- TODO(ticket 08): internal CA and installing the certificate on Windows/Mac laptops. -->
+Full chapter: [clinic-certs.md](clinic-certs.md) (internal CA on the vendor's offline USB, server certificate with the fixed IP and `haven.local`, yearly renewal). The Chinese laptop steps for Windows and macOS are its part 2; walk through them on **every** therapist laptop, and point the clinic to chapter 4 of [clinic-operator.md](clinic-operator.md) for later.
 
 ## 11. Hand-over checklist
 
-<!-- TODO(ticket 11): hand-over checklist. -->
+Tick each item on site. Every item names the chapter that explains it. Do not hand over with an item open.
+
+- [ ] Firewall: previewed with `--dry-run`, applied, `sudo nft list ruleset` shows the `haven` table, a device on another network cannot load the page. (chapter 6)
+- [ ] LUKS + TPM: the machine reboots after a power cut with no disk passphrase; the system status page shows 磁碟加密 green. (chapters 2 and 3)
+- [ ] `HAVEN_ENCRYPT=1` set, and the unlock test done: reboot with no one at the console, confirm laptops see 「系統尚未解鎖」, unlock on the main PC with the Haven passphrase, confirm Haven opens. (chapter 7; the clinic's steps are chapter 1 of [clinic-operator.md](clinic-operator.md))
+- [ ] Accounts: one per therapist plus the administrator, created with `scripts/add_user.py`; each therapist has signed in once. (chapter 5)
+- [ ] The clinic CA is trusted on **every** laptop and each shows the padlock with no warning. (chapter 10)
+- [ ] First backup made by the timer or by hand, `backup_status.json` shows a success. (chapter 8)
+- [ ] First restore verify passed (exit 0), and also run once against the second drive. (chapter 9)
+- [ ] The system status page shows every check green (no yellow, no red, no banner). (chapter 11 of this guide; meanings in chapter 3 of [clinic-operator.md](clinic-operator.md))
+- [ ] The recovery sheet is printed, the Haven passphrase is written on it, the contact line is filled in, and it is in the clinic's safe, away from the PC and the backup drives. (chapter 8)
+- [ ] Both backup drives are labelled A and B; one is plugged in, the other has a named person and place off premises. (chapter 8)
+- [ ] The clinic has [clinic-operator.md](clinic-operator.md) and knows who to call (`HAVEN_SUPPORT_CONTACT` is set). (chapter 5 environment file)
