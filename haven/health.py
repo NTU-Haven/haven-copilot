@@ -16,9 +16,10 @@ because walking the chain is costly). ``GET /api/health`` serves these.
 from __future__ import annotations
 
 import shutil
+import ssl
 import threading
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from . import config, llm, store
@@ -180,3 +181,34 @@ def audio_cleanup_failed():
     if n:
         return result("warn", f"有 {n} 份原始錄音刪不掉（已超過 1 小時），請聯絡維護人員檢查主機上的檔案。", {"stuck": n})
     return result("ok", "原始錄音的清除正常。", {"stuck": 0})
+
+
+def cert_validity(path: str) -> tuple[datetime, datetime]:
+    """(not_before, not_after) of the PEM certificate at ``path``, in UTC. Stdlib only; tests
+    replace this function to feed other dates."""
+    info = ssl._ssl._test_decode_cert(path)  # noqa: SLF001 - the stdlib's PEM decoder, no new dependency
+
+    def conv(s: str) -> datetime:
+        return datetime.fromtimestamp(ssl.cert_time_to_seconds(s), tz=timezone.utc)
+
+    return conv(info["notBefore"]), conv(info["notAfter"])
+
+
+CERT_WARN_DAYS = 30
+
+
+@check("cert_expiry", ttl=3600.0)
+def cert_expiry():
+    if not config.TLS_CERT:
+        return None
+    try:
+        _, not_after = cert_validity(config.TLS_CERT)
+    except Exception:  # noqa: BLE001
+        return result("warn", "讀不到 HTTPS 憑證，無法確認它什麼時候到期，請聯絡維護人員。")
+    days = (not_after - datetime.now(timezone.utc)).days
+    value = {"days_left": days, "expires": not_after.date().isoformat()}
+    if days < 0:
+        return result("critical", "HTTPS 憑證已經過期，筆電的瀏覽器會擋住連線，請聯絡維護人員重新簽發。", value)
+    if days <= CERT_WARN_DAYS:
+        return result("warn", f"HTTPS 憑證將在 {days} 天後到期，請聯絡維護人員重新簽發。", value)
+    return result("ok", f"HTTPS 憑證還有 {days} 天到期。", value)
