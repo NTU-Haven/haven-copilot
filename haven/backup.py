@@ -316,6 +316,116 @@ def open_archive(path: Path | str, passphrase: str) -> bytes:
         raise BackupError("decrypt_failed", f"cannot open this backup ({type(e).__name__})") from None
 
 
+# ---------- restore and verify (ticket 05) ----------
+
+VERIFY_WARN_DAYS = 90
+_EXTRACT_OK = re.compile(r"^(haven\.db|users\.json|clients\.json|key\.json|sessions/[^/\\]+|tls/(cert|key)\.pem)$")
+
+
+def _unpack(tar_bytes: bytes, out: Path) -> None:
+    """Writes the archive's files under ``out``. Only the names the backup makes are accepted
+    (no absolute paths, no ``..``, no links), whatever the tar says."""
+    try:
+        tar = tarfile.open(fileobj=io.BytesIO(tar_bytes), mode="r:gz")
+        for m in tar.getmembers():
+            if not m.isfile() or not _EXTRACT_OK.match(m.name) or ".." in m.name:
+                raise BackupError("bad_archive", f"unexpected entry in the archive: {m.name!r}")
+            dest = out / m.name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(tar.extractfile(m).read())
+            os.chmod(dest, 0o600)
+    except (tarfile.TarError, OSError, EOFError) as e:
+        raise BackupError("bad_archive", f"cannot unpack the archive ({type(e).__name__})") from None
+
+
+def _check_restored(archive: Path, out: Path) -> dict:
+    """Checks an unpacked archive against its manifest and its own audit chain. Returns a summary."""
+    from . import store
+    db = out / "haven.db"
+    if not db.is_file():
+        raise BackupError("bad_archive", "haven.db is missing from the archive")
+    try:
+        counts, last_hash = _db_facts(db)
+        chain = store.verify_audit(db)
+    except sqlite3.Error as e:
+        raise BackupError("bad_database", f"the restored database cannot be read ({e})") from None
+    if not chain["ok"]:
+        raise BackupError("audit_chain_broken", f"the audit chain is broken at row {chain['first_bad_id']}")
+    manifest = json.loads(Path(str(archive) + ".manifest.json").read_text(encoding="utf-8"))
+    if (chain["head"] or "") != (manifest.get("audit_last_hash") or "") or last_hash != (manifest.get("audit_last_hash") or ""):
+        raise BackupError("audit_head_mismatch", "the last audit hash differs from the manifest")
+    sessions = len([p for p in (out / "sessions").iterdir() if p.is_file()]) if (out / "sessions").is_dir() else 0
+    counts["sessions"] = sessions
+    for name, field in (("users.json", "users"), ("clients.json", "clients")):
+        try:
+            counts[field] = len(json.loads((out / name).read_text(encoding="utf-8")))
+        except (OSError, ValueError, TypeError):
+            counts[field] = 0
+    expected = manifest.get("counts", {})
+    wrong = sorted(k for k, v in expected.items() if counts.get(k) != v)
+    if wrong:
+        raise BackupError("counts_mismatch", "counts differ from the manifest: " + ", ".join(
+            f"{k} {counts.get(k)} != {expected[k]}" for k in wrong))
+    return {"counts": counts, "audit_head": chain["head"]}
+
+
+def _open_checked(archive: Path, passphrase: str, out: Path) -> dict:
+    """Manifest + SHA-256, decrypt, unpack into ``out`` and check. Raises BackupError."""
+    manifest_path = Path(str(archive) + ".manifest.json")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise BackupError("manifest_missing", f"cannot read {manifest_path.name} next to the archive") from None
+    try:
+        raw = Path(archive).read_bytes()
+    except OSError as e:
+        raise BackupError("archive_unreadable", str(e)) from None
+    if hashlib.sha256(raw).hexdigest() != manifest.get("sha256"):
+        raise BackupError("sha256_mismatch", "the archive does not match the SHA-256 in its manifest (damaged or altered)")
+    _unpack(open_archive(archive, passphrase), out)
+    return _check_restored(Path(archive), out)
+
+
+def verify_archive(archive: Path | str, passphrase: str) -> dict:
+    """Decrypts into a temporary directory (always removed), checks it, and records the time on success."""
+    archive = Path(archive)
+    tmp_root = config.DATA_DIR / "tmp"
+    tmp_root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=tmp_root, prefix="restore-verify-") as work:
+        summary = _open_checked(archive, passphrase, Path(work))
+    update_status(last_verify_at=_now())
+    return summary
+
+
+def restore_archive(archive: Path | str, passphrase: str, into: Path | str) -> dict:
+    """Restores into an EMPTY (or missing) directory, after the same checks as verify."""
+    into = Path(into)
+    if into.exists() and (not into.is_dir() or any(into.iterdir())):
+        raise BackupError("not_empty", f"{into} is not an empty directory; restore only into a new, empty data folder")
+    created = not into.exists()
+    into.mkdir(parents=True, exist_ok=True)
+    try:
+        os.chmod(into, 0o700)
+        return _open_checked(Path(archive), passphrase, into)
+    except BaseException:
+        for p in sorted(into.rglob("*"), reverse=True):  # leave it empty so the next try is allowed
+            p.rmdir() if p.is_dir() else p.unlink()
+        if created:
+            into.rmdir()
+        raise
+
+
+def verify_age_days(now: datetime | None = None) -> float | None:
+    """Days since the last successful verify, or None if never."""
+    try:
+        when = datetime.fromisoformat(read_status().get("last_verify_at") or "")
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.astimezone()
+    return ((now or datetime.now().astimezone()) - when).total_seconds() / 86400
+
+
 # ---------- status ----------
 
 def _now() -> str:

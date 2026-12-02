@@ -70,11 +70,48 @@ The service runs `scripts/backup.py run` as `haven` at 02:30 (`Persistent=true`,
  "last_failure_at": null, "last_failure_code": null, "last_verify_at": null}
 ```
 
-`last_verify_at` is filled by the restore/verify tool (ticket 05). Failure codes: `no_drive` (no labelled drive mounted), `not_initialised` (no `backup_key.json`), `snapshot_failed`, `write_failed`, `unexpected`.
+`last_verify_at` is filled by `scripts/restore.py --verify` (chapter 6). Failure codes: `no_drive` (no labelled drive mounted), `not_initialised` (no `backup_key.json`), `snapshot_failed`, `write_failed`, `unexpected`.
 
 Health check `backup_age` (shown on the status page and banner): **ok** under 2 days, **warn** over 2 days, **critical** over 7 days. A machine that has *never* backed up is **critical**, but only where backups matter: once accounts exist or `HAVEN_HOST` is not loopback. A single-user demo laptop leaves the check out.
 
-## 5. Archive format (for the restore tool)
+Health check `restore_verify_age`: **warn** when the last successful verify is older than 90 days, or when a backup exists but was never verified. (It has no critical level; a backup that opens is only proven by verifying.)
+
+## 6. First restore check (do this on install day, then every quarter)
+
+A backup nobody has opened is a hope, not a backup. After the first nightly backup, with the recovery sheet in hand:
+
+```
+python3 scripts/restore.py --verify /media/haven/HAVEN-BACKUP-A/haven-backups/haven-YYYYMMDD-HHMMSS.havenbak
+```
+
+Type the 備份通行碼 from the sheet when asked (it is not echoed). The tool checks the archive SHA-256 against its manifest, decrypts it into a temporary folder under `data/tmp/`, checks the audit chain of the restored `haven.db`, compares the counts and last audit hash with the manifest, **deletes the temporary folder in every case**, and on success writes `last_verify_at` into the status file. Exit 0 = good. A failure prints a code and exits non-zero:
+
+| Code | Meaning |
+|---|---|
+| `manifest_missing` | the `.manifest.json` next to the archive is gone |
+| `sha256_mismatch` | the archive file was damaged or altered; use the other drive |
+| `decrypt_failed` | wrong passphrase, or damaged file |
+| `bad_archive`, `bad_database` | the content is not what a Haven backup holds |
+| `audit_chain_broken`, `audit_head_mismatch` | the audit log in the backup was tampered with or truncated |
+| `counts_mismatch` | the content differs from the manifest |
+
+Do the check with the drive that was **not** just written too: a drive that cannot be read is found now, not on the day the PC fails. The status page turns `restore_verify_age` back to ok.
+
+## 7. Restore onto a new machine
+
+1. Install Ubuntu and Haven on the new PC (chapters 1–3 of the install guide), but do not start Haven yet. `data/` must be new and empty.
+2. Plug in a backup drive and pick the newest `haven-*.havenbak` (the sheet's contact person can help).
+3. Restore into the empty data folder:
+
+   ```
+   python3 scripts/restore.py /media/haven/HAVEN-BACKUP-A/haven-backups/haven-YYYYMMDD-HHMMSS.havenbak --into /opt/haven/data
+   ```
+
+   Enter the 備份通行碼. The tool refuses a folder that already holds anything (`not_empty`), runs every check of `--verify` first, and removes what it wrote if one fails, so you can retry.
+4. Start Haven as before (`HAVEN_ENCRYPT=1` and the **Haven 通行碼**, the second line on the sheet). Check that the clients and signed notes are all there. Accounts (`users.json`), the encryption `key.json` and the TLS certificate come back with the data; audio, logs and the internal CA key do not (re-issue the CA certificate if the CA key is lost).
+5. The backup public key (`backup_key.json`) is not in the archive, so run `scripts/backup.py init` on the new machine, print the new recovery sheet and replace the old one. Then run `scripts/restore.py --verify` on the first backup the new machine makes.
+
+## 8. Archive format (for the restore tool)
 
 ```
 8 bytes   b"HAVENBK1"
