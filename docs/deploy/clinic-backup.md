@@ -48,10 +48,10 @@ Format two USB drives (ext4 or exFAT) and give them the labels `HAVEN-BACKUP-A` 
 
 ## 3. The nightly timer
 
-Install the templates in `deploy/systemd/`:
+Install the templates in `docs/deploy/systemd/`:
 
 ```bash
-sudo cp deploy/systemd/haven-backup.service deploy/systemd/haven-backup.timer /etc/systemd/system/
+sudo cp docs/deploy/systemd/haven-backup.service docs/deploy/systemd/haven-backup.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now haven-backup.timer
 systemctl list-timers haven-backup.timer
