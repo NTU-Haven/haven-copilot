@@ -195,6 +195,18 @@ body.page-session .layout { grid-template-columns: minmax(0, 1fr); }
 }
 .toast[hidden] { display: none; }
 
+/* A critical health check (ticket 02): the one place the error colour fills a whole band. */
+.health-banner { background: var(--error-bg); color: var(--error); border-bottom: 2px solid var(--error); padding: var(--space-2) var(--space-4); font-size: var(--fs-ui); font-weight: 600; }
+.health-banner[hidden] { display: none; }
+.health-banner p { margin: 0; }
+.health-list { list-style: none; margin: 0; padding: 0; font-size: var(--fs-ui); }
+.health-list li { display: flex; gap: var(--space-2); padding: var(--space-1) 0; border-bottom: 1px solid var(--line); }
+.health-list .light { flex: none; min-width: 5em; font-weight: 600; }
+.health-list .ok .light { color: var(--verified); }
+.health-list .warn .light { color: var(--attention); }
+.health-list .critical .light { color: var(--error); }
+.health-list .val { color: var(--muted); margin-left: auto; font-variant-numeric: tabular-nums; }
+
 .layout { display: grid; grid-template-columns: 15rem minmax(0, 1fr); min-height: calc(100vh - 6rem); }
 .sidebar { border-right: 1px solid var(--line); padding: var(--space-4); background: var(--paper); }
 .sidebar h2 { font-size: var(--fs-ui); margin: 0 0 var(--space-2); }

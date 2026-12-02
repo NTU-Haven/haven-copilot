@@ -554,6 +554,28 @@ class DemoWalkthroughTest(ServerCase, unittest.TestCase):
             self.assertEqual(out.returncode, 1)
             self.assertIn("C001-S09.json", out.stderr)
 
+    def test_7_a_critical_check_gives_the_page_its_banner_text_with_the_contact(self):  # ticket 02
+        from types import SimpleNamespace
+        from unittest import mock
+        from haven import health
+        gone = lambda p: SimpleNamespace(total=100, free=2, used=98)
+        health.reset()
+        try:
+            with mock.patch.object(health, "disk_usage", gone), mock.patch.object(config, "SUPPORT_CONTACT", "小張 0912-000-000"):
+                _, h = self.call("/api/health")
+        finally:
+            health.reset()
+        self.assertEqual(h["level"], "critical")
+        self.assertEqual(h["support_contact"], "小張 0912-000-000")
+        self.assertTrue([c["message_zh"] for c in h["checks"] if c["level"] == "critical"])
+        # The page: a banner on every page, polled each minute, text only, and 系統狀態 on the admin page.
+        self.assertIn('id="health-banner"', HTML)
+        self.assertRegex(JS, r"HEALTH_EVERY_MS = 60000")
+        self.assertIn("h.support_contact", JS)
+        self.assertIn('el("h2", {}, "系統狀態")', JS)
+        self.assertNotIn("innerHTML", JS[JS.index("health banner (ticket 02)"):JS.index("status & client list")])
+        self.assertNotIn("style=", HTML[HTML.index("health-banner") - 40:HTML.index("health-banner") + 120])
+
 
 class ResetBackupNameTest(unittest.TestCase):
     """Ticket 16: two resets in the same second (even the same microsecond) keep both backups."""

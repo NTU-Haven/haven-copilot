@@ -24,6 +24,7 @@ from urllib.parse import parse_qs, urlparse
 from . import accounts
 from . import audio as audio_store
 from . import playback
+from . import health
 from . import attestation, audio_convert, bulk_keep, client_create, config, crypto, draft_save, export, files, human_fields, jobs, llm, recap, regenerate, session_title, signing, store, templates, transcript_edit
 from .agents.verifier import VERIFIER_VERSION, Verifier
 from .models import to_dict
@@ -497,6 +498,12 @@ class Handler(BaseHTTPRequestHandler):
         return self._json({"login_required": accounts.required(), "user": user, "idle_minutes": accounts.IDLE_SECONDS // 60,
                            "tls": isinstance(self.connection, ssl.SSLSocket), "clinical_aids": config.CLINICAL_AIDS})
 
+    def _health(self):
+        user = _user()
+        signed_in = user is not None or not accounts.required()
+        admin = not accounts.required() or (user is not None and user["role"] == "admin")
+        return self._json(health.view(health.run(), signed_in=signed_in, admin=admin))
+
     def _login(self):
         p = self._payload()
         username, password = p.get("username"), p.get("password")
@@ -608,6 +615,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(HTTPStatus.FORBIDDEN, f"missing {CSRF_HEADER} header")
         if parts == ["api", "me"]:
             return self._me()
+        if parts == ["api", "health"]:
+            return self._health()  # anonymous too: the sign-in page shows the banner
         if not self._signed_in_or_401(parts):
             return
         # GET only reads. Drafting a note, re-checking one and asking the model are POSTs.
@@ -1649,6 +1658,7 @@ def serve() -> None:
     if leftover:
         print(f"Haven: removed {leftover} recording(s) left in {files.temp_dir()} by an earlier run that did not finish")
     chain = store.verify_audit()
+    health.seed("audit_chain", health.audit_result(chain))  # not walked again for 6 hours
     if not chain["ok"]:
         print(f"Haven: WARNING: the audit log does not verify (first bad row id {chain['first_bad_id']}). "
               "A row was changed, inserted or removed outside Haven. Run scripts/verify_audit.py.", file=sys.stderr)

@@ -59,6 +59,9 @@ HOSTNAMES = [h.strip() for h in os.environ.get("HAVEN_HOSTNAMES", "").split(",")
 # Set to 1 to allow an admin account to manage them from another device on the clinic network.
 ADMIN_FROM_NETWORK = os.environ.get("HAVEN_ADMIN_FROM_NETWORK") == "1"
 
+# Who clinic staff call when Haven shows a serious warning (the banner at the top of every page).
+SUPPORT_CONTACT = os.environ.get("HAVEN_SUPPORT_CONTACT", "")
+
 # Background processing (transcription and drafting) runs on this many worker threads.
 JOB_WORKERS = max(1, int(os.environ.get("HAVEN_JOB_WORKERS", "2")))
 
