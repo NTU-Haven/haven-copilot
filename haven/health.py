@@ -180,3 +180,27 @@ def audio_cleanup_failed():
     if n:
         return result("warn", f"有 {n} 份原始錄音刪不掉（已超過 1 小時），請聯絡維護人員檢查主機上的檔案。", {"stuck": n})
     return result("ok", "原始錄音的清除正常。", {"stuck": 0})
+
+
+@check("backup_age")
+def backup_age():
+    """Warn after 2 days without a successful backup, critical after 7 (or if there never was one).
+    Not applicable (left out) on a single-user local install: no accounts and not listening on the network."""
+    from . import backup  # late: keeps this module importable without the backup code's dependencies
+
+    if not backup.needs_backup():
+        return None
+    st = backup.read_status()
+    when = _parse(st.get("last_success_at"))
+    failed = st.get("last_failure_code")
+    hint = "（最近一次備份失敗，原因：沒有插上備份硬碟）" if failed == "no_drive" else ("（最近一次備份失敗）" if failed else "")
+    if when is None:
+        return result("critical", f"這台主機還沒有成功備份過，資料沒有保障。請插上備份硬碟並聯絡維護人員。{hint}",
+                      {"hours": None, "last_failure_code": failed})
+    hours = (datetime.now().astimezone() - when).total_seconds() / 3600
+    value = {"hours": round(hours, 1), "drive": st.get("last_success_drive"), "last_failure_code": failed}
+    if hours > 7 * 24:
+        return result("critical", f"已經超過 7 天沒有備份成功，請立刻檢查備份硬碟是否插好。{hint}", value)
+    if hours > 2 * 24:
+        return result("warn", f"已經超過 2 天沒有備份成功，請檢查備份硬碟是否插好。{hint}", value)
+    return result("ok", "備份正常。", value)

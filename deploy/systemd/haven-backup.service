@@ -1,0 +1,14 @@
+[Unit]
+Description=Haven encrypted backup to the HAVEN-BACKUP-A/B drive
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=haven
+Group=haven
+EnvironmentFile=-/etc/haven/haven.env
+# Paths are the defaults of the clinic install; change both if Haven lives elsewhere.
+WorkingDirectory=/opt/haven
+ExecStart=/usr/bin/python3 /opt/haven/scripts/backup.py run
+Nice=10
+IOSchedulingClass=idle

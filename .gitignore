@@ -34,3 +34,5 @@ docs/review/
 firsst_round_feedback/
 second_round_feedback/
 second_round_review.zip
+data/backup_key.json
+data/backup_status.json
