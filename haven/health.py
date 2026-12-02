@@ -115,6 +115,7 @@ def view(results: list[dict], *, signed_in: bool, admin: bool, locked: bool = Fa
 
 # ---------- built-in checks ----------
 
+
 @check("disk_free")
 def disk_free():
     u = disk_usage(str(config.DATA_DIR))
@@ -195,6 +196,7 @@ def audio_cleanup_failed():
 
 # ---------- host checks (clinic security ticket 03) ----------
 
+
 def _lan_mode() -> bool:
     return config.HOST not in ("127.0.0.1", "localhost", "::1")
 
@@ -247,6 +249,7 @@ def disk_encryption():
         return result("ok", "資料所在的硬碟已加密。", {"encrypted": True})
     return result("warn", "資料所在的硬碟沒有加密，主機若被帶走，錄音和紀錄可能被讀取。請聯絡維護人員設定磁碟加密。", {"encrypted": False})
 
+
 def cert_validity(path: str) -> tuple[datetime, datetime]:
     """(not_before, not_after) of the PEM certificate at ``path``, in UTC. Stdlib only; tests
     replace this function to feed other dates."""
@@ -276,3 +279,27 @@ def cert_expiry():
     if days <= CERT_WARN_DAYS:
         return result("warn", f"HTTPS 憑證將在 {days} 天後到期，請聯絡維護人員重新簽發。", value)
     return result("ok", f"HTTPS 憑證還有 {days} 天到期。", value)
+
+
+@check("backup_age")
+def backup_age():
+    """Warn after 2 days without a successful backup, critical after 7 (or if there never was one).
+    Not applicable (left out) on a single-user local install: no accounts and not listening on the network."""
+    from . import backup  # late: keeps this module importable without the backup code's dependencies
+
+    if not backup.needs_backup():
+        return None
+    st = backup.read_status()
+    when = _parse(st.get("last_success_at"))
+    failed = st.get("last_failure_code")
+    hint = "（最近一次備份失敗，原因：沒有插上備份硬碟）" if failed == "no_drive" else ("（最近一次備份失敗）" if failed else "")
+    if when is None:
+        return result("critical", f"這台主機還沒有成功備份過，資料沒有保障。請插上備份硬碟並聯絡維護人員。{hint}",
+                      {"hours": None, "last_failure_code": failed})
+    hours = (datetime.now().astimezone() - when).total_seconds() / 3600
+    value = {"hours": round(hours, 1), "drive": st.get("last_success_drive"), "last_failure_code": failed}
+    if hours > 7 * 24:
+        return result("critical", f"已經超過 7 天沒有備份成功，請立刻檢查備份硬碟是否插好。{hint}", value)
+    if hours > 2 * 24:
+        return result("warn", f"已經超過 2 天沒有備份成功，請檢查備份硬碟是否插好。{hint}", value)
+    return result("ok", "備份正常。", value)

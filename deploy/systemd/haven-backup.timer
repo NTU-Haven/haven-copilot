@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly Haven backup
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+# If the machine was off at 02:30, run as soon as it is back.
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target
