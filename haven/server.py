@@ -26,7 +26,7 @@ from . import audio as audio_store
 from . import playback
 from . import health
 from . import trust, unlock
-from . import ratelimit
+from . import metrics, ratelimit
 from . import attestation, audio_convert, bulk_keep, client_create, config, crypto, draft_save, export, files, human_fields, jobs, llm, recap, regenerate, session_title, signing, store, templates, transcript_edit
 from .agents.verifier import VERIFIER_VERSION, Verifier
 from .models import to_dict
@@ -485,6 +485,7 @@ class Handler(BaseHTTPRequestHandler):
             run()
         finally:
             if self._status:
+                metrics.request(accesslog.route_template(self.command, self.path), self._status, time.monotonic() - started)
                 accesslog.record(self.command, self.path, self._status, started, time.monotonic(),
                                  self.client_address[0], self.wfile.count)
 
@@ -690,6 +691,15 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _metrics(self):
+        body = metrics.render().encode()
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         self._logged(self._do_get)
 
@@ -712,6 +722,8 @@ class Handler(BaseHTTPRequestHandler):
             if unlock.is_locked():
                 return self._locked()
             return self._media(parts[2])  # no X-Haven: an <audio> element cannot send it; the ticket is the credential
+        if parts == ["metrics"] and self._from_this_machine():
+            return self._metrics()  # no X-Haven, no sign-in, also while locked; anyone else gets the 404 of an unknown path
         if parts[:1] != ["api"]:
             return self._static(url.path)
         # Every API request carries the header, reads included: a read of a clinical
@@ -1590,7 +1602,8 @@ def _transcribe_job(job: dict, audio: Path | None) -> None:
             jobs.stage(job, "transcribe")
             audio_store.mark_processing(session_id)  # a retry after a failure
             try:
-                t = transcribe_audio(audio, session_id, client_id, p["session_no"], p["date"], p["simulated"])
+                with metrics.agent("asr"):
+                    t = transcribe_audio(audio, session_id, client_id, p["session_no"], p["date"], p["simulated"])
             except ImportError:
                 raise HttpError(HTTPStatus.NOT_IMPLEMENTED, "faster-whisper is not installed",
                                 "這台電腦還沒有安裝語音轉寫模組（faster-whisper）。", code="asr_not_installed") from None
@@ -1617,7 +1630,8 @@ def _transcribe_job(job: dict, audio: Path | None) -> None:
                                 "錄音裡沒有辨識到任何語音，沒有建立會談。請確認錄音檔是否正確、有沒有聲音。", code="no_speech")
             jobs.stage(job, "speakers")
             t.input_mode = recap.parse(p.get("input_mode"))
-            labelled = recap.label(t) if recap.is_recap(t) else ORCH.speakers.run(t)  # a recap has one voice: no guessing
+            with metrics.agent("speaker"):
+                labelled = recap.label(t) if recap.is_recap(t) else ORCH.speakers.run(t)  # a recap has one voice: no guessing
             with CLIENTS_LOCK:  # two uploads at once must not drop each other's session
                 if not (config.SESSIONS_DIR / f"{session_id}.json").exists():
                     save_transcript(t)

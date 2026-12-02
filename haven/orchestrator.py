@@ -14,6 +14,7 @@ from .agents.verifier import VERIFIER_VERSION, Verifier
 from .agents.writer import NoteWriter
 from .llm import get_llm
 from .models import Note, NoteSentence, to_dict
+from . import metrics
 from .timing import OFF
 from .transcript import load_transcript
 
@@ -81,14 +82,16 @@ class Orchestrator:
         transcript = timed("asr", load_transcript, session_id)
         client = get_client(transcript.client_id)
         transcript.client_age = client.get("age")
-        note = timed("writer", self.writer.run, transcript, tpl.id)
+        with metrics.agent("writer"):
+            note = timed("writer", self.writer.run, transcript, tpl.id)
         # Scores go into the template's measures field from the questionnaire data
         # itself, so the model never restates (and never misstates) a number.
         measures = self.measure_sentences(client, transcript.session_no)
         if tpl.measures_field and measures:
             scores = [NoteSentence(text, [], source="measure") for text in measures]
             note.sections[tpl.measures_field] = scores + note.sections.get(tpl.measures_field, [])
-        verification = timed("verifier", self.verifier.run, note, transcript, measures)
+        with metrics.agent("verifier"):
+            verification = timed("verifier", self.verifier.run, note, transcript, measures)
         # With the clinical aids off these do not run and the result holds None.
         risk = timed("risk", self.scan_risk, transcript) if config.CLINICAL_AIDS else None
         outcome = timed("outcome", self.outcome_report, client) if config.CLINICAL_AIDS else None

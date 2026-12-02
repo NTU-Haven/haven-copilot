@@ -25,7 +25,7 @@ _LOCK = threading.Lock()
 # Handler._get / Handler._post / _admin_post in server.py (a test walks this table).
 ROUTES: dict[str, tuple[str, ...]] = {
     "GET": (
-        "/api/me", "/api/health", "/api/status", "/api/templates", "/api/clients",
+        "/metrics", "/api/me", "/api/health", "/api/status", "/api/templates", "/api/clients",
         "/api/clients/:id/brief",
         "/api/sessions/:id", "/api/sessions/:id/export", "/api/sessions/:id/versions",
         "/api/jobs/:id",
