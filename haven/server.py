@@ -26,6 +26,7 @@ from . import audio as audio_store
 from . import playback
 from . import health
 from . import trust
+from . import ratelimit
 from . import attestation, audio_convert, bulk_keep, client_create, config, crypto, draft_save, export, files, human_fields, jobs, llm, recap, regenerate, session_title, signing, store, templates, transcript_edit
 from .agents.verifier import VERIFIER_VERSION, Verifier
 from .models import to_dict
@@ -424,6 +425,43 @@ class _CountingWriter:
         return getattr(self._raw, name)
 
 
+def rate_source(address: str, headers, token: str | None, user) -> str:
+    """Who a POST is counted against: the device's address when it means something, else the
+    signed-in session (behind a proxy every address is the proxy's), else the address."""
+    if trust.address_is_meaningful(address, headers):
+        return "ip:" + address
+    if token and user:
+        return "tok:" + token
+    return "ip:" + address
+
+
+class HavenHTTPServer(ThreadingHTTPServer):
+    """Caps open connections (HAVEN_MAX_CONNECTIONS): the next one is answered 503 and closed
+    at once, before a thread is started for it."""
+
+    daemon_threads = True
+
+    def process_request(self, request, client_address):
+        if not ratelimit.connection_open():
+            try:
+                body = json.dumps({"error": "too many connections", "message_zh": "系統目前忙碌，請稍後再試。"}, ensure_ascii=False).encode()
+                request.settimeout(1)
+                request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json; charset=utf-8\r\n"
+                                b"Retry-After: 5\r\nConnection: close\r\nCache-Control: no-store\r\n"
+                                + f"Content-Length: {len(body)}\r\n\r\n".encode() + body)
+            except OSError:
+                pass  # includes a TLS socket that has not shaken hands: it is just closed
+            self.shutdown_request(request)
+            return
+        super().process_request(request, client_address)
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            ratelimit.connection_close()
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "Haven/0.1"
     timeout = CONNECTION_TIMEOUT
@@ -723,6 +761,20 @@ class Handler(BaseHTTPRequestHandler):
         if not self._begin():
             return
         try:
+            wait = ratelimit.take(ratelimit.post_kind(self.path),
+                                  rate_source(self.client_address[0], self.headers, self._token(), accounts.CURRENT.get()))
+            if wait is not None:
+                self.close_connection = True
+                retry = max(1, int(wait + 0.999))
+                body = json.dumps({"error": "too many requests", "message_zh": f"操作太頻繁，請 {retry} 秒後再試。"}, ensure_ascii=False).encode()
+                self.send_response(HTTPStatus.TOO_MANY_REQUESTS)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Retry-After", str(retry))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if self.headers.get(CSRF_HEADER) != "1":
                 return self._error(HTTPStatus.FORBIDDEN, f"missing {CSRF_HEADER} header")
             # An error may leave part of the body unread; it must not be parsed as the next request.
@@ -1711,7 +1763,7 @@ def serve() -> None:
         print(fw_warning, file=sys.stderr)
     ORCH = Orchestrator()
     audio_store.start_sweeper()  # removes expired audio now and every 10 minutes
-    httpd = ThreadingHTTPServer((config.HOST, config.PORT), Handler)
+    httpd = HavenHTTPServer((config.HOST, config.PORT), Handler)
     scheme = "http"
     if config.TLS_CERT and config.TLS_KEY:
         # The handshake runs in each connection's own thread (on its first read), so a

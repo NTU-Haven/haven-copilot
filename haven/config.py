@@ -62,6 +62,11 @@ ADMIN_FROM_NETWORK = os.environ.get("HAVEN_ADMIN_FROM_NETWORK") == "1"
 # Who clinic staff call when Haven shows a serious warning (the banner at the top of every page).
 SUPPORT_CONTACT = os.environ.get("HAVEN_SUPPORT_CONTACT", "")
 
+# Limits (haven/ratelimit.py), read at call time so tests can change them; 0 switches one off.
+MAX_CONNECTIONS = int(os.environ.get("HAVEN_MAX_CONNECTIONS", "64"))
+POST_PER_MINUTE = int(os.environ.get("HAVEN_POST_PER_MINUTE", "120"))
+UPLOAD_PER_MINUTE = int(os.environ.get("HAVEN_UPLOAD_PER_MINUTE", "300"))  # /api/upload and recording chunk/finish
+
 # Background processing (transcription and drafting) runs on this many worker threads.
 JOB_WORKERS = max(1, int(os.environ.get("HAVEN_JOB_WORKERS", "2")))
 
