@@ -167,6 +167,18 @@ def describe(url: str | None) -> dict | None:
     return {"url": url, "addresses": addresses, "loopback": all(_ip(a).is_loopback for a in addresses), "local": True}
 
 
+def reachable(url: str, path: str = "/v1/models", timeout: float = 2) -> bool:
+    """Whether the local server at ``url`` answers a GET (the health check). Goes through the
+    same endpoint check as every other request; a refused or unreachable address is False."""
+    try:
+        with _OPENER.open(f"{url.rstrip('/')}{path}", timeout=timeout):
+            return True
+    except urllib.error.HTTPError:
+        return True  # it answered, even if not with 200
+    except (urllib.error.URLError, TimeoutError, OSError, NonLocalEndpointError):
+        return False
+
+
 def _parse_json(content: str) -> dict | None:
     """Parses a JSON object, tolerating a ```json fence some servers add and a
     <think> block from reasoning models (Qwen3) whose thinking was not turned off."""

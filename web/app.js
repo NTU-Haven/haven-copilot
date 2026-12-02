@@ -410,8 +410,9 @@ function renderAdmin(data, message) {
   const unassigned = data.clients.filter((c) => !c.therapist_user).length;
 
   main.replaceChildren(el("div", { class: "admin" },
+    systemSection(),
     el("section", { class: "card" },
-      el("h2", { tabindex: "-1" }, "帳號"),
+      el("h2", {}, "帳號"),
       el("p", { class: "lead" }, "每位心理師一個帳號。心理師只看得到指派給自己的個案；管理者管理帳號與指派，看不到紀錄內容。這一頁只能在主機上操作，所有變更都寫入稽核紀錄。"),
       el("div", { class: "tbl" }, el("table", {}, el("thead", {}, el("tr", {}, ["帳號", "顯示名稱", "角色", "負責個案", ""].map((h) => el("th", {}, h)))), el("tbody", {}, userRows))),
       userForm),
@@ -423,6 +424,7 @@ function renderAdmin(data, message) {
       clientForm),
     msg));
   document.getElementById("sim-note").textContent = "";
+  main.querySelector("h2").tabIndex = -1;
   main.querySelector("h2").focus();
 }
 
@@ -464,6 +466,58 @@ setInterval(() => {
   if (rec) { lastActive = Date.now(); return; } // a session being recorded is not an unattended screen
   if (Date.now() - lastActive > me.idle_minutes * 60000) signOut("idle");
 }, 15000);
+
+// ---------- health banner (ticket 02) ----------
+// Every page asks /api/health once a minute. Anything critical shows a band at the top with the
+// message and who to call (HAVEN_SUPPORT_CONTACT); signed out, only the overall level is known.
+const HEALTH_EVERY_MS = 60000;
+let healthTimer = null;
+let healthData = null;
+
+async function loadHealth() {
+  const box = document.getElementById("health-banner");
+  try {
+    healthData = await api("/api/health");
+  } catch (err) {
+    return; // a lost connection has its own message; the banner only reports what the server said
+  }
+  const h = healthData;
+  const critical = (h.checks || []).filter((c) => c.level === "critical");
+  if (h.level !== "critical") { box.hidden = true; box.replaceChildren(); return; }
+  const contact = h.support_contact ? `請聯絡：${h.support_contact}` : "請聯絡維護人員。";
+  const lines = critical.length ? critical.map((c) => c.message_zh) : ["系統發生嚴重問題。"];
+  put(box, lines.map((t) => el("p", {}, t)), el("p", {}, contact));
+  box.hidden = false;
+}
+
+function watchHealth() {
+  loadHealth();
+  if (!healthTimer) healthTimer = setInterval(loadHealth, HEALTH_EVERY_MS);
+}
+
+const LIGHTS = { ok: "✓ 正常", warn: "! 注意", critical: "✕ 嚴重" };
+
+// The admin page's 系統狀態: every check with a light and its words, then what /api/status says.
+function systemSection() {
+  const body = el("div", {}, el("p", { class: "lead" }, "讀取中…"));
+  const card = el("section", { class: "card", id: "system-status" }, el("h2", {}, "系統狀態"), body);
+  Promise.all([api("/api/health"), api("/api/status")]).then(([h, s]) => {
+    const rows = h.checks.map((c) => el("li", { class: c.level },
+      el("span", { class: "light" }, LIGHTS[c.level] || c.level), el("span", {}, c.message_zh),
+      c.value ? el("span", { class: "val" }, Object.entries(c.value).map(([k, v]) => `${k}: ${v}`).join("，")) : null));
+    const info = [
+      `模型：${engineName(s.engine)}`,
+      `位址：${s.bind}${s.bind_loopback ? "（只有本機）" : ""}`,
+      `登入：${s.login_required ? "需要" : "不需要"}；加密連線：${s.tls ? "是" : "否"}`,
+      s.llm ? `模型伺服器：${s.llm.url}（${s.llm.model}）` : null,
+      s.asr ? `轉寫伺服器：${s.asr.url}（${s.asr.model}）` : `轉寫：在 Haven 內執行（${s.asr_backend}）`,
+      `已拒絕的非本機連線：${s.refused_connections} 次`,
+    ].filter(Boolean);
+    put(body, el("ul", { class: "health-list" }, rows), el("h3", {}, "目前設定"),
+      el("ul", { class: "health-list" }, info.map((t) => el("li", {}, t))), el("p", { class: "lead" }, s.note));
+  }).catch((err) => put(body, el("p", { class: "problem" }, err.message)));
+  return card;
+}
 
 // ---------- status & client list ----------
 
@@ -3193,9 +3247,11 @@ function signedIn() {
 }
 
 start();
+watchHealth(); // also on the sign-in page: the banner is for whoever is looking
 
 function boot() {
 loadStatus();
+watchHealth();
 loadClients().then((clients) => {
   // ?session=C001-S04 opens a session directly (handy for demos and screenshots).
   const params = new URLSearchParams(location.search);
