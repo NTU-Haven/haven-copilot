@@ -34,7 +34,7 @@ ROUTES: dict[str, tuple[str, ...]] = {
         "/media/audio/:ticket",
     ),
     "POST": (
-        "/api/login", "/api/logout", "/api/clients", "/api/upload", "/api/recordings",
+        "/api/unlock", "/api/login", "/api/logout", "/api/clients", "/api/upload", "/api/recordings",
         "/api/recordings/:id/chunk", "/api/recordings/:id/finish", "/api/recordings/:id/cancel",
         "/api/sessions/:id/open", "/api/sessions/:id/process", "/api/sessions/:id/verify",
         "/api/sessions/:id/keep-speaker-guessed", "/api/sessions/:id/title", "/api/sessions/:id/restore",

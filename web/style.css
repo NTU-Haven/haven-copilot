@@ -465,6 +465,9 @@ dialog .field, dialog .check { margin: var(--space-2) 0; font-size: var(--fs-ui)
 .login-card { width: min(380px, 100%); display: grid; gap: var(--space-3); }
 .login-card h1 { margin: 0; }
 .login-note { margin: 0; color: var(--muted); font-size: var(--fs-ui); }
+.login-card[hidden] { display: none; }
+.locked-card p { margin: 0; }
+.locked-card .contact { font-weight: 600; }
 body.signed-out .layout { display: none; }
 .record-form { display: grid; gap: var(--space-2); padding-bottom: var(--space-4); margin-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
 .upload h4 { margin: var(--space-2) 0 var(--space-1); font-size: var(--fs-ui); }
@@ -473,7 +476,7 @@ body.signed-out .layout { display: none; }
 .record-time { font-variant-numeric: tabular-nums; font-weight: 600; }
 .record-time.live::before { content: "● "; color: var(--error); }
 .conflict { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
-.account[hidden], .login[hidden], .record-controls [hidden] { display: none; }
+.account[hidden], .login[hidden], #locked[hidden], .record-controls [hidden] { display: none; }
 body.signed-out .status { visibility: hidden; }
 
 /* ---------- admin page (2026-11-18) ---------- */

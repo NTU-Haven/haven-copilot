@@ -126,6 +126,7 @@ async function api(path, opts = {}) {
   if (res.status === 401 && data.login && !path.startsWith("/api/login")) {
     showLogin("閒置太久或已在別處登出，請重新登入。");
   }
+  if (res.status === 503 && data.error === "locked") showLocked();
   if (!res.ok) {
     // The server sends a Chinese message for the therapist; the English one stays in the console.
     const e = new Error(data.message_zh || HTTP_MESSAGES[res.status] || `操作沒有完成（代碼 ${res.status}）。`);
@@ -493,6 +494,70 @@ async function loadHealth() {
 function watchHealth() {
   loadHealth();
   if (!healthTimer) healthTimer = setInterval(loadHealth, HEALTH_EVERY_MS);
+}
+
+// ---------- locked mode (ticket 06) ----------
+// After a restart with encryption on and nobody to type the passphrase, the server answers every
+// API but /api/health with 503 "locked". Laptops get an explanation; the main PC itself (h.local)
+// also gets the passphrase box. The page checks health every 5 s and reloads once it is unlocked.
+let lockedShown = false;
+
+async function showLocked(h) {
+  if (lockedShown) return;
+  if (!h) {
+    try { h = await api("/api/health"); } catch (err) { return; }
+    if (!h.locked) return;
+  }
+  lockedShown = true;
+  document.body.classList.add("signed-out");
+  document.getElementById("login").hidden = true;
+  document.getElementById("account").hidden = true;
+  document.getElementById("main").replaceChildren();
+  document.getElementById("client-list").replaceChildren();
+  const contact = h.support_contact || "維護人員";
+  const card = h.local ? lockedForm(contact) : el("div", { class: "card login-card locked-card" },
+    el("h1", { id: "locked-title" }, "系統尚未解鎖"),
+    el("p", {}, "主機剛啟動（例如停電後重新開機），需要先輸入通行碼，個案資料才讀得到。"),
+    el("p", {}, "這一步只能在診所主機本身操作，這台裝置不能解鎖。請到放 Haven 的那台電腦開啟這個網頁，輸入通行碼。"),
+    el("p", { class: "contact" }, `沒有通行碼或不知道怎麼做：請聯絡 ${contact}。`),
+    el("button", { type: "button", onclick: () => location.reload() }, "重新檢查"));
+  const box = document.getElementById("locked");
+  put(box, card);
+  box.hidden = false;
+  const field = box.querySelector("input");
+  if (field) field.focus();
+  setInterval(async () => {
+    try { if (!(await api("/api/health")).locked) location.reload(); } catch (err) { /* keep waiting */ }
+  }, 5000);
+}
+
+function lockedForm(contact) {
+  const input = el("input", { type: "password", name: "passphrase", autocomplete: "off", required: "", maxlength: "256" });
+  const err = el("p", { class: "problem", id: "unlock-error", role: "alert" });
+  const submit = el("button", { type: "submit", class: "primary" }, "解鎖");
+  const form = el("form", { class: "card login-card locked-card", id: "unlock-form" },
+    el("h1", { id: "locked-title" }, "系統尚未解鎖"),
+    el("p", {}, "主機剛啟動（例如停電後重新開機），請輸入通行碼，個案資料才讀得到。"),
+    el("label", { class: "field" }, el("span", {}, "通行碼"), input),
+    err,
+    submit,
+    el("p", { class: "login-note" }, `忘記通行碼：請聯絡 ${contact}。連續輸入錯誤 5 次，會暫停 5 分鐘。`));
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    err.textContent = "";
+    await busy(submit, "解鎖中", async () => {
+      try {
+        await post("/api/unlock", { passphrase: input.value });
+        input.value = "";
+        location.reload();
+      } catch (error) {
+        err.textContent = error.message;
+        input.value = "";
+        input.focus();
+      }
+    });
+  });
+  return form;
 }
 
 const LIGHTS = { ok: "✓ 正常", warn: "! 注意", critical: "✕ 嚴重" };
@@ -3213,6 +3278,10 @@ async function cancelRecording(form) {
 // ---------- start ----------
 
 async function start() {
+  try {
+    const h = await api("/api/health");
+    if (h.locked) { showLocked(h); return; }
+  } catch (err) { /* /api/me below reports a lost connection */ }
   try {
     me = await api("/api/me");
   } catch (err) {
