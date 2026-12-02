@@ -506,13 +506,13 @@ class Handler(BaseHTTPRequestHandler):
         if not accounts.required():
             raise Refused("there are no accounts on this machine", "這台電腦沒有設定帳號，不需要登入。")
         try:
-            token, user = accounts.sign_in(username, password, self.client_address[0], trusted=self._from_this_machine())
+            token, user = accounts.sign_in(username, password, self.client_address[0], by_address=trust.address_is_meaningful(self.client_address[0], self.headers))
         except accounts.AccountError as e:
             name = username.strip().lower()
             store.audit("sign_in_failed", name if accounts.USERNAME.match(name) else "(invalid name)")
             return self._error(HTTPStatus.UNAUTHORIZED, "sign-in refused", str(e))
         accounts.CURRENT.set(user)
-        store.audit("sign_in", "via proxy" if trust.has_proxy_headers(self.headers) else f"from {self.client_address[0]}")
+        store.audit("sign_in", f"from {self.client_address[0]}" if trust.address_is_meaningful(self.client_address[0], self.headers) else "via proxy")
         return self._json({"user": user, "idle_minutes": accounts.IDLE_SECONDS // 60}, cookie=self._cookie(token, None))
 
     def _logout(self):

@@ -47,6 +47,22 @@ class LockoutTest(AccountCase, unittest.TestCase):
         self.fail("wang", 5)
         self.assertEqual(self.req("/api/login", {"username": "lin", "password": PASSWORD})[0], 401)
 
+    def test_lan_address_is_still_locked_by_address_across_usernames(self):
+        from haven import accounts
+        for name in ("wang", "lin", "boss", "x1", "x2"):
+            with self.assertRaises(accounts.AccountError):
+                accounts.sign_in(name, "wrong-password", "192.168.1.30")
+        with self.assertRaises(accounts.AccountError) as e:
+            accounts.sign_in("lin", PASSWORD, "192.168.1.30")
+        self.assertIn("太多次", str(e.exception))
+        accounts.sign_in("lin", PASSWORD, "192.168.1.31")  # another device is fine
+
+    def test_flag_off_without_header_is_via_proxy(self):
+        with mock.patch.dict("os.environ", {"HAVEN_TRUST_LOOPBACK": "0"}):
+            self.req("/api/login", {"username": "wang", "password": PASSWORD})
+        row = next(a for a in store.recent_audit(5) if a["action"] == "sign_in")
+        self.assertIn("via proxy", row["detail"])
+
     def test_proxy_sign_in_is_noted_in_the_audit(self):
         self.req("/api/login", {"username": "wang", "password": PASSWORD}, headers={"X-Forwarded-For": "203.0.113.9"})
         row = next(a for a in store.recent_audit(5) if a["action"] == "sign_in")

@@ -154,13 +154,13 @@ def _locked(key: str, now: float) -> bool:
     return len(recent) >= MAX_FAILURES and now - recent[-1] < LOCKOUT
 
 
-def sign_in(username: str, password: str, address: str, trusted: bool = True) -> tuple[str, dict]:
+def sign_in(username: str, password: str, address: str, by_address: bool = True) -> tuple[str, dict]:
     """A new session token for a correct name and password. Raises AccountError
     with a message for the therapist otherwise; it never says which of the two was wrong."""
     username = (username or "").strip().lower()
     now = time.time()
     with _LOCK:
-        keys = ("u:" + username, "a:" + address) if trusted else ("u:" + username,)  # behind a proxy every address is the proxy's
+        keys = ("u:" + username, "a:" + address) if by_address else ("u:" + username,)  # behind a proxy every address is the proxy's
         if any(_locked(k, now) for k in keys):
             raise AccountError(f"登入失敗太多次，請 {LOCKOUT // 60} 分鐘後再試。")
     user = get_user(username) if USERNAME.match(username) else None
