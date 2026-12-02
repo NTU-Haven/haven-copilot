@@ -381,6 +381,7 @@ Install `data/tls/cert.pem` (never `key.pem`) on each device as a trusted certif
 | `HAVEN_HOSTNAMES` | – | The addresses or names the laptops use for the main PC, comma-separated (`192.168.1.20,haven.local`). Requests with any other `Host` header are refused (DNS rebinding) |
 | `HAVEN_TLS_CERT` / `HAVEN_TLS_KEY` | – | Certificate and key for HTTPS (`scripts/make_cert.py`). Browsers allow the microphone only over HTTPS or on `localhost` |
 | `HAVEN_ADMIN_FROM_NETWORK` | off | `1` lets an admin manage accounts and assignments from another device, not only on the main PC |
+| `HAVEN_TRUST_LOOPBACK` | on | `0` never trusts a connection as "this machine" (use behind a same-host proxy; also automatic when proxy headers are present): admin endpoints refuse and the sign-in lockout counts per account only |
 | `HAVEN_IDLE_MINUTES` | `15` | A signed-in page with no activity is signed out after this long and reloaded, so nothing stays on an unattended screen. Not while recording |
 | `HAVEN_DATA_DIR` | `data/` in the repository | Where transcripts, the client file and the database are kept. For real use, point it outside the repository |
 | `HAVEN_LLM_TIMEOUT` | `180` | Seconds to wait for the note model |
