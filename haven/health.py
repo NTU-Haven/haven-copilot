@@ -15,7 +15,10 @@ because walking the chain is costly). ``GET /api/health`` serves these.
 
 from __future__ import annotations
 
+import json
 import shutil
+import subprocess
+import sys
 import threading
 import time
 from datetime import datetime, timedelta
@@ -34,6 +37,13 @@ _LOCK = threading.RLock()
 # Seams for tests: the clock the cache runs on, and where the disk figures come from.
 clock = time.monotonic
 disk_usage = shutil.disk_usage
+platform = sys.platform  # seam: tests pretend to be Linux or Windows
+
+
+def run_cmd(args: list[str]) -> tuple[int, str]:
+    """Runs a system command (seam for tests); (return code, stdout). Raises OSError if it is not installed."""
+    p = subprocess.run(args, capture_output=True, text=True, timeout=10, check=False)
+    return p.returncode, p.stdout
 
 
 def result(level: str, message_zh: str, value=None) -> dict:
@@ -180,3 +190,58 @@ def audio_cleanup_failed():
     if n:
         return result("warn", f"有 {n} 份原始錄音刪不掉（已超過 1 小時），請聯絡維護人員檢查主機上的檔案。", {"stuck": n})
     return result("ok", "原始錄音的清除正常。", {"stuck": 0})
+
+
+# ---------- host checks (clinic security ticket 03) ----------
+
+def _lan_mode() -> bool:
+    return config.HOST not in ("127.0.0.1", "localhost", "::1")
+
+
+@check("firewall")
+def firewall():
+    if not _lan_mode():
+        return None  # loopback only: nothing on the network can reach Haven
+    try:
+        code, out = run_cmd(["systemctl", "is-active", "nftables"])
+        active = code == 0 and out.strip() == "active"
+    except (OSError, subprocess.SubprocessError):
+        active = False
+    status = None
+    try:
+        status = json.loads(config.FIREWALL_STATUS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    if not active or not isinstance(status, dict):
+        return result("critical", "主機的防火牆沒有開啟，診所網路上的其他裝置可能連得到這台電腦。請立刻聯絡維護人員。",
+                      {"nftables_active": active, "status_file": isinstance(status, dict)})
+    return result("ok", "防火牆已開啟。", {"nftables_active": True, "applied_at": status.get("applied_at"),
+                                          "ruleset_sha256": status.get("ruleset_sha256")})
+
+
+def firewall_warning() -> str:
+    """Text for the start-up log when the firewall check is critical ('' otherwise)."""
+    answer = firewall()
+    if answer and answer["level"] == "critical":
+        return ("Haven: WARNING: the firewall is not active (nftables not running or "
+                f"{config.FIREWALL_STATUS_FILE} missing). Haven starts, but run scripts/clinic_firewall.py.")
+    return ""
+
+
+@check("disk_encryption", ttl=3600.0)
+def disk_encryption():
+    if not platform.startswith("linux"):
+        return None
+    try:
+        code, src = run_cmd(["findmnt", "-n", "-o", "SOURCE", "--target", str(config.DATA_DIR)])
+        src = src.strip()
+        if code != 0 or not src.startswith("/dev/"):
+            return None
+        code, types = run_cmd(["lsblk", "-s", "-n", "-o", "TYPE", src])
+        if code != 0 or not types.strip():
+            return None
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if "crypt" in types.split():
+        return result("ok", "資料所在的硬碟已加密。", {"encrypted": True})
+    return result("warn", "資料所在的硬碟沒有加密，主機若被帶走，錄音和紀錄可能被讀取。請聯絡維護人員設定磁碟加密。", {"encrypted": False})

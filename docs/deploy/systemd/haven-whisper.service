@@ -1,0 +1,19 @@
+# /etc/systemd/system/haven-whisper.service  (template: the speech-to-text server, loopback only)
+[Unit]
+Description=Haven speech-to-text server (Whisper)
+After=network.target
+
+[Service]
+User=haven
+Group=haven
+WorkingDirectory=/opt/haven
+EnvironmentFile=/etc/haven/whisper.env
+# Edit for the clinic's OpenAI-compatible Whisper server; keep it on 127.0.0.1.
+ExecStart=/opt/haven/venv-whisper/bin/python -m ${HAVEN_WHISPER_MODULE} --host 127.0.0.1 --port 8001
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

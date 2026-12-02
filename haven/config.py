@@ -80,3 +80,7 @@ ENABLED_TEMPLATES = tuple(t.strip() for t in os.environ.get("HAVEN_TEMPLATES", "
 # Read at call time (config.AUDIO_TTL_HOURS), so tests can change them.
 AUDIO_TTL_HOURS = float(os.environ.get("HAVEN_AUDIO_TTL_HOURS", "72"))
 AUDIO_DELETE_ON_CONFIRM = os.environ.get("HAVEN_AUDIO_DELETE_ON_CONFIRM", "1") != "0"
+
+# Clinic firewall (scripts/clinic_firewall.py writes this file when it applies the rules; the
+# firewall health check reads it as the `haven` user).
+FIREWALL_STATUS_FILE = Path(os.environ.get("HAVEN_FIREWALL_STATUS", "/etc/haven/firewall-status.json"))
