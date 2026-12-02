@@ -483,7 +483,11 @@ async function loadHealth() {
     return; // a lost connection has its own message; the banner only reports what the server said
   }
   const h = healthData;
-  const critical = (h.checks || []).filter((c) => c.level === "critical");
+  renderChecks(h); // the admin page's list follows the same poll as the banner
+  // Signed out, only the overall level is shown, even if this answer came from a sign-in that
+  // was just ending (the page signs out on every open, racing this first request).
+  const signedOut = me.login_required && !me.user;
+  const critical = signedOut ? [] : (h.checks || []).filter((c) => c.level === "critical");
   if (h.level !== "critical") { box.hidden = true; box.replaceChildren(); return; }
   const contact = h.support_contact ? `請聯絡：${h.support_contact}` : "請聯絡維護人員。";
   const lines = critical.length ? critical.map((c) => c.message_zh) : ["系統發生嚴重問題。"];
@@ -562,14 +566,54 @@ function lockedForm(contact) {
 
 const LIGHTS = { ok: "✓ 正常", warn: "! 注意", critical: "✕ 嚴重" };
 
+// The numbers behind each check (admin only), in words a clinic can read. Every key a check in
+// haven/health.py can return has an entry (a test checks this); null means "nothing to show".
+const yesNo = (v) => (v ? "是" : "否");
+const VALUE_LABELS = {
+  free_pct: (v) => `剩餘 ${v}%`,
+  free_gb: (v) => `約 ${v} GB`,
+  reachable: (v) => (v === null ? "未使用" : v ? "連線正常" : "連不上"),
+  failed: (v) => `失敗 ${v} 件`,
+  rows: (v) => `稽核紀錄 ${v} 筆`,
+  first_bad_id: (v) => `第一筆異常：#${v}`,
+  stuck: (v) => `刪不掉的錄音 ${v} 份`,
+  nftables_active: (v) => `防火牆服務啟用：${yesNo(v)}`,
+  status_file: (v) => `規則紀錄檔：${v ? "有" : "沒有"}`,
+  applied_at: (v) => `規則套用時間：${v}`,
+  ruleset_sha256: (v) => `規則指紋：${String(v).slice(0, 12)}`,
+  encrypted: (v) => `磁碟加密：${yesNo(v)}`,
+  days_left: (v) => `剩 ${v} 天`,
+  expires: (v) => `到期日 ${v}`,
+  hours: (v) => `距上次成功備份 ${v} 小時`,
+  drive: (v) => `備份硬碟 ${v}`,
+  last_failure_code: (v) => `最近一次失敗：${v === "no_drive" ? "沒有插上備份硬碟" : v}`,
+  days: (v) => `距上次還原驗證 ${v} 天`,
+};
+function valueText(value) {
+  return Object.entries(value || {})
+    .filter(([, v]) => v !== null && v !== undefined)
+    .map(([k, v]) => (VALUE_LABELS[k] ? VALUE_LABELS[k](v) : null))
+    .filter(Boolean).join("，");
+}
+
+// Fills the admin page's check list, when it is on screen, from one /api/health answer.
+function renderChecks(h) {
+  const list = document.getElementById("system-checks");
+  if (!list || !h || !h.checks) return;
+  put(list, h.checks.map((c) => {
+    const val = valueText(c.value);
+    return el("li", { class: c.level },
+      el("span", { class: "light" }, LIGHTS[c.level] || c.level), el("span", {}, c.message_zh),
+      val ? el("span", { class: "val" }, val) : null);
+  }));
+}
+
 // The admin page's 系統狀態: every check with a light and its words, then what /api/status says.
 function systemSection() {
   const body = el("div", {}, el("p", { class: "lead" }, "讀取中…"));
   const card = el("section", { class: "card", id: "system-status" }, el("h2", {}, "系統狀態"), body);
   Promise.all([api("/api/health"), api("/api/status")]).then(([h, s]) => {
-    const rows = h.checks.map((c) => el("li", { class: c.level },
-      el("span", { class: "light" }, LIGHTS[c.level] || c.level), el("span", {}, c.message_zh),
-      c.value ? el("span", { class: "val" }, Object.entries(c.value).map(([k, v]) => `${k}: ${v}`).join("，")) : null));
+    const checks = el("ul", { class: "health-list", id: "system-checks" });
     const info = [
       `模型：${engineName(s.engine)}`,
       `位址：${s.bind}${s.bind_loopback ? "（只有本機）" : ""}`,
@@ -578,8 +622,10 @@ function systemSection() {
       s.asr ? `轉寫伺服器：${s.asr.url}（${s.asr.model}）` : `轉寫：在 Haven 內執行（${s.asr_backend}）`,
       `已拒絕的非本機連線：${s.refused_connections} 次`,
     ].filter(Boolean);
-    put(body, el("ul", { class: "health-list" }, rows), el("h3", {}, "目前設定"),
-      el("ul", { class: "health-list" }, info.map((t) => el("li", {}, t))), el("p", { class: "lead" }, s.note));
+    put(body, checks, el("h3", {}, "目前設定"),
+      el("ul", { class: "health-list" }, info.map((t) => el("li", {}, t))),
+      el("p", { class: "lead" }, "位址是此刻查詢的結果。拒絕次數是 Haven 自己的端點檢查從啟動到現在擋下的連線，不是封包紀錄；模型伺服器本身連到哪裡，Haven 看不到。"));
+    renderChecks(h);
   }).catch((err) => put(body, el("p", { class: "problem" }, err.message)));
   return card;
 }
@@ -3295,6 +3341,7 @@ async function start() {
     try { await post("/api/logout", {}); } catch (err) { /* the sign-in screen follows anyway */ }
     me = Object.assign({}, me, { user: null });
   }
+  watchHealth(); // only now: the sign-out above has finished, so the banner asks as who is really here
   if (me.login_required && !me.user) {
     const idle = new URLSearchParams(location.search).get("idle") === "1";
     showLogin(idle ? `閒置超過 ${me.idle_minutes} 分鐘，已自動登出，畫面上的資料已清除。` : null);
@@ -3315,8 +3362,7 @@ function signedIn() {
   boot();
 }
 
-start();
-watchHealth(); // also on the sign-in page: the banner is for whoever is looking
+start(); // starts the health banner too, also on the sign-in page: it is for whoever is looking
 
 function boot() {
 loadStatus();

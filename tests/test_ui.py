@@ -576,6 +576,34 @@ class DemoWalkthroughTest(ServerCase, unittest.TestCase):
         self.assertNotIn("innerHTML", JS[JS.index("health banner (ticket 02)"):JS.index("status & client list")])
         self.assertNotIn("style=", HTML[HTML.index("health-banner") - 40:HTML.index("health-banner") + 120])
 
+    def test_status_list_follows_the_poll(self):
+        # The admin list is redrawn from each banner poll, so the two never disagree.
+        load = JS[JS.index("async function loadHealth"):JS.index("function watchHealth")]
+        self.assertIn("renderChecks(h)", load)
+        self.assertIn('id: "system-checks"', JS)
+        self.assertIn('getElementById("system-checks")', JS)
+
+    def test_signed_out_banner_never_lists_details(self):
+        # The page signs out on every open; a health answer from just before that must not list checks.
+        load = JS[JS.index("async function loadHealth"):JS.index("function watchHealth")]
+        self.assertIn("me.login_required && !me.user", load)
+        start = JS[JS.index("async function start()"):JS.index("function signedIn()")]
+        self.assertLess(start.index('post("/api/logout"'), start.index("watchHealth()"))
+        tail = JS[JS.index("function signedIn()"):JS.index("function boot()")]
+        self.assertNotIn("watchHealth()", tail)  # not started in parallel with start()
+
+    def test_status_page_values_are_in_chinese(self):
+        import re
+        source = (REPO / "haven" / "health.py").read_text(encoding="utf-8")
+        keys = {k for d in re.findall(r"\{(\"[a-z_]+\":[^{}]*)\}", source) for k in re.findall(r'"([a-z_]+)":', d)}
+        keys -= {"level", "message_zh", "value", "locked", "support_contact", "id"}
+        labels = JS[JS.index("const VALUE_LABELS"):JS.index("function valueText")]
+        for key in sorted(keys):
+            self.assertRegex(labels, rf"\b{key}: ", key)
+        section = JS[JS.index("function systemSection"):JS.index("status & client list")]
+        self.assertNotIn("s.note", section)
+        self.assertNotIn("`${k}: ${v}`", JS)
+
 
 class ResetBackupNameTest(unittest.TestCase):
     """Ticket 16: two resets in the same second (even the same microsecond) keep both backups."""
