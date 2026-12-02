@@ -23,6 +23,9 @@ os.environ["HAVEN_TEMPLATES"] = "PIE,QUAL,SOAP,DAP,SAFE_SOAP"
 from haven import config, server  # noqa: E402
 config.DEFAULT_TEMPLATE = "SOAP"  # in case haven.config was imported before this module
 config.ENABLED_TEMPLATES = ("PIE", "QUAL", "SOAP", "DAP", "SAFE_SOAP")
+# The suite posts far more than a clinic does from one address: rate limits are off unless a
+# test (test_ratelimit.py) sets them.
+config.POST_PER_MINUTE = config.UPLOAD_PER_MINUTE = 0
 from haven.orchestrator import Orchestrator  # noqa: E402
 
 REPO_DATA = Path(__file__).resolve().parent.parent / "data"
@@ -87,7 +90,7 @@ class ServerCase:
         cls.saved_port, cls.saved_orch = config.PORT, server.ORCH
         config.PORT = free_port()
         server.ORCH = Orchestrator(llm=cls.llm, use_llm=False)
-        cls.httpd = ThreadingHTTPServer(("127.0.0.1", config.PORT), server.Handler)
+        cls.httpd = server.HavenHTTPServer(("127.0.0.1", config.PORT), server.Handler)
         threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
         cls.base = f"http://127.0.0.1:{config.PORT}"
 
