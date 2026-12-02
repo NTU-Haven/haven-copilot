@@ -1670,6 +1670,9 @@ def serve() -> None:
     if warning:
         print(warning, file=sys.stderr)
         sys.exit(2)
+    fw_warning = health.firewall_warning()
+    if fw_warning:
+        print(fw_warning, file=sys.stderr)
     ORCH = Orchestrator()
     audio_store.start_sweeper()  # removes expired audio now and every 10 minutes
     httpd = ThreadingHTTPServer((config.HOST, config.PORT), Handler)

@@ -1,0 +1,20 @@
+# /etc/systemd/system/haven.service  (template: edit paths and /etc/haven/haven.env for the clinic)
+[Unit]
+Description=Haven note assistant
+After=network.target haven-vllm.service haven-whisper.service
+Wants=haven-vllm.service haven-whisper.service
+
+[Service]
+User=haven
+Group=haven
+WorkingDirectory=/opt/haven
+EnvironmentFile=/etc/haven/haven.env
+ExecStart=/opt/haven/venv/bin/python -m haven
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
