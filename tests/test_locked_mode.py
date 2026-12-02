@@ -118,6 +118,24 @@ class LockedServerTest(ServerCase, unittest.TestCase):
         status, body = self.call("/api/clients", {"name": "x"})
         self.assertEqual((status, body["error"]), (503, "locked"))
 
+    def test_locked_with_encrypted_accounts(self):
+        # The clinic set-up: accounts exist and users.json is encrypted. While locked it cannot
+        # be read, yet Haven must still start, answer /api/health and know sign-in is required.
+        from haven import accounts
+        crypto.unlock(PASSPHRASE)
+        accounts.set_user("wang", "王心理師", "a-long-password-1")
+        crypto.lock()
+        try:
+            self.assertTrue(accounts.users_file().exists())
+            self.assertTrue(accounts.required())
+            status, body = self.call("/api/health")
+            self.assertEqual(status, 200)
+            self.assertIs(body["locked"], True)
+            self.assertNotIn("checks", body)  # nobody is signed in
+            self.assertEqual(self.call("/api/clients")[1]["error"], "locked")
+        finally:
+            accounts.users_file().unlink()
+
     def test_media_is_locked_too(self):
         status, body = self.call("/media/audio/anything", headers={})
         self.assertEqual((status, body["error"]), (503, "locked"))

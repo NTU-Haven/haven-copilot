@@ -71,8 +71,13 @@ def _save_users(users: list[dict]) -> None:
 
 
 def required() -> bool:
-    """Is sign-in needed? Yes once any account exists."""
-    return bool(load_users())
+    """Is sign-in needed? Yes once any account exists. While Haven is locked (ticket 06) an
+    encrypted users.json cannot be read, but its existence already means accounts exist."""
+    from . import crypto  # late: crypto is not needed to read a plain users.json
+    try:
+        return bool(load_users())
+    except crypto.LockedError:
+        return True
 
 
 def get_user(username: str) -> dict | None:

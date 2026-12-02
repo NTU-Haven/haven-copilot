@@ -1839,7 +1839,8 @@ def serve() -> None:
         httpd.socket = tls_context().wrap_socket(httpd.socket, server_side=True, do_handshake_on_connect=False)
         scheme = "https"
     if accounts.required():
-        print(f"Haven: sign-in required ({len(accounts.load_users())} account(s)); idle sign-out after {accounts.IDLE_SECONDS // 60} minutes")
+        count = "" if unlock.is_locked() else f" ({len(accounts.load_users())} account(s))"  # unreadable until unlocked
+        print(f"Haven: sign-in required{count}; idle sign-out after {accounts.IDLE_SECONDS // 60} minutes")
     shown = config.HOSTNAMES[0] if config.HOSTNAMES and config.HOST not in LOOPBACK else config.HOST
     print(f"Haven running at {scheme}://{shown}:{config.PORT}  (engine: {ORCH.engine})")
     try:
