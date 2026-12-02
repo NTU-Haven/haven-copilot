@@ -37,7 +37,7 @@ import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import config, files, store
+from . import accesslog, config, files, store
 
 # The kinds of audio Haven accepts, by file suffix (the server only lets these through).
 MIME = {".wav": "audio/wav", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".flac": "audio/flac",
@@ -254,6 +254,7 @@ def sweep(clock: datetime | None = None) -> dict:
     ``clock`` is the time to judge by (tests pass their own)."""
     t = clock or now()
     done = {"expired": 0, "retried": 0, "failed": 0}
+    accesslog.purge(t.date())  # the access log files older than 30 days go with the same run
     with _LOCK:
         with store.connect() as c:
             rows = [_row(r) for r in c.execute(f"{_SELECT} WHERE status IN ('processing', 'available', 'failed', 'cleanup_failed')")]
