@@ -21,7 +21,7 @@
 # (HAVEN_CONVERT_CMD, scripts/ffmpeg-in-container.sh): vLLM itself refused an .m4a on 2026-11-28.
 #
 # Settings (environment): HAVEN_HOSTNAMES (default 192.168.2.2:8888), HAVEN_ASR_REFINE (default 1),
-# HAVEN_PORT (default 8765). Accounts: create them first with scripts/add_user.py.
+# HAVEN_PORT (default 8765). HAVEN_TRUST_LOOPBACK is set to 0 below (see the note there). Accounts: create them first with scripts/add_user.py.
 set -u
 cd "$(dirname "$0")/.."
 

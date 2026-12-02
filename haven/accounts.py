@@ -154,20 +154,21 @@ def _locked(key: str, now: float) -> bool:
     return len(recent) >= MAX_FAILURES and now - recent[-1] < LOCKOUT
 
 
-def sign_in(username: str, password: str, address: str) -> tuple[str, dict]:
+def sign_in(username: str, password: str, address: str, trusted: bool = True) -> tuple[str, dict]:
     """A new session token for a correct name and password. Raises AccountError
     with a message for the therapist otherwise; it never says which of the two was wrong."""
     username = (username or "").strip().lower()
     now = time.time()
     with _LOCK:
-        if _locked("u:" + username, now) or _locked("a:" + address, now):
+        keys = ("u:" + username, "a:" + address) if trusted else ("u:" + username,)  # behind a proxy every address is the proxy's
+        if any(_locked(k, now) for k in keys):
             raise AccountError(f"登入失敗太多次，請 {LOCKOUT // 60} 分鐘後再試。")
     user = get_user(username) if USERNAME.match(username) else None
     rec = user or _DUMMY
     ok = hmac.compare_digest(_hash(password or "", bytes.fromhex(rec["salt"]), rec["n"], rec["r"], rec["p"]), bytes.fromhex(rec["hash"]))
     with _LOCK:
         if not (ok and user):
-            for key in ("u:" + username, "a:" + address):
+            for key in keys:
                 _FAILURES.setdefault(key, []).append(now)
             raise AccountError("帳號或密碼不正確。")
         _FAILURES.pop("u:" + username, None)

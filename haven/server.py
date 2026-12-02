@@ -24,6 +24,7 @@ from urllib.parse import parse_qs, urlparse
 from . import accounts
 from . import audio as audio_store
 from . import playback
+from . import trust
 from . import attestation, audio_convert, bulk_keep, client_create, config, crypto, draft_save, export, files, human_fields, jobs, llm, recap, regenerate, session_title, signing, store, templates, transcript_edit
 from .agents.verifier import VERIFIER_VERSION, Verifier
 from .models import to_dict
@@ -505,13 +506,13 @@ class Handler(BaseHTTPRequestHandler):
         if not accounts.required():
             raise Refused("there are no accounts on this machine", "這台電腦沒有設定帳號，不需要登入。")
         try:
-            token, user = accounts.sign_in(username, password, self.client_address[0])
+            token, user = accounts.sign_in(username, password, self.client_address[0], trusted=self._from_this_machine())
         except accounts.AccountError as e:
             name = username.strip().lower()
             store.audit("sign_in_failed", name if accounts.USERNAME.match(name) else "(invalid name)")
             return self._error(HTTPStatus.UNAUTHORIZED, "sign-in refused", str(e))
         accounts.CURRENT.set(user)
-        store.audit("sign_in", f"from {self.client_address[0]}")
+        store.audit("sign_in", "via proxy" if trust.has_proxy_headers(self.headers) else f"from {self.client_address[0]}")
         return self._json({"user": user, "idle_minutes": accounts.IDLE_SECONDS // 60}, cookie=self._cookie(token, None))
 
     def _logout(self):
@@ -1130,11 +1131,7 @@ class Handler(BaseHTTPRequestHandler):
         return user
 
     def _from_this_machine(self) -> bool:
-        try:
-            ip = ipaddress.ip_address(self.client_address[0].split("%")[0])
-        except ValueError:
-            return False
-        return (getattr(ip, "ipv4_mapped", None) or ip).is_loopback
+        return trust.trusted_loopback(self.client_address[0], self.headers)
 
     def _admin_post(self, rest: list[str]):
         admin = self._admin()
