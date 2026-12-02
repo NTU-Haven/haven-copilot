@@ -1651,5 +1651,39 @@ class LegacyDraftConvertTest(ServerCase, unittest.TestCase):
         self.assertEqual(r["note"]["template"], "PIE")
 
 
+
+class LockedScreenTest(ServerCase, unittest.TestCase):
+    """Ticket 06: the page a laptop sees while Haven is locked (an explanation), and the one on
+    the main PC itself (a passphrase box). Both are built by showLocked() from /api/health."""
+
+    def setUp(self):
+        from haven import unlock
+        unlock.reset()
+        unlock.enter_locked()
+        self.addCleanup(unlock.reset)
+
+    def test_the_page_loads_and_health_tells_it_what_to_show(self):
+        import urllib.request
+        with urllib.request.urlopen(self.base + "/") as r:
+            self.assertIn('id="locked"', r.read().decode())
+        _, here = self.call("/api/health")
+        _, laptop = self.call("/api/health", headers=dict(__import__("helpers").H, **{"X-Forwarded-For": "192.168.1.30"}))
+        self.assertEqual((here["locked"], here["local"]), (True, True))   # main PC: passphrase box
+        self.assertEqual((laptop["locked"], laptop["local"]), (True, False))  # laptop: explanation only
+
+    def test_source_of_the_two_screens(self):
+        block = JS[JS.index("locked mode (ticket 06)"):JS.index("const LIGHTS")]
+        self.assertIn("系統尚未解鎖", block)
+        self.assertIn("這台裝置不能解鎖", block)          # the laptop's explanation
+        self.assertIn("h.local ? lockedForm", block)       # the box only on the main PC
+        self.assertIn('post("/api/unlock"', block)
+        self.assertIn("h.support_contact", block)
+        self.assertNotIn("innerHTML", block)
+        self.assertIn('data.error === "locked"', JS)       # any API answer 503 locked brings the screen up
+        self.assertIn("if (h.locked)", JS[JS.index("async function start()"):])
+        self.assertNotIn("style=", HTML[HTML.index('id="locked"') - 40:HTML.index('id="locked"') + 120])
+        self.assertIn("#locked[hidden]", CSS)
+
+
 if __name__ == "__main__":
     unittest.main()

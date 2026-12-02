@@ -25,7 +25,7 @@ from . import accesslog, accounts
 from . import audio as audio_store
 from . import playback
 from . import health
-from . import trust
+from . import trust, unlock
 from . import attestation, audio_convert, bulk_keep, client_create, config, crypto, draft_save, export, files, human_fields, jobs, llm, recap, regenerate, session_title, signing, store, templates, transcript_edit
 from .agents.verifier import VERIFIER_VERSION, Verifier
 from .models import to_dict
@@ -536,7 +536,33 @@ class Handler(BaseHTTPRequestHandler):
         user = _user()
         signed_in = user is not None or not accounts.required()
         admin = not accounts.required() or (user is not None and user["role"] == "admin")
-        return self._json(health.view(health.run(), signed_in=signed_in, admin=admin))
+        # "local": the page may offer the passphrase box only on the main PC itself (ticket 06).
+        locked = unlock.is_locked()
+        out = health.view(health.run(), signed_in=signed_in, admin=admin, locked=locked)
+        if locked:
+            out["local"] = trust.trusted_loopback(self.client_address[0], self.headers)
+        return self._json(out)
+
+    def _locked(self):
+        who = config.SUPPORT_CONTACT or "維護人員"
+        return self._error(HTTPStatus.SERVICE_UNAVAILABLE, "locked", f"系統尚未解鎖，請聯絡{who}在主機上解鎖")
+
+    def _unlock(self):
+        if not unlock.is_locked():
+            return self._error(HTTPStatus.NOT_FOUND, "unknown endpoint")
+        if not trust.trusted_loopback(self.client_address[0], self.headers):
+            store.audit("unlock_refused", "not from this machine")
+            return self._error(HTTPStatus.NOT_FOUND, "unknown endpoint")
+        passphrase = self._payload().get("passphrase")
+        if not isinstance(passphrase, str) or not 0 < len(passphrase) <= 256:
+            raise BadRequest("passphrase is required")
+        try:
+            ok = unlock.attempt(passphrase, _start_keyed)
+        except unlock.Throttled:
+            return self._error(HTTPStatus.TOO_MANY_REQUESTS, "too many attempts", "錯誤次數太多，請 5 分鐘後再試。")
+        if not ok:
+            return self._error(HTTPStatus.UNAUTHORIZED, "wrong passphrase", "通行碼不正確，請再試一次。")
+        return self._json({"unlocked": True})
 
     def _login(self):
         p = self._payload()
@@ -645,6 +671,8 @@ class Handler(BaseHTTPRequestHandler):
         parts = [p for p in url.path.split("/") if p]
         query = parse_qs(url.query)
         if parts[:2] == ["media", "audio"] and len(parts) == 3:
+            if unlock.is_locked():
+                return self._locked()
             return self._media(parts[2])  # no X-Haven: an <audio> element cannot send it; the ticket is the credential
         if parts[:1] != ["api"]:
             return self._static(url.path)
@@ -653,10 +681,12 @@ class Handler(BaseHTTPRequestHandler):
         # able to do that.
         if self.headers.get(CSRF_HEADER) != "1":
             return self._error(HTTPStatus.FORBIDDEN, f"missing {CSRF_HEADER} header")
+        if parts == ["api", "health"]:
+            return self._health()  # anonymous too: the sign-in page shows the banner; works while locked
+        if unlock.is_locked():
+            return self._locked()
         if parts == ["api", "me"]:
             return self._me()
-        if parts == ["api", "health"]:
-            return self._health()  # anonymous too: the sign-in page shows the banner
         if not self._signed_in_or_401(parts):
             return
         # GET only reads. Drafting a note, re-checking one and asking the model are POSTs.
@@ -735,6 +765,10 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         parts = [p for p in url.path.split("/") if p]
         query = parse_qs(url.query)
+        if parts == ["api", "unlock"]:
+            return self._unlock()
+        if unlock.is_locked():
+            return self._locked()
         if parts == ["api", "login"]:
             return self._login()
         if parts == ["api", "logout"]:
@@ -1660,6 +1694,9 @@ def lan_problems(host: str) -> list[str]:
     if not config.HOSTNAMES:
         problems.append("HAVEN_HOSTNAMES is not set: list the names or addresses the devices use for this machine, "
                         "for example 192.168.1.20,haven.local")
+    if not crypto.enabled():
+        problems.append("HAVEN_ENCRYPT is not 1: on the clinic network transcripts and notes must be encrypted at rest. "
+                        "Set HAVEN_ENCRYPT=1 (pip install cryptography); after a restart Haven starts locked and is unlocked on this PC")
     return problems
 
 
@@ -1677,27 +1714,45 @@ def tls_context() -> ssl.SSLContext:
     return ctx
 
 
-def serve() -> None:
-    global ORCH
-    os.umask(0o077)  # whatever Haven creates is for this account only
-    files.secure_data_dir()
-    line = crypto.start()
-    if line:
-        print(line)
+def _start_keyless() -> None:
+    """Start-up steps that need no key: they run first, also while locked."""
     leftover = files.clear_temp()
     orphans = audio_store.clean_orphans()
     if orphans:
         print(f"Haven: removed {orphans} file(s) in data/audio that no record names")
+    if leftover:
+        print(f"Haven: removed {leftover} recording(s) left in {files.temp_dir()} by an earlier run that did not finish")
+
+
+def _start_keyed() -> None:
+    """Start-up steps that need the key (or the data it opens): job recovery, the audit chain
+    walk and the audio sweeper. Run once, by ``serve()`` when unlocked or by the unlock endpoint."""
     stopped = jobs.startup()
     if stopped:
         print(f"Haven: {stopped} background job(s) were cut off by the last shutdown; they are marked interrupted and can be retried")
-    if leftover:
-        print(f"Haven: removed {leftover} recording(s) left in {files.temp_dir()} by an earlier run that did not finish")
     chain = store.verify_audit()
     health.seed("audit_chain", health.audit_result(chain))  # not walked again for 6 hours
     if not chain["ok"]:
         print(f"Haven: WARNING: the audit log does not verify (first bad row id {chain['first_bad_id']}). "
               "A row was changed, inserted or removed outside Haven. Run scripts/verify_audit.py.", file=sys.stderr)
+    audio_store.start_sweeper()  # removes expired audio now and every 10 minutes
+
+
+def serve() -> None:
+    global ORCH
+    os.umask(0o077)  # whatever Haven creates is for this account only
+    files.secure_data_dir()
+    start_locked = crypto.should_start_locked()  # encryption on, no passphrase, no tty (systemd after a power cut)
+    if start_locked:
+        unlock.enter_locked()
+        print("Haven: locked. Open it on this PC and type the passphrase to unlock.")
+    else:
+        line = crypto.start()
+        if line:
+            print(line)
+    _start_keyless()
+    if not start_locked:
+        _start_keyed()
     template_problems = templates.config_problems()
     if template_problems:
         print("Haven will not start:\n" + "\n".join(f"  - {p}" for p in template_problems), file=sys.stderr)
@@ -1710,7 +1765,6 @@ def serve() -> None:
     if fw_warning:
         print(fw_warning, file=sys.stderr)
     ORCH = Orchestrator()
-    audio_store.start_sweeper()  # removes expired audio now and every 10 minutes
     httpd = ThreadingHTTPServer((config.HOST, config.PORT), Handler)
     scheme = "http"
     if config.TLS_CERT and config.TLS_KEY:

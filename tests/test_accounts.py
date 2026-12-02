@@ -300,7 +300,7 @@ class NetworkTest(unittest.TestCase):
         with IsolatedData():
             accounts.set_user("wang", "王心理師", PASSWORD)
             with mock.patch.object(config, "TLS_CERT", "c.pem"), mock.patch.object(config, "TLS_KEY", "k.pem"), \
-                    mock.patch.object(config, "HOSTNAMES", ["192.168.1.20"]):
+                    mock.patch.object(config, "HOSTNAMES", ["192.168.1.20"]), mock.patch.dict(os.environ, {"HAVEN_ENCRYPT": "1"}):
                 self.assertEqual(server.lan_problems("0.0.0.0"), [])
                 self.assertIn("192.168.1.20", server._allowed_hosts())
 

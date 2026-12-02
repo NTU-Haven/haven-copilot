@@ -23,6 +23,7 @@ import hmac
 import json
 import os
 import secrets
+import sys
 
 from . import config
 
@@ -91,6 +92,27 @@ def unlock(passphrase: str) -> bool:
             raise WrongPassphrase("wrong passphrase") from None
         raise
     return new
+
+
+def should_start_locked() -> bool:
+    """True when encryption is on but nobody can type the passphrase now: no HAVEN_PASSPHRASE
+    and no tty (systemd after a power cut). Haven then starts locked (haven/unlock.py) instead
+    of asking. A first start has no key yet; choosing a new passphrase needs a terminal."""
+    if not enabled() or unlocked() or os.environ.get("HAVEN_PASSPHRASE") is not None:
+        return False
+    try:
+        if sys.stdin is not None and sys.stdin.isatty():
+            return False
+    except (OSError, ValueError):
+        pass
+    try:
+        _aead_class()
+    except RuntimeError as e:
+        raise SystemExit(f"Haven: {e}") from None
+    if not _key_file().exists():
+        raise SystemExit("Haven: HAVEN_ENCRYPT=1 but there is no key yet. Start Haven once in a terminal "
+                         "to choose the passphrase (typed twice); afterwards it can start locked and be unlocked on this PC.")
+    return True
 
 
 def start(prompt=None) -> str:
