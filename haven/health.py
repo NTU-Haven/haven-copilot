@@ -303,3 +303,19 @@ def backup_age():
     if hours > 2 * 24:
         return result("warn", f"已經超過 2 天沒有備份成功，請檢查備份硬碟是否插好。{hint}", value)
     return result("ok", "備份正常。", value)
+
+
+@check("restore_verify_age")
+def restore_verify_age():
+    """Warn when the backup has not been proven restorable in 90 days (or ever, once a backup exists)."""
+    from . import backup
+
+    if not backup.needs_backup() or not backup.read_status().get("last_success_at"):
+        return None
+    days = backup.verify_age_days()
+    if days is None:
+        return result("warn", "備份還沒有做過還原驗證，請聯絡維護人員用復原單驗證一次，確認備份真的打得開。", {"days": None})
+    value = {"days": round(days, 1)}
+    if days > backup.VERIFY_WARN_DAYS:
+        return result("warn", f"已經超過 {backup.VERIFY_WARN_DAYS} 天沒有做還原驗證，請聯絡維護人員驗證備份。", value)
+    return result("ok", "備份近期驗證過。", value)

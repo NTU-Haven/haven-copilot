@@ -156,13 +156,21 @@ def _audit(c, action: str, detail: str) -> None:
               (ts, action, detail, prev, _row_hash(prev, ts, action, detail)))
 
 
-def verify_audit() -> dict:
+def verify_audit(db_file=None) -> dict:
     """Walks the chain. ``ok`` is False at the first row whose content no longer
     matches its hash, or whose link to the row before it is broken (a row was
     changed, inserted or deleted). ``head`` is the last hash: keep a copy
-    outside this machine to detect a rebuilt chain or rows cut off the end."""
-    with connect() as c:
-        rows = c.execute("SELECT id, ts, action, detail, prev_hash, hash FROM audit_log ORDER BY id").fetchall()
+    outside this machine to detect a rebuilt chain or rows cut off the end.
+    With ``db_file`` the chain of that file is checked (read-only; used on a restored copy)."""
+    if db_file is None:
+        with connect() as c:
+            rows = c.execute("SELECT id, ts, action, detail, prev_hash, hash FROM audit_log ORDER BY id").fetchall()
+    else:
+        conn = sqlite3.connect(f"file:{db_file}?mode=ro", uri=True, timeout=30)
+        try:
+            rows = conn.execute("SELECT id, ts, action, detail, prev_hash, hash FROM audit_log ORDER BY id").fetchall()
+        finally:
+            conn.close()
     prev, last_id = GENESIS, 0
     for row_id, ts, action, detail, prev_hash, stored in rows:
         if prev_hash != prev or stored != _row_hash(prev, ts, action, detail) or (last_id and row_id != last_id + 1):
