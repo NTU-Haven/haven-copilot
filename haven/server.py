@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import accounts
+from . import accesslog, accounts
 from . import audio as audio_store
 from . import playback
 from . import health
@@ -410,12 +410,45 @@ def _signed_records(client: dict) -> dict:
             "sessions": sessions}
 
 
+class _CountingWriter:
+    """Wraps the socket's write side to count the bytes of an answer (headers included)."""
+
+    def __init__(self, raw):
+        self._raw, self.count = raw, 0
+
+    def write(self, data):
+        self.count += len(data)
+        return self._raw.write(data)
+
+    def __getattr__(self, name):
+        return getattr(self._raw, name)
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "Haven/0.1"
     timeout = CONNECTION_TIMEOUT
 
     def log_message(self, fmt, *args):  # keep transcripts out of console logs
         pass
+
+    def setup(self):
+        super().setup()
+        self.wfile = _CountingWriter(self.wfile)
+
+    def send_response(self, code, message=None):
+        self._status = int(code)
+        super().send_response(code, message)
+
+    def _logged(self, run) -> None:
+        """Runs a request and writes its access-log line (route template only) when it ends."""
+        self._status, self.wfile.count = 0, 0
+        started = time.monotonic()
+        try:
+            run()
+        finally:
+            if self._status:
+                accesslog.record(self.command, self.path, self._status, started, time.monotonic(),
+                                 self.client_address[0], self.wfile.count)
 
     def end_headers(self):
         for name, value in SECURITY_HEADERS.items():
@@ -594,6 +627,12 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
+        self._logged(self._do_get)
+
+    def do_POST(self):
+        self._logged(self._do_post)
+
+    def _do_get(self):
         if not self._begin():
             return
         try:
@@ -680,7 +719,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(store.verify_audit())
         return self._error(HTTPStatus.NOT_FOUND, "unknown endpoint")
 
-    def do_POST(self):
+    def _do_post(self):
         if not self._begin():
             return
         try:

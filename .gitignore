@@ -15,6 +15,7 @@ data/*.db-*
 data/*.tmp
 data/**/*.tmp
 data/tmp/
+data/logs/
 # Accounts (password hashes), the encryption key file and the HTTPS certificate and key.
 data/users.json
 data/key.json
