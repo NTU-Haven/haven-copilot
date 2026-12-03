@@ -39,7 +39,8 @@ WEAK = 0.25
 # a rule changes, so a verdict from older rules is never reused.
 # 2026.11-9: each verdict also says how it was reached (check, rule, mismatch; Design A ticket 07).
 # 2026.12-1: a PIE3 sentence whose role (P, I, E) and cited speaker disagree is held as speaker_mismatch.
-VERIFIER_VERSION = "2026.12-1"
+# 2026.12-2: ticket 03 settles the P/I/E speaker check (reminder only, skipped for a recap); older v3 drafts are re-checked on open.
+VERIFIER_VERSION = "2026.12-2"
 ROLE_SPEAKER = {"P": "client", "E": "client", "I": "therapist"}
 ROLE_MISMATCH_REASON = "說話者對不上：P、E 應引用個案的話，I 應引用心理師的話；請確認這句歸在對的位置"
 MEASURE_MISMATCH = "量表句與系統依量表資料產生的內容不符。量表句不可修改：請還原，或改寫成引用逐字稿的句子"
