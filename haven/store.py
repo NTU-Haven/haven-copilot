@@ -61,6 +61,14 @@ CREATE TABLE IF NOT EXISTS audio_assets (
 CREATE INDEX IF NOT EXISTS audio_by_session ON audio_assets (session_id);
 -- A session's display name (haven/session_title.py), sealed like the drafts.
 CREATE TABLE IF NOT EXISTS session_titles (session_id TEXT PRIMARY KEY, title TEXT NOT NULL, updated_at TEXT NOT NULL);
+-- Questionnaires (haven/assessments.py). One current row (superseded = 0) per session and instrument; older
+-- revisions stay. data is JSON, sealed with HAVEN_ENCRYPT=1. instrument: BSRS5 | CLINICIAN6 (ticket 06).
+CREATE TABLE IF NOT EXISTS assessments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, client_id TEXT NOT NULL, session_id TEXT NOT NULL, instrument TEXT NOT NULL,
+    revision INTEGER NOT NULL, data TEXT NOT NULL, created_by TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,
+    superseded INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS assessments_by_session ON assessments (session_id, instrument, superseded);
+CREATE INDEX IF NOT EXISTS assessments_by_client ON assessments (client_id, instrument, superseded);
 """
 # Columns added to signed_notes after the first release; older databases get them on first use.
 _SIGNED_COLUMNS = ("transcript_sha256", "note_sha256", "verifier_version")
@@ -177,6 +185,9 @@ def verify_audit(db_file=None) -> dict:
             return {"ok": False, "rows": len(rows), "first_bad_id": row_id, "head": None}
         prev, last_id = stored, row_id
     return {"ok": True, "rows": len(rows), "first_bad_id": None, "head": prev if rows else None}
+
+
+audit_in = _audit  # an audit row inside the caller's transaction (haven/assessments.py)
 
 
 def audit(action: str, detail: str) -> None:
