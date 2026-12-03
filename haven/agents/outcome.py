@@ -108,12 +108,24 @@ def assess(measure: str, history: list[dict]) -> dict:
     }
 
 
+def client_scores(client: dict) -> dict:
+    """{"BSRS5": [{session, date, score, suicide_item}, ...]} from the ``assessments`` table
+    (ticket 07). clients.json ``scores`` is no longer read. PHQ-9 and GAD-7 have no entry form,
+    so only BSRS-5 appears; their code below stays for tests and a later form."""
+    from .. import dashboard  # late: dashboard -> assessments -> this module
+    history = dashboard.bsrs5_history(client["id"])
+    return {"BSRS5": history} if history else {}
+
+
 class OutcomeAgent:
     def note_sentences(self, client: dict, session_no: int) -> list[str]:
         """Score lines for the note's objective section, taken from the questionnaires
         completed for this session, so the writer never has to restate numbers."""
+        return self.note_sentences_from(client_scores(client), session_no)
+
+    def note_sentences_from(self, scores: dict, session_no: int) -> list[str]:
         out = []
-        for measure, history in client.get("scores", {}).items():
+        for measure, history in scores.items():
             if measure not in MEASURES:
                 continue
             now = next((h for h in history if h.get("session") == session_no), None)
@@ -130,11 +142,14 @@ class OutcomeAgent:
         return out
 
     def run(self, client: dict) -> dict:
-        results = [assess(m, h) for m, h in client.get("scores", {}).items() if m in MEASURES and h]
+        return self.run_scores(client_scores(client))
+
+    def run_scores(self, scores: dict) -> dict:
+        results = [assess(m, h) for m, h in scores.items() if m in MEASURES and h]
         alerts = [dict(r, review=REVIEW_PROMPT) for r in results if r["status"] in ("deteriorated", "not_on_track")]
         # Single-item suicide questions are shown whatever the total score, from a
         # score of 1 on both questionnaires. They are reminders to ask, not a trend.
-        phq = client.get("scores", {}).get("PHQ9", [])
+        phq = scores.get("PHQ9", [])
         if phq and phq[-1].get("item9", 0) >= 1:
             alerts.append({
                 "measure": "PHQ9",
@@ -143,7 +158,7 @@ class OutcomeAgent:
                 "label": LABELS["item_alert"],
                 "message": f"最近一次得 {phq[-1]['item9']} 分（≥1），請於會談中詢問",
             })
-        bsrs = client.get("scores", {}).get("BSRS5", [])
+        bsrs = scores.get("BSRS5", [])
         item = bsrs[-1].get("suicide_item", 0) if bsrs else 0
         if item >= 1:
             alerts.append({

@@ -14,6 +14,7 @@ from pathlib import Path
 os.environ["HAVEN_LLM"] = "demo"
 
 from haven import config  # noqa: E402
+from helpers import IsolatedData, seed_bsrs5  # noqa: E402
 
 config.DB_FILE = Path(tempfile.mkdtemp()) / "test.db"
 
@@ -58,19 +59,25 @@ class ClinicalTest(unittest.TestCase):
     def test_recovery_and_phq9_item9(self):
         self.assertEqual(assess("PHQ9", [{"score": 14}, {"score": 6}])["status"], "recovered")
         self.assertEqual(assess("PHQ9", [{"score": 25}, {"score": 18}])["status"], "improved")
-        alerts = OutcomeAgent().run(get_client("C001"))["alerts"]
+        legacy = {"PHQ9": [{"session": 3, "score": 15, "item9": 0}, {"session": 4, "score": 18, "item9": 1}]}
+        alerts = OutcomeAgent().run_scores(legacy)["alerts"]  # PHQ-9 has no entry form; the code stays
         self.assertTrue(any("第 9 題" in a["name"] for a in alerts))
         self.assertTrue(all(a.get("review") for a in alerts if a["status"] == "not_on_track"))
 
     def test_scores_fill_the_objective_section(self):
-        r = Orchestrator(use_llm=False).process_session("C001-S04")
+        with IsolatedData() as data:
+            seed_bsrs5(data, "C001")  # the BSRS-5 now comes from the assessments table
+            r = Orchestrator(use_llm=False).process_session("C001-S04")
         objective = r["note"]["sections"]["O"]
-        self.assertTrue(any("PHQ-9 18 分" in s["text"] and s["source"] == "measure" for s in objective))
+        self.assertTrue(any("BSRS-5 13 分" in s["text"] and s["source"] == "measure" for s in objective))
         self.assertTrue(all(s["status"] == "supported" for s in objective if s["source"] == "measure"))
+        self.assertFalse(any("PHQ-9" in s["text"] for s in objective))
 
     def test_measure_sentence_needs_no_transcript_evidence(self):
-        line = "PHQ-9 18 分（中重度），初次 14 分，第 9 題 1 分。"
-        self.assertIn(line, Orchestrator(use_llm=False).measure_sentences(get_client("C001"), 4))
+        line = "BSRS-5 13 分（中度），初次 9 分，自殺想法題 2 分。"
+        with IsolatedData() as data:
+            seed_bsrs5(data, "C001")
+            self.assertIn(line, Orchestrator(use_llm=False).measure_sentences(get_client("C001"), 4))
         note = Note("SOAP", {"O": [NoteSentence(line, [], source="measure")]}, "test")
         Verifier().run(note, load_transcript("C001-S04"), [line])
         self.assertEqual(note.sections["O"][0].status, "supported")

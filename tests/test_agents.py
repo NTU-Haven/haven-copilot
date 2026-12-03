@@ -136,9 +136,13 @@ class OutcomeTest(unittest.TestCase):
         self.assertEqual(r["status"], "not_on_track")
 
     def test_bsrs_suicide_item_alert(self):
-        alerts = OutcomeAgent().run(get_client("C001"))["alerts"]
-        self.assertTrue(any("第 6 題" in a["name"] for a in alerts))
-        self.assertEqual(OutcomeAgent().run(get_client("C002"))["alerts"], [])
+        from helpers import IsolatedData, seed_bsrs5
+        with IsolatedData() as data:
+            seed_bsrs5(data, "C001")
+            seed_bsrs5(data, "C002")
+            alerts = OutcomeAgent().run(get_client("C001"))["alerts"]
+            self.assertTrue(any("第 6 題" in a["name"] for a in alerts))
+            self.assertEqual(OutcomeAgent().run(get_client("C002"))["alerts"], [])
 
 
 class PrivacyTest(unittest.TestCase):

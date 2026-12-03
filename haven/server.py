@@ -27,7 +27,7 @@ from . import playback
 from . import health
 from . import trust, unlock
 from . import metrics, ratelimit
-from . import assessments, attestation, audio_convert, bulk_keep, client_create, config, crypto, draft_save, export, files, human_fields, jobs, llm, recap, regenerate, session_title, signing, store, templates, transcript_edit
+from . import assessments, attestation, audio_convert, bulk_keep, client_create, config, crypto, dashboard, draft_save, export, files, human_fields, jobs, llm, recap, regenerate, session_title, signing, store, templates, transcript_edit
 from .agents.verifier import VERIFIER_VERSION, Verifier
 from .models import to_dict
 from .orchestrator import Orchestrator, get_client, load_clients
@@ -769,6 +769,10 @@ class Handler(BaseHTTPRequestHandler):
                 out["audio"] = audio_store.statuses(client.get("sessions", []))
             out["timings_ms"] = timings.public()  # debug only; never written to the audit log
             return self._json(out)
+        if len(parts) == 4 and parts[1] == "clients" and parts[3] == "dashboard":
+            client = _my_client(parts[2])
+            store.audit("read_dashboard", client["id"])
+            return self._json(dashboard.build(client))
         if len(parts) == 4 and parts[1] == "sessions" and parts[3] == "export":
             sid = _session_id(parts[2])
             _my_session(sid)

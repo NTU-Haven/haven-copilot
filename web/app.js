@@ -1267,6 +1267,7 @@ async function openClient(id) {
     });
   });
   main.replaceChildren(frag);
+  decorateClientDashboard(id); // 量表趨勢 (web/dashboard.js)
   main.querySelector(".client-name").focus({ preventScroll: true });
 }
 

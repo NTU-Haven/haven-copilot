@@ -62,6 +62,12 @@ class ForgedSignTest(ServerCase, unittest.TestCase):
 class MeasureLineTest(ServerCase, unittest.TestCase):
     """ENG-3, SEC-2, ENG-I2: score lines come from the questionnaire data only."""
 
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        from helpers import seed_bsrs5
+        seed_bsrs5(cls.data, "C001")  # the score line comes from the assessments table
+
     def setUp(self):
         # /verify saves the working draft; each test starts from the AI's own draft.
         self.call("/api/sessions/C001-S04/open", {})
@@ -75,14 +81,14 @@ class MeasureLineTest(ServerCase, unittest.TestCase):
 
     def test_edited_score_line_fails_verify_and_cannot_be_signed(self):
         r, note = self.draft("C001-S04")
-        real = next(s for s in note["sections"]["O"] if s["source"] == "measure" and "PHQ-9 18 分" in s["text"])
+        real = next(s for s in note["sections"]["O"] if s["source"] == "measure" and "BSRS-5 13 分" in s["text"])
         edited = copy.deepcopy(note)
         for s in edited["sections"]["O"]:
             if s["text"] == real["text"]:
-                s.update(text="PHQ-9 3 分（極輕微），第 9 題 0 分，否認自殺意念。", status="unchecked")
+                s.update(text="BSRS-5 3 分（正常），自殺想法題 0 分，否認自殺意念。", status="unchecked")
         status, v = self.call("/api/sessions/C001-S04/verify", edited)
         self.assertEqual(status, 200)
-        changed = next(s for s in v["note"]["sections"]["O"] if "PHQ-9 3 分" in s["text"])
+        changed = next(s for s in v["note"]["sections"]["O"] if "BSRS-5 3 分" in s["text"])
         self.assertEqual(changed["status"], "unsupported")
         self.assertIn("量表", changed["reason"])
         self.assertFalse(v["verification"]["ready_to_sign"])
