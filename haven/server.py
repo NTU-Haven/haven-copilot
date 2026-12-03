@@ -27,6 +27,7 @@ from . import playback
 from . import health
 from . import trust, unlock
 from . import metrics, ratelimit
+from . import research
 from . import assessments, attestation, audio_convert, bulk_keep, client_create, config, crypto, draft_save, export, files, human_fields, jobs, llm, recap, regenerate, session_title, signing, store, templates, transcript_edit
 from .agents.verifier import VERIFIER_VERSION, Verifier
 from .models import to_dict
@@ -775,6 +776,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._export(sid, query)
         if parts == ["api", "assessments", "instruments"]:
             return self._json(assessments.definitions())
+        if parts == ["api", "research", "export.csv"]:
+            return self._research_csv()
         if len(parts) == 4 and parts[1] == "sessions" and parts[3] == "assessments":
             sid = _session_id(parts[2])
             _my_session(sid)
@@ -1207,6 +1210,20 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Disposition", f'attachment; filename="{built.filename}"')
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Export-Id", built.export["export_id"])
+        self.end_headers()
+        self.wfile.write(built.body)
+
+    def _research_csv(self):
+        """Ticket 11: de-identified questionnaires. Only this machine or an admin; anyone else gets the 404 of an unknown path."""
+        user = _user()
+        if not (self._from_this_machine() or (user is not None and user["role"] == "admin")):
+            raise HttpError(HTTPStatus.NOT_FOUND, "unknown endpoint")
+        built = research.build(user["display_name"] if user else "")
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", built.content_type)
+        self.send_header("Content-Length", str(len(built.body)))
+        self.send_header("Content-Disposition", f'attachment; filename="{built.filename}"')
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(built.body)
 
