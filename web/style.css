@@ -747,3 +747,12 @@ input[type=checkbox], input[type=radio] { width: max(24px, 1.25rem); height: max
 .issue-card .issue-name { margin: 0 0 var(--space-1); font-size: var(--fs-section); font-weight: 700; }
 .pie-cell + .pie-cell { margin-top: var(--space-2); }
 .pie-cell .pie-title { margin: 0 0 var(--space-1); font-size: var(--fs-ui); font-weight: 700; color: var(--muted); }
+/* 量表（選填）: web/assessments.js */
+.assessments-card { margin-top: var(--space-4); padding: var(--space-3); }
+.assessment-tabs { display: flex; gap: var(--space-1); margin: var(--space-2) 0; }
+.assessment-tab[aria-selected="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.bsrs5-item { border: 1px solid var(--line); border-radius: var(--radius); margin: var(--space-2) 0; padding: var(--space-2); }
+.bsrs5-item.apart { border-style: dashed; }
+.bsrs5-level { display: inline-block; margin-right: var(--space-3); white-space: nowrap; }
+.bsrs5-result { font-weight: 700; }
+.bsrs5-result small { display: block; font-weight: 400; }

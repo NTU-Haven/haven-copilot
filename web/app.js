@@ -2768,6 +2768,7 @@ function renderSession(r, focusSeg) {
   decorateTranscript(r); // web/transcript_edit.js: line editing, confirmed speakers, review banner
   decorateAudio(r); // web/audio.js: original audio notice and delete button
   decoratePlayback(r); // web/playback.js: mini player and a play button per line
+  decorateAssessments(r); // web/assessments.js: 量表（選填） under the note
   renderRiskGate();
   renderNote();
   if (focusSeg) showSegments([focusSeg], null);

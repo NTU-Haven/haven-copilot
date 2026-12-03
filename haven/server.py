@@ -27,7 +27,7 @@ from . import playback
 from . import health
 from . import trust, unlock
 from . import metrics, ratelimit
-from . import attestation, audio_convert, bulk_keep, client_create, config, crypto, draft_save, export, files, human_fields, jobs, llm, recap, regenerate, session_title, signing, store, templates, transcript_edit
+from . import assessments, attestation, audio_convert, bulk_keep, client_create, config, crypto, draft_save, export, files, human_fields, jobs, llm, recap, regenerate, session_title, signing, store, templates, transcript_edit
 from .agents.verifier import VERIFIER_VERSION, Verifier
 from .models import to_dict
 from .orchestrator import Orchestrator, get_client, load_clients
@@ -656,6 +656,11 @@ class Handler(BaseHTTPRequestHandler):
             self._error(HTTPStatus.BAD_REQUEST, str(e), "這個紀錄模板目前沒有開放，請改用預設模板。")
         except templates.UnknownTemplate as e:
             self._error(HTTPStatus.BAD_REQUEST, str(e), "沒有這個紀錄模板，請重新選擇模板。")
+        except assessments.BadAssessment as e:
+            self._error(HTTPStatus.BAD_REQUEST, str(e), e.zh)
+        except assessments.Conflict as e:
+            self._error(HTTPStatus.CONFLICT, str(e), "這份量表在你打開之後已在別的畫面修改並存檔。為了不覆蓋對方的修改，這次沒有存檔。請重新載入這次會談再修改。",
+                        conflict=True, revision=e.revision)
         except (BadRequest, signing.BadNote, transcript_edit.BadEdit) as e:
             self._error(HTTPStatus.BAD_REQUEST, str(e), getattr(e, "zh", None) or "送出的資料格式不正確。")
         except transcript_edit.EditRefused as e:
@@ -768,6 +773,14 @@ class Handler(BaseHTTPRequestHandler):
             sid = _session_id(parts[2])
             _my_session(sid)
             return self._export(sid, query)
+        if parts == ["api", "assessments", "instruments"]:
+            return self._json(assessments.definitions())
+        if len(parts) == 4 and parts[1] == "sessions" and parts[3] == "assessments":
+            sid = _session_id(parts[2])
+            _my_session(sid)
+            _transcript(sid)
+            store.audit("read_assessments", sid)
+            return self._json(assessments.current(sid))
         if len(parts) == 4 and parts[1] == "sessions" and parts[3] == "versions":
             sid = _session_id(parts[2])
             _my_session(sid)
@@ -878,6 +891,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._sign(sid)
             if parts[3] == "addendum":
                 return self._addendum(sid)
+            if parts[3] == "assessments":
+                return self._save_assessment(sid)
         if len(parts) == 6 and parts[1] == "sessions" and parts[3] == "exports" and parts[5] == "archived":
             sid = _session_id(parts[2])
             _my_session(sid)
@@ -981,6 +996,17 @@ class Handler(BaseHTTPRequestHandler):
         return self._json({"note": result["note"], "verification": verification, "risk_uncovered": uncovered,
                            "draft_saved_at": result["draft_saved_at"], "revision": result["revision"],
                            "attestations": result["attestations"]})
+
+    def _save_assessment(self, sid):
+        """Adds a revision of a questionnaire (haven/assessments.py). Also after signing: a
+        questionnaire is not part of the signed note."""
+        payload = self._payload()
+        transcript = _transcript(sid)  # 404 for a session that does not exist
+        user = _user()
+        with _session_lock(sid):
+            record = assessments.save(transcript.client_id, sid, payload.get("instrument"), payload.get("data"),
+                                      payload.get("base_revision"), user["username"] if user else "")
+        return self._json({"assessment": record})
 
     def _rename(self, sid):
         """Names (or, with an empty title, un-names) a session; also a confirmed one (haven/session_title.py)."""
