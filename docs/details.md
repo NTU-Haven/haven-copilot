@@ -178,7 +178,7 @@ Then, in two parts. **Part A needs no model and no speech-to-text** (`HAVEN_LLM=
 5. **Edit a transcript line** in the drawer: the line is marked 「已修改」, the sentences that cite it become 「來源已修改，請重新核對」, and the page asks for **我已依目前逐字稿核對**; until it is pressed the server refuses to sign.
 6. Choosing another template regenerates the draft. The current draft is kept, read-only, under **更多 › 查核明細 › 先前版本** (up to 3).
 7. When nothing is left, the status line reads 「可以簽核」. The sign-off is at the end of the paper: type your name, tick the box and press **確認並簽核**. The server checks the whole note again. The signed paper is read-only: its margin keeps only the flagged sentences you kept, and below it are the signature record, **匯出純文字** and **匯出紀錄（Markdown）** (no transcript in the file), 「標記為已歸檔」 and the addendum box (補充紀錄).
-8. If the system is in dark mode, **〔投影用淺色〕** in the header switches Haven to the light screen for a projector; press it again to go back.
+8. The header button (**〔切換深色〕** / **〔切換淺色〕**) switches Haven between the light and the dark screen (light is clearer on a projector). Until you press it Haven follows the system; after that it keeps your choice in this browser.
 
 **Part B: a recording (needs speech-to-text; a real model needs the B70)**
 
