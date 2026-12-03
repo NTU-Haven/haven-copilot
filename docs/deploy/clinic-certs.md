@@ -7,7 +7,7 @@ Ticket 08. Goal: each therapist laptop trusts the clinic's CA **once**; after th
 ### Model
 
 - **CA**: created once per clinic, valid 10 years. The CA **private key lives only on the vendor's offline USB stick**. It is never written to the Haven machine (`data/` or anywhere else) and never copied to a laptop.
-- **Server certificate**: signed by the CA, valid 1 year, SAN = the server's fixed IP(s) + `haven.local`. The CA key is read from the USB only while signing and no copy is left behind. The server certificate and its key live in `data/tls/`.
+- **Server certificate**: signed by the CA, valid 1 year, SAN = the server's fixed IP(s) + `haven.local`, plus `localhost` and `127.0.0.1`, which `make_cert.py` always adds (the main PC opens Haven at https://localhost:8765 for unlock and the admin pages). The CA key is read from the USB only while signing and no copy is left behind. The server certificate and its key live in `data/tls/`.
 - **Laptops** install only the CA *certificate* (`ca.pem`, public).
 
 ### 1. Fixed IP via DHCP reservation

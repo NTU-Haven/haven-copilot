@@ -1836,6 +1836,35 @@ def tls_context() -> ssl.SSLContext:
     return ctx
 
 
+WILDCARD = ("0.0.0.0", "::", "")
+
+
+def needs_loopback_listener(host: str) -> bool:
+    """A LAN address such as 192.168.1.20 does not take connections to 127.0.0.1, and the main PC
+    reaching its own LAN address arrives from that address, not from loopback. Unlock, the admin
+    pages and /metrics trust only loopback, so on a LAN address Haven also listens on 127.0.0.1."""
+    return host not in LOOPBACK and host not in WILDCARD
+
+
+def make_servers(host: str, port: int) -> list[HavenHTTPServer]:
+    """The listening servers, first the one on ``host``; with TLS when a certificate is set. The
+    handshake runs in each connection's own thread (on its first read), so a slow or broken
+    client cannot hold up the others."""
+    addresses = [host] + (["127.0.0.1"] if needs_loopback_listener(host) else [])
+    servers = []
+    try:
+        for address in addresses:
+            s = HavenHTTPServer((address, port), Handler)
+            servers.append(s)
+            if config.TLS_CERT and config.TLS_KEY:
+                s.socket = tls_context().wrap_socket(s.socket, server_side=True, do_handshake_on_connect=False)
+    except OSError:
+        for s in servers:
+            s.server_close()
+        raise
+    return servers
+
+
 def _start_keyless() -> None:
     """Start-up steps that need no key: they run first, also while locked."""
     leftover = files.clear_temp()
@@ -1889,13 +1918,12 @@ def serve() -> None:
     if health.skipped():
         print(f"Haven: health checks left out by HAVEN_HEALTH_SKIP (test machine only): {', '.join(health.skipped())}")
     ORCH = Orchestrator()
-    httpd = HavenHTTPServer((config.HOST, config.PORT), Handler)
-    scheme = "http"
-    if config.TLS_CERT and config.TLS_KEY:
-        # The handshake runs in each connection's own thread (on its first read), so a
-        # slow or broken client cannot hold up the others.
-        httpd.socket = tls_context().wrap_socket(httpd.socket, server_side=True, do_handshake_on_connect=False)
-        scheme = "https"
+    httpd, *extra = make_servers(config.HOST, config.PORT)
+    scheme = "https" if config.TLS_CERT and config.TLS_KEY else "http"
+    for lo in extra:
+        threading.Thread(target=lo.serve_forever, daemon=True, name="haven-loopback").start()
+        print(f"Haven: also at {scheme}://localhost:{config.PORT} for this PC itself "
+              "(unlock after a restart, accounts, 系統狀態)")
     if accounts.required():
         count = "" if unlock.is_locked() else f" ({len(accounts.load_users())} account(s))"  # unreadable until unlocked
         print(f"Haven: sign-in required{count}; idle sign-out after {accounts.IDLE_SECONDS // 60} minutes")

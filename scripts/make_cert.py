@@ -16,7 +16,7 @@ Clinic mode (internal CA, see docs/deploy/clinic-certs.md):
 
 --create-ca makes a CA valid for 10 years; its key goes only to the path given (the
 vendor's offline USB), never into the data dir. --issue signs a server certificate valid
-for 1 year (SAN: the given IPs and names) into data/tls (or --out), reading the CA key from
+for 1 year (SAN: the given IPs and names, plus localhost and 127.0.0.1) into data/tls (or --out), reading the CA key from
 the given path only while signing; no copy is left. Install the CA certificate (ca.pem,
 never a key) once on each laptop. Never copy key.pem off the server.
 """
@@ -36,9 +36,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from haven import config  # noqa: E402
 
 
+# Always in the certificate: the main PC opens Haven at https://localhost:<port> for unlock,
+# accounts and 系統狀態 (Haven also listens on 127.0.0.1 when HAVEN_HOST is a LAN address).
+ALWAYS = ("localhost", "127.0.0.1")
+
+
 def _san(names: list[str]) -> str:
     alt = []
-    for name in names:
+    for name in [*names, *(n for n in ALWAYS if n not in names)]:
         try:
             ipaddress.ip_address(name)
             alt.append(f"IP:{name}")
