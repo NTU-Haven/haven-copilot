@@ -47,6 +47,7 @@ from add_user import assign  # noqa: E402  (scripts/ is on sys.path when this ru
 from haven import accounts, config, files, store  # noqa: E402
 from haven.agents.writer import FALLBACK_ENGINE  # noqa: E402
 from haven.orchestrator import Orchestrator, load_clients  # noqa: E402
+from haven.templates import OTHER_AGREEMENTS  # noqa: E402
 
 DEMO_ACCOUNTS = Path(__file__).resolve().parent / "demo_accounts.json"
 EXAMPLE_SESSION = "C001-S04"
@@ -150,9 +151,17 @@ def main() -> int:
             if session_id == EXAMPLE_SESSION and not args.no_example and result["engine"] in ("rule-based demo", FALLBACK_ENGINE):
                 # SOAP/DAP: the plan section; QUAL (the default): the interaction field, since its plan is human_only.
                 sections = result["note"]["sections"]
-                plan = sections.setdefault("P" if "P" in sections else "INTERACTION", [])
+                issues = result["note"].get("issues")
+                if issues and "ISSUES" in sections:
+                    # PIE3: the sentence is a therapist intervention (I) inside a real issue, never a new section.
+                    plan = sections["ISSUES"]
+                    target = next((n for n, i in enumerate(issues) if i.get("label") != OTHER_AGREEMENTS), len(issues) - 1)
+                    example = dict(EXAMPLE, pie="I", issue=target)
+                else:
+                    plan = sections.setdefault("P" if "P" in sections else "INTERACTION", [])
+                    example = dict(EXAMPLE)
                 if not any(s["text"] == EXAMPLE["text"] for s in plan):
-                    plan.append(dict(EXAMPLE))
+                    plan.append(example)
                     result["note"].setdefault("warnings", []).append(EXAMPLE_NOTICE)
                     result = orch.refresh(result)
                     store.audit("demo_example_planted", f"{session_id} P: one wrong sentence citing #19, for demonstration")

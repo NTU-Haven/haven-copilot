@@ -16,7 +16,7 @@ from pathlib import Path
 
 from helpers import IsolatedData, ServerCase
 
-from haven import config, store  # noqa: E402
+from haven import config, store, templates  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 CSS = (REPO / "web" / "style.css").read_text(encoding="utf-8")
@@ -520,6 +520,8 @@ class DemoWalkthroughTest(ServerCase, unittest.TestCase):
         self.assertTrue(any("示範用" in w for w in r["warnings"]))
         self.assertEqual(r["client_alias"], "小安（化名）")
         self.assertEqual(r["therapist"], "王心理師")
+        # ticket UX3-01: the planted sentence goes into a section of the template, never a made-up INTERACTION
+        self.assertLessEqual(set(r["note"]["sections"]), set(templates.get(r["note"]["template"]).keys))
 
     def test_4_fix_verify_sign(self):
         r, note = self.draft("C001-S04")
