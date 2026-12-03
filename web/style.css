@@ -777,7 +777,11 @@ input[type=checkbox], input[type=radio] { width: max(24px, 1.25rem); height: max
 .pie-cell + .pie-cell { margin-top: var(--space-2); }
 .pie-cell .pie-title { margin: 0 0 var(--space-1); font-size: var(--fs-ui); font-weight: 700; color: var(--muted); }
 /* 量表（選填）: web/assessments.js */
-.assessments-card { margin-top: var(--space-4); padding: var(--space-3); }
+.assessments-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding-bottom: var(--space-4); }
+.drawer.assessments .draft-sub { margin: 0 0 var(--space-1); }
+.status-right { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.scales-entry { font-weight: 600; }
+.scales-reminder { margin: var(--space-2) 0; }
 .assessment-tabs { display: flex; gap: var(--space-1); margin: var(--space-2) 0; }
 .assessment-tab[aria-selected="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .bsrs5-item { border: 1px solid var(--line); border-radius: var(--radius); margin: var(--space-2) 0; padding: var(--space-2); }

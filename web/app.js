@@ -850,6 +850,7 @@ function setPage(kind) {
     drawerOpen = false;
     drawerSid = null;
     drawerSpec = null;
+    drawerSpecs = {};
     document.body.classList.remove("drawer-open");
     pendingAt = null;
     renderStatusLine();
@@ -905,7 +906,7 @@ function renderPageHead(r) {
     caseTag(r),
     el("div", { class: "head-tools" },
       el("button", { type: "button", id: "transcript-btn", "data-drawer-kind": "transcript", "aria-controls": "drawer", "aria-expanded": String(drawerOpen),
-        onclick: (e) => (drawerOpen ? closeDrawer() : openDrawer(e.currentTarget)) }, "逐字稿"),
+        onclick: (e) => toggleDrawer("transcript", e.currentTarget) }, "逐字稿"),
       el("div", { class: "more" },
         el("button", { type: "button", id: "more-btn", "aria-expanded": "false", "aria-controls": "more-panel",
           onclick: () => moreOpen(document.getElementById("more-panel").hidden) }, "更多 ", el("span", { "aria-hidden": "true" }, "▾")),
@@ -951,6 +952,7 @@ let drawerOpen = false;
 let drawerSid = null;        // the session the drawer was open for (a redraw keeps it open)
 let drawerTrigger = null;    // what opened it: the focus goes back there on close
 let drawerSpec = null;       // the content it holds now (its kind says which trigger button is "expanded")
+let drawerSpecs = {};        // every content this page can put in the drawer, by kind (transcript, assessments)
 let drawerPinned = (() => { try { return sessionStorage.getItem("haven.drawerPinned") === "1"; } catch (err) { return false; } })();
 const PIN_WIDTH = matchMedia("(min-width: 1440px)");
 let drawerUses = 0;          // counts clicks that used the drawer (opened it, or a #number marked lines in it)
@@ -1046,8 +1048,22 @@ function togglePin() {
   setDrawer(true);
 }
 
+// Put the content of one kind in the drawer (it swaps at once, open or closed).
+function showDrawerKind(kind) {
+  const spec = drawerSpecs[kind];
+  if (spec && (!drawerSpec || drawerSpec.kind !== kind)) setDrawerContent(spec);
+}
+
+// A trigger of a kind: it closes the drawer when that kind is showing, else shows it and opens.
+function toggleDrawer(kind, trigger) {
+  if (drawerOpen && drawerSpec && drawerSpec.kind === kind) { closeDrawer(); return; }
+  showDrawerKind(kind);
+  openDrawer(trigger);
+}
+
 // A #number: open the drawer at those lines.
 function showSegments(ids, trigger) {
+  showDrawerKind("transcript");
   openDrawer(trigger, !!trigger);
   highlight(ids);
 }
@@ -1800,16 +1816,19 @@ function renderStatusLine() {
     : problem ? problem.text
       : edited ? "有修改，尚未存檔"
         : session.draft_saved_at ? `已存檔 ${session.draft_saved_at.slice(11, 16)}` : "";
-  const sig = `${left}|${action ? action.textContent : ""}|${save}|${problem ? problem.label : ""}`;
+  const scaleText = scaleEntryText(); // web/assessments.js: null until the questionnaires are known
+  const sig = `${left}|${action ? action.textContent : ""}|${save}|${problem ? problem.label : ""}|${scaleText || ""}`;
   if (bar.getAttribute("data-sig") === sig) return; // redrawn only when it changes: keeps focus on 下一處
-  const focused = document.activeElement && document.activeElement.id === "next-pending";
+  const focusedId = document.activeElement && ["next-pending", "scales-btn"].includes(document.activeElement.id) ? document.activeElement.id : null;
   bar.setAttribute("data-sig", sig);
   put(bar, el("span", { class: "status-left" }, el("span", { class: "status-text" }, left), action),
-    problem
-      ? el("span", { class: "save-state problem", role: "alert" }, el("span", {}, save),
-        el("button", { type: "button", id: "save-retry", onclick: problem.run }, problem.label))
-      : el("span", { class: "save-state" }, save));
-  if (focused) { const b = document.getElementById("next-pending"); if (b) b.focus({ preventScroll: true }); }
+    el("span", { class: "status-right" },
+      scaleEntry(), // web/assessments.js
+      problem
+        ? el("span", { class: "save-state problem", role: "alert" }, el("span", {}, save),
+          el("button", { type: "button", id: "save-retry", onclick: problem.run }, problem.label))
+        : el("span", { class: "save-state" }, save)));
+  if (focusedId) { const b = document.getElementById(focusedId); if (b) b.focus({ preventScroll: true }); }
 }
 
 function counts() {
@@ -2030,7 +2049,7 @@ function citationPeek(row, ids, btn) {
   if (open && open.getAttribute("data-ids") === ids.join(",")) { showSegments(ids, btn); return; }
   if (open) open.remove();
   row.querySelectorAll("button.ev").forEach((b) => b.setAttribute("aria-expanded", "false"));
-  if (drawerOpen) { drawerUses++; highlight(ids); } // a #number marks its lines in the open drawer: it stays
+  if (drawerOpen && drawerSpec && drawerSpec.kind === "transcript") { drawerUses++; highlight(ids); } // a #number marks its lines in the open drawer: it stays
   btn.setAttribute("aria-expanded", "true");
   row.querySelector(".margin").append(el("div", { class: "ev-peek", "data-ids": ids.join(","), role: "group", "aria-label": `引用的逐字稿 ${rangeLabel(ids)}` },
     quoteLines(ids),
@@ -2591,6 +2610,7 @@ function speakerNoteRow() {
 function openSpeakerConfirm(trigger) {
   const drawer = drawerEl();
   if (!drawer) return;
+  showDrawerKind("transcript");
   drawer.classList.add("confirm-mode");
   openDrawer(trigger, false);
   const pick = drawer.querySelector("select.who-pick");
@@ -2882,7 +2902,8 @@ function renderSession(r, focusSeg) {
   const riskSegs = new Set(r.risk ? r.risk.flags.map((f) => f.segment_id) : []); // no risk report with the clinical aids off
 
   const unconfirmed = locked ? [] : r.transcript.filter((s) => s.speaker_source === "model" || s.speaker_source === "none");
-  const transcript = buildDrawer({
+  const reopenScales = drawerOpen && drawerSid === r.session_id && !!drawerSpec && drawerSpec.kind === "assessments";
+  const transcriptSpec = {
     kind: "transcript", className: "transcript", focus: ".transcript-lines",
     title: ["逐字稿", r.input_mode === "recap" ? el("span", { class: "recap-tag" }, " 會後口述紀錄") : null],
     pinTitle: "釘住：逐字稿留在右側，紀錄往左移（視窗 1440 px 以上）",
@@ -2905,7 +2926,9 @@ function renderSession(r, focusSeg) {
         el("button", { type: "button", class: "primary", id: "speakers-btn", onclick: (e) => confirmSpeakers(e.currentTarget) }, "全部確認"),
         el("span", { class: "muted" }, `${unconfirmed.length} 段待確認`)) : null,
     ],
-  });
+  };
+  const transcript = buildDrawer(transcriptSpec);
+  drawerSpecs = { transcript: transcriptSpec };
 
   const notePanel = el("section", { class: `paper note-card${locked ? " locked" : ""}`, "aria-label": "會談紀錄" },
     el("div", { class: "draft-head" },
@@ -2949,7 +2972,7 @@ function renderSession(r, focusSeg) {
   const keepOpen = (drawerOpen && drawerSid === r.session_id) || pinnedNow(); // before setPage clears it
   const reopened = !document.body.classList.contains("page-session") || !oldSessionIs(r.session_id);
   const oldDrawer = drawerEl();
-  const linesTop = oldDrawer && drawerSid === r.session_id ? oldDrawer.querySelector(".transcript-lines").scrollTop : 0;
+  const linesTop = oldDrawer && drawerSid === r.session_id ? (oldDrawer.querySelector(".transcript-lines") || {}).scrollTop || 0 : 0;
   setPage("session");
   renderPageHead(r); // before the note: the check details it fills are in the 更多 menu
   main.replaceChildren(head, warnings || "", el("div", { class: "workspace" }, notePanel));
@@ -2961,7 +2984,7 @@ function renderSession(r, focusSeg) {
   decorateTranscript(r); // web/transcript_edit.js: line editing, confirmed speakers, review banner
   decorateAudio(r); // web/audio.js: original audio notice and delete button
   decoratePlayback(r); // web/playback.js: mini player and a play button per line
-  decorateAssessments(r); // web/assessments.js: 量表（選填） under the note
+  decorateAssessments(r, reopenScales); // web/assessments.js: the status-bar entry and the questionnaires in the drawer
   renderRiskGate();
   renderNote();
   if (focusSeg) showSegments([focusSeg], null);
@@ -3279,12 +3302,14 @@ function signArea() {
   return el("section", { id: "sign-area", class: "sign-area", "aria-labelledby": "sign-area-title" },
     el("h3", { id: "sign-area-title" }, "簽核"),
     el("div", { id: "sign-summary" }),
+    el("p", { class: "sign-note scales-reminder", id: "sign-scales", hidden: true }), // web/assessments.js; not a pending item
     form);
 }
 
 function renderSignArea() {
   const box = document.getElementById("sign-summary");
   if (!box || !session || session.signed) return;
+  renderScaleReminder(); // web/assessments.js: a reminder only, never in signTodo
   const keep = document.activeElement && box.contains(document.activeElement) ? document.activeElement.textContent : null;
   const parts = signSummary();
   const sig = parts.map((n) => n.textContent).join("|");
