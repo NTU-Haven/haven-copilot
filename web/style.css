@@ -756,3 +756,7 @@ input[type=checkbox], input[type=radio] { width: max(24px, 1.25rem); height: max
 .bsrs5-level { display: inline-block; margin-right: var(--space-3); white-space: nowrap; }
 .bsrs5-result { font-weight: 700; }
 .bsrs5-result small { display: block; font-weight: 400; }
+.issue-head { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; margin-bottom: var(--space-1); }
+.issue-sentence .sentence-moves { display: flex; gap: var(--space-1); margin: 0 0 var(--space-1) var(--space-3); }
+.issue-select, .other-name { font: inherit; padding: var(--space-1); }
+.add-issue { margin-top: var(--space-2); }
