@@ -1344,7 +1344,8 @@ class DesignA13ClientPageTest(unittest.TestCase):
     def test_home_lists_what_waits_to_be_signed(self):
         home = JS.split("function toSignCard(clients) {")[1].split("\n}")[0]
         self.assertIn("`${items.length} 份會談待簽核`", home)
-        self.assertIn("openSession(m.session_id, null, e.currentTarget)", home)
+        self.assertIn("items.map(toSignRow)", home)  # ticket UX3-02: the client page's row, see test_ux3_02
+        self.assertIn("openSession(m.session_id, null, e.currentTarget)", JS.split("function toSignRow(m) {")[1].split("\n}")[0])
         boot = JS.split("loadClients().then((clients) => {")[-1].split("\n});")[0]
         self.assertIn("showHome(); // the home page", boot)
 

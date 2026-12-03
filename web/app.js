@@ -967,10 +967,22 @@ function showHome() {
   setSimNote();
   const main = document.getElementById("main");
   put(main, toSignCard(knownClients));
-  decorateCaseload(main); // caseload.js
-  loadClients().then((clients) => { if (my === nav) { put(main, toSignCard(clients)); decorateCaseload(main); } }); // fresh after a signing
+  // One draw of the caseload, after the fresh list is in (a signing changes both); caseload.js
+  loadClients().then((clients) => { if (my === nav) { put(main, toSignCard(clients)); decorateCaseload(main); } });
   const first = document.querySelector("#client-list button");
   if (first) first.focus();
+}
+
+// One waiting session: the client page's row (date, name, status) with the client's alias in front.
+function toSignRow(m) {
+  const d = /^\d{4}-(\d{2})-(\d{2})/.exec(m.date || "");
+  const status = { processed: true, signed: false, pending: m.pending };
+  return el("li", { class: "session-row", "data-id": m.session_id },
+    el("button", { type: "button", class: "session-open", title: m.session_id,
+      onclick: (e) => { if (leaveOk()) openSession(m.session_id, null, e.currentTarget); } },
+      el("span", { class: "s-date" }, d ? `${d[1]}/${d[2]}` : ""),
+      el("span", { class: "s-name" }, `${m.alias}・${sessionRowName(m)}`),
+      el("span", { class: `s-status${m.pending ? " todo" : ""}` }, sessionStatus(status))));
 }
 
 function toSignCard(clients) {
@@ -978,10 +990,7 @@ function toSignCard(clients) {
   return el("section", { class: "card to-sign", "aria-labelledby": "to-sign-title" },
     el("h1", { id: "to-sign-title", tabindex: "-1" }, "待簽核的會談"),
     el("p", { class: "to-sign-count" }, items.length ? `${items.length} 份會談待簽核` : "目前沒有待簽核的會談。"),
-    items.length ? el("ul", { class: "to-sign-list" }, items.map((m) => el("li", {},
-      el("button", { type: "button", onclick: (e) => { if (leaveOk()) openSession(m.session_id, null, e.currentTarget); } },
-        el("span", { class: "who" }, m.alias), el("span", {}, sessionName(m)))))) : null,
-    el("p", { class: "muted" }, "選擇左側個案，可以上傳錄音或查看所有會談。"));
+    items.length ? el("ul", { class: "session-list to-sign-list" }, items.map(toSignRow)) : null);
 }
 
 let knownClients = [];        // the client list as last loaded (for the next free id)
@@ -1056,7 +1065,7 @@ function setSimNote(kind) {
   box.className = "sim-note"; // the privacy line at the bottom of every page says the rest
   box.textContent = kind === "real" ? "真實個案資料。"
     : kind === "simulated" ? "目前顯示的是模擬會談，非真實個案。"
-      : "選擇個案後，這裡會顯示資料是模擬會談還是真實個案。";
+      : "";
 }
 
 // ---------- client view ----------

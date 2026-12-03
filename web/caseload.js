@@ -7,9 +7,9 @@
 const CASELOAD_COLUMNS = [
   { key: "alias", label: "個案", text: (r) => r.alias },
   { key: "last_session_date", label: "最近會談", text: (r) => r.last_session_date },
-  { key: "bsrs5_total", label: "BSRS-5 總分", text: (r) => r.bsrs5_total, dir: "bsrs5_direction" },
-  { key: "bsrs5_item6", label: "第 6 題", text: (r) => r.bsrs5_item6 },
-  { key: "cgi_s", label: "CGI-S", text: (r) => r.cgi_s, dir: "cgi_s_direction" },
+  { key: "bsrs5_total", label: "總分", group: "BSRS-5", text: (r) => r.bsrs5_total, dir: "bsrs5_direction" },
+  { key: "bsrs5_item6", label: "第 6 題", group: "BSRS-5", text: (r) => r.bsrs5_item6 },
+  { key: "cgi_s", label: "CGI-S", group: "心理師評估", text: (r) => r.cgi_s, dir: "cgi_s_direction" },
 ];
 const DIRECTION_MARK = { up: "↑", down: "↓", same: "→" };
 const DIRECTION_NAME = { up: "上升", down: "下降", same: "持平" };
@@ -42,6 +42,11 @@ function drawCaseload(card, data) {
   const body = card.querySelector(".caseload-body");
   const rows = sortCaseload(data.clients, caseloadSort);
   if (!rows.length) return put(body, el("p", { class: "muted" }, "目前沒有可以開啟的個案。"));
+  // Two header rows: the group names above BSRS-5 (總分, 第 6 題) and 心理師評估 (CGI-S).
+  const groups = el("tr", {}, [
+    el("td", { colspan: "2" }),
+    el("th", { scope: "colgroup", colspan: "2", class: "group" }, "BSRS-5"),
+    el("th", { scope: "colgroup", colspan: "1", class: "group" }, "心理師評估")]);
   const head = el("tr", {}, CASELOAD_COLUMNS.map((col) => {
     const active = caseloadSort.key === col.key;
     return el("th", { scope: "col", "aria-sort": active ? (caseloadSort.desc ? "descending" : "ascending") : "none" },
@@ -53,14 +58,14 @@ function drawCaseload(card, data) {
   const trs = rows.map((r) => el("tr", {}, CASELOAD_COLUMNS.map((col) => col.key === "alias"
     ? el("th", { scope: "row" }, el("button", { type: "button", class: "link-btn", onclick: () => { if (leaveOk()) openClient(r.client_id); } }, r.alias))
     : caseloadCell(col, r, data.clinical_aids))));
-  put(body, el("table", { class: "caseload-table" }, el("thead", {}, head), el("tbody", {}, trs)));
+  put(body, el("table", { class: "caseload-table" }, el("thead", {}, groups, head), el("tbody", {}, trs)));
 }
 
 // Called by showHome after the to-sign card is drawn; adds the table under it.
 async function decorateCaseload(main) {
   const card = el("section", { class: "card caseload", "aria-labelledby": "caseload-title" },
     el("h2", { id: "caseload-title" }, "個案總覽"),
-    el("p", { class: "muted" }, "量表由心理師自行填寫；— 表示還沒有資料。點欄位標題可以排序。"),
+    el("p", { class: "muted" }, "量表由心理師自行填寫；— 表示還沒有資料。"),
     el("div", { class: "caseload-body" }, el("p", { class: "muted" }, "載入中…")));
   main.append(card);
   try {
