@@ -762,3 +762,11 @@ input[type=checkbox], input[type=radio] { width: max(24px, 1.25rem); height: max
 .clin6-levels ol { margin: var(--space-1) 0; padding-left: var(--space-4); }
 .clin6-other { margin-top: var(--space-1); width: 100%; max-width: 24em; }
 .clin6-note { display: block; color: var(--muted); }
+
+/* 個案總覽 (ticket 09) */
+.caseload h2 { font-family: var(--font-serif); font-size: var(--fs-section); margin: var(--space-4) 0 var(--space-2); }
+.caseload-table { border-collapse: collapse; width: 100%; font-size: var(--fs-ui); }
+.caseload-table th, .caseload-table td { padding: var(--space-2); border-bottom: 1px solid var(--line); text-align: left; }
+.caseload-table td.num { font-variant-numeric: tabular-nums; }
+.caseload-table td.high { color: var(--attention); background: var(--attention-bg); font-weight: 600; }
+.caseload-table .sort-btn, .caseload-table .link-btn { border: 0; background: none; padding: 0; font-weight: 600; text-decoration: underline; }

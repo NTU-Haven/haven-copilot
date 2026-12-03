@@ -26,7 +26,7 @@ _LOCK = threading.Lock()
 ROUTES: dict[str, tuple[str, ...]] = {
     "GET": (
         "/metrics", "/api/me", "/api/health", "/api/status", "/api/templates", "/api/clients",
-        "/api/clients/:id/brief",
+        "/api/clients/:id/brief", "/api/caseload",
         "/api/sessions/:id", "/api/sessions/:id/export", "/api/sessions/:id/versions",
         "/api/jobs/:id", "/api/assessments/instruments", "/api/sessions/:id/assessments",
         "/api/admin", "/api/admin/clients/:id/records",
