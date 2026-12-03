@@ -762,3 +762,20 @@ input[type=checkbox], input[type=radio] { width: max(24px, 1.25rem); height: max
 .clin6-levels ol { margin: var(--space-1) 0; padding-left: var(--space-4); }
 .clin6-other { margin-top: var(--space-1); width: 100%; max-width: 24em; }
 .clin6-note { display: block; color: var(--muted); }
+
+/* 個案 dashboard (ticket 07, web/dashboard.js) */
+.dash-open { margin-left: auto; }
+.dashboard .card { margin-block: var(--space-3); }
+.dash-six { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-2); }
+.dash-chart { margin-block: var(--space-2); }
+svg .axis { stroke: var(--line); stroke-width: 1; }
+svg .pt { cursor: pointer; }
+svg .pt .hit { fill: transparent; }
+svg .pt:hover .dot, svg .pt:focus .dot { stroke: var(--ink); stroke-width: 2; }
+svg .pt:focus .hit { stroke: var(--ink); stroke-width: 1; }
+svg .dot.tone-warn { color: var(--attention); }
+svg .dot.tone-bad { color: var(--error); }
+svg .unrated { font-size: 9px; fill: var(--muted); }
+.dash-detail { min-height: 1.5em; color: var(--muted); }
+.dash-sessions { list-style: none; padding: 0; display: grid; gap: var(--space-1); }
+.dash-session { display: flex; gap: var(--space-2); justify-content: space-between; width: 100%; text-align: left; }

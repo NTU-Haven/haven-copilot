@@ -52,21 +52,31 @@ class NotOnTrackTest(unittest.TestCase):
         self.assertIn("IAPT", r["note"])
 
     def test_demo_clients(self):
-        c001 = OutcomeAgent().run(get_client("C001"))
-        self.assertEqual([m["status"] for m in c001["measures"]], ["not_on_track"] * 3)
-        self.assertEqual(len(c001["alerts"]), 5)
-        self.assertEqual(OutcomeAgent().run(get_client("C002"))["alerts"], [])
+        from helpers import seed_bsrs5
+        with IsolatedData() as data:
+            seed_bsrs5(data, "C001")
+            seed_bsrs5(data, "C002")
+            c001 = OutcomeAgent().run(get_client("C001"))
+            # Only the BSRS-5 has an entry form; clients.json PHQ-9 / GAD-7 are no longer read.
+            self.assertEqual([m["measure"] for m in c001["measures"]], ["BSRS5"])
+            self.assertEqual([m["status"] for m in c001["measures"]], ["not_on_track"])
+            self.assertEqual(len(c001["alerts"]), 2)
+            self.assertEqual(OutcomeAgent().run(get_client("C002"))["alerts"], [])
+
+    def test_clients_json_scores_do_not_matter(self):
+        with IsolatedData():
+            self.assertEqual(OutcomeAgent().run(get_client("C001")), {"measures": [], "alerts": []})
 
 
 class SingleItemTest(unittest.TestCase):
     """7.2: CLN-I13, CLN-I6. Both items remind from 1; neither is called "惡化"."""
 
     def client(self, item9=0, suicide_item=0):
-        return {"scores": {"PHQ9": [{"session": 1, "score": 4, "item9": item9}],
-                           "BSRS5": [{"session": 1, "score": 3, "suicide_item": suicide_item}]}}
+        return {"PHQ9": [{"session": 1, "score": 4, "item9": item9}],
+                "BSRS5": [{"session": 1, "score": 3, "suicide_item": suicide_item}]}
 
     def test_both_items_remind_from_a_score_of_one(self):
-        alerts = OutcomeAgent().run(self.client(item9=1, suicide_item=1))["alerts"]
+        alerts = OutcomeAgent().run_scores(self.client(item9=1, suicide_item=1))["alerts"]
         self.assertEqual(len(alerts), 2)
         for a in alerts:
             self.assertEqual((a["status"], a["label"]), ("item_alert", "單題提醒"))
@@ -74,12 +84,12 @@ class SingleItemTest(unittest.TestCase):
             self.assertNotIn("惡化", a["label"] + a["message"])
 
     def test_bsrs5_item_of_two_adds_the_referral_advice(self):
-        (alert,) = OutcomeAgent().run(self.client(suicide_item=2))["alerts"]
+        (alert,) = OutcomeAgent().run_scores(self.client(suicide_item=2))["alerts"]
         self.assertIn("轉介", alert["message"])
         self.assertEqual(alert["status"], "item_alert")
 
     def test_zero_is_quiet(self):
-        self.assertEqual(OutcomeAgent().run(self.client())["alerts"], [])
+        self.assertEqual(OutcomeAgent().run_scores(self.client())["alerts"], [])
 
     def test_ui_has_a_style_for_item_reminders(self):
         from test_ui import CSS

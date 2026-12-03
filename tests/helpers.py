@@ -73,6 +73,24 @@ class IsolatedData:
         (config.SESSIONS_DIR / f"{session_id}.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
 
 
+# The demo's old clients.json BSRS-5 history, as questionnaires of ticket 05: (session no, five items, item 6).
+LEGACY_BSRS5 = {
+    "C001": [(1, [2, 2, 2, 2, 1], 0), (2, [2, 2, 2, 2, 2], 0), (3, [2, 2, 2, 2, 2], 1), (4, [3, 3, 3, 2, 2], 2)],
+    "C002": [(1, [3, 3, 2, 2, 1], 0), (3, [2, 2, 2, 1, 1], 0), (5, [1, 1, 1, 1, 1], 0)],
+}
+
+
+def seed_bsrs5(data: "IsolatedData", client_id: str, rows=None, user: str = "") -> None:
+    """Saves BSRS-5 questionnaires through assessments.save (clients.json scores are not read
+    any more). A session with no transcript yet gets a small one so it has a number and a date."""
+    from haven import assessments, config as cfg
+    for no, items, item6 in rows or LEGACY_BSRS5[client_id]:
+        sid = f"{client_id}-S{no:02d}"
+        if not (cfg.SESSIONS_DIR / f"{sid}.json").exists():
+            data.add_session(sid, [("client", "今天還可以。")], client_id=client_id, session_no=no)
+        assessments.save(client_id, sid, "BSRS5", {"items": items, "suicide_item": item6}, None, user)
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
