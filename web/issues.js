@@ -68,15 +68,6 @@ function renameIssue(n, label) {
   });
 }
 
-function nameOtherIssue(n, name) {
-  syncFromDom();
-  const v = name.trim().slice(0, issueLimits().maxOther);
-  if (v) noteIssues[n].other_name = v; else delete noteIssues[n].other_name;
-  markChanged();
-  renderNote();
-  reverify();
-}
-
 function deleteIssue(key, n) {
   const count = (sentences[key] || []).filter((x) => x.issue === n && x.text.trim()).length;
   if (count && !confirm(`刪除這個議題，連同它的 ${count} 句？`)) return;
@@ -108,33 +99,150 @@ function moveSentence(s, issue, pie) {
   });
 }
 
-function issueSelect(label, value, options, onchange) {
-  const sel = el("select", { class: "issue-select", "aria-label": label, onchange: (e) => onchange(e.target.value) },
-    options.map(([v, t]) => el("option", { value: String(v) }, t)));
-  sel.value = String(value);
-  return sel;
+// ---------- the ⋯ menus (ticket 07, DESIGN.md §8) ----------
+// One quiet ⋯ button per sentence and per issue head. It opens a role="menu"; the arrow keys
+// move, Enter picks, Esc or a click outside closes it and the focus goes back to the ⋯.
+// An item is { text, checked?, danger?, pick } (runs the action and closes), { text, sub } (opens a
+// second list; ← goes back) or { text, ask } (opens a one-line text step).
+let menuState = null; // { wrap, btn, root, close }
+
+function closeMenu(refocus) {
+  const m = menuState;
+  if (!m) return;
+  menuState = null;
+  document.removeEventListener("pointerdown", m.outside, true);
+  m.root.remove();
+  m.btn.setAttribute("aria-expanded", "false");
+  if (refocus) m.btn.focus({ preventScroll: true });
 }
 
-// Menus under a sentence: move it to another issue, or give it another role. No dragging.
-function sentenceMoves(key, s) {
-  const choices = noteIssues.map((issue, n) => [n, issueTitle(issue)]);
-  const roles = ["P", "I", "E"].map((r) => [r, PIE_TITLES[r]]);
-  const inAgreements = noteIssues[s.issue] && noteIssues[s.issue].label === agreementsLabel();
-  return el("div", { class: "sentence-moves" },
-    issueSelect("移到議題", s.issue, choices, (v) => moveSentence(s, Number(v), s.pie)),
-    inAgreements ? null : issueSelect("改角色", s.pie, roles, (v) => moveSentence(s, s.issue, v)));
+function menuItems(menu) {
+  return [...menu.querySelectorAll("[role^=menuitem]")];
+}
+
+function showMenuItems(m, items, back) {
+  const list = el("div", { class: "menu-list" });
+  const all = back ? [{ text: "‹ 返回", pick: null, back: true }, ...items] : items;
+  all.forEach((it) => {
+    const radio = it.checked !== undefined;
+    const b = el("button", { type: "button", role: radio ? "menuitemradio" : "menuitem", tabindex: "-1",
+      "aria-checked": radio ? String(!!it.checked) : null, "aria-haspopup": it.sub || it.ask ? "menu" : null,
+      class: "menu-item" + (it.danger ? " danger" : ""),
+      onmousedown: (e) => e.preventDefault(),
+      onclick: () => {
+        if (it.back) return back();
+        if (it.sub) return showMenuItems(m, it.sub(), () => showMenuItems(m, m.items, null));
+        if (it.ask) return showMenuAsk(m, it.ask, () => showMenuItems(m, m.items, null));
+        closeMenu(true); // the focus waits on the ⋯; renderNote() keeps it there through the redraw
+        it.pick();
+      } }, (radio ? (it.checked ? "✓ " : "　") : "") + it.text + (it.sub || it.ask ? " ▸" : ""));
+    list.append(b);
+  });
+  m.menu.replaceChildren(list);
+  const first = menuItems(m.menu).find((x) => x.getAttribute("aria-checked") === "true") || menuItems(m.menu)[0];
+  if (first) first.focus({ preventScroll: true });
+}
+
+function showMenuAsk(m, ask, back) {
+  const input = el("input", { type: "text", class: "menu-input", maxlength: String(issueLimits().maxOther), "aria-label": ask.label, value: ask.value || "",
+    placeholder: "短名稱（例如：搬家）" });
+  const done = () => { closeMenu(true); ask.done(input.value); };
+  input.addEventListener("keydown", (e) => {
+    if (e.isComposing) return;
+    if (e.key === "Enter") { e.preventDefault(); done(); }
+    if (e.key === "ArrowLeft" && input.selectionStart === 0 && input.selectionEnd === 0) { e.preventDefault(); back(); }
+  });
+  m.menu.replaceChildren(el("div", { class: "menu-ask" }, el("label", {}, ask.label, input),
+    el("div", { class: "menu-ask-actions" },
+      el("button", { type: "button", onclick: done }, "確定"),
+      el("button", { type: "button", onclick: back }, "返回"))));
+  input.focus({ preventScroll: true });
+  input.select();
+}
+
+function openMenuFor(wrap, btn, buildItems) {
+  closeMenu(false);
+  const menu = el("div", { class: "menu", role: "menu", "aria-label": btn.getAttribute("aria-label") });
+  const m = { wrap, btn, menu, root: menu, items: buildItems() };
+  m.outside = (e) => { if (!wrap.contains(e.target)) closeMenu(true); };
+  menu.addEventListener("keydown", (e) => {
+    const items = menuItems(menu);
+    const at = items.indexOf(document.activeElement);
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeMenu(true); }
+    else if (e.key === "Tab") closeMenu(false);
+    else if (!items.length || e.target.tagName === "INPUT") return;
+    else if (e.key === "ArrowDown") { e.preventDefault(); items[(at + 1) % items.length].focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); items[(at - 1 + items.length) % items.length].focus(); }
+    else if (e.key === "Home") { e.preventDefault(); items[0].focus(); }
+    else if (e.key === "End") { e.preventDefault(); items[items.length - 1].focus(); }
+    else if (e.key === "ArrowRight" && at >= 0 && items[at].getAttribute("aria-haspopup")) { e.preventDefault(); items[at].click(); }
+    else if (e.key === "ArrowLeft" && menu.querySelector(".menu-item") && items[0].textContent.startsWith("‹")) { e.preventDefault(); items[0].click(); }
+  });
+  wrap.append(menu);
+  btn.setAttribute("aria-expanded", "true");
+  menuState = m;
+  document.addEventListener("pointerdown", m.outside, true);
+  showMenuItems(m, m.items, null);
+}
+
+function moreMenu(label, buildItems) {
+  const btn = el("button", { type: "button", class: "more-btn", "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": label, title: label,
+    onmousedown: (e) => e.preventDefault(), // keep a sentence being edited from losing its focus first
+    onclick: () => { if (btn.getAttribute("aria-expanded") === "true") closeMenu(true); else openMenuFor(wrap, btn, buildItems); },
+    onkeydown: (e) => { if (e.key === "ArrowDown" && btn.getAttribute("aria-expanded") !== "true") { e.preventDefault(); openMenuFor(wrap, btn, buildItems); } } }, "⋯");
+  const wrap = el("span", { class: "menu-wrap" }, btn);
+  return wrap;
+}
+
+// After an edit the cards are drawn again (renderNote); this names the ⋯ that has the focus so it can be found again.
+function moreSelector(btn) {
+  const sentence = btn.closest(".issue-sentence[data-key]");
+  if (sentence) return `.issue-sentence[data-key="${sentence.dataset.key}"] .more-btn`;
+  const card = btn.closest(".issue-card[data-issue]");
+  return card ? `.issue-card[data-issue="${card.dataset.issue}"] .issue-head .more-btn` : null;
+}
+
+// The sentence's menu: move it to another issue, give it another role, delete it. No dragging.
+function sentenceMenu(key, s, editable) {
+  return moreMenu("這一句的選項", () => {
+    const inAgreements = noteIssues[s.issue] && noteIssues[s.issue].label === agreementsLabel();
+    const items = [{ text: "移到議題", sub: () => noteIssues.map((issue, n) => ({ text: issueTitle(issue), checked: n === s.issue,
+      pick: () => moveSentence(s, n, s.pie) })) }];
+    if (!inAgreements) ["P", "I", "E"].forEach((r) => items.push({ text: "改成 " + PIE_TITLES[r], checked: s.pie === r,
+      pick: () => moveSentence(s, s.issue, r) }));
+    if (editable) items.push({ text: "刪除這一句", danger: true, pick: () => removeSentence(key, s) });
+    return items;
+  });
+}
+
+// The issue's menu: rename (from the list; 其他 asks for a short name), merge into another, delete.
+// 其他約定 has none of these, so it has no menu.
+function issueMenu(key, issue, n) {
+  return moreMenu("這個議題的選項", () => {
+    const { labels } = issueLimits();
+    const others = noteIssues.map((i, m) => [m, issueTitle(i)]).filter(([m]) => m !== n && noteIssues[m].label !== agreementsLabel());
+    const items = [{ text: "改名", sub: () => labels.map((l) => (l === "其他"
+      ? { text: l, checked: issue.label === l, ask: { label: "其他議題的短名稱", value: issue.other_name || "", done: (v) => nameIssue(n, l, v) } }
+      : { text: l, checked: issue.label === l, pick: () => renameIssue(n, l) })) }];
+    if (others.length) items.push({ text: "合併到", sub: () => others.map(([m, t]) => ({ text: t, pick: () => mergeIssue(key, n, m) })) });
+    items.push({ text: "刪除議題", danger: true, pick: () => deleteIssue(key, n) });
+    return items;
+  });
+}
+
+// Renames to a label of the list; 其他 also takes a short name (at most MAX_OTHER_NAME characters).
+function nameIssue(n, label, name) {
+  changeStructure(() => {
+    const issue = { label };
+    const v = (name || "").trim().slice(0, issueLimits().maxOther);
+    if (label === "其他" && v) issue.other_name = v;
+    noteIssues[n] = issue;
+  });
 }
 
 function issueHead(key, issue, n) {
-  const { labels } = issueLimits();
   if (issue.label === agreementsLabel()) return el("h5", { class: "issue-name" }, issueTitle(issue));
-  const others = noteIssues.map((i, m) => [m, issueTitle(i)]).filter(([m]) => m !== n && noteIssues[m].label !== agreementsLabel());
-  return el("div", { class: "issue-head" },
-    issueSelect("議題標籤", issue.label, labels.map((l) => [l, l]), (v) => renameIssue(n, v)),
-    issue.label === "其他" ? el("input", { type: "text", class: "other-name", maxlength: String(issueLimits().maxOther), placeholder: "短名稱（例如：搬家）",
-      "aria-label": "其他議題的短名稱", value: issue.other_name || "", onchange: (e) => nameOtherIssue(n, e.target.value) }) : null,
-    others.length ? issueSelect("合併到", "", [["", "合併到…"], ...others], (v) => { if (v !== "") mergeIssue(key, n, Number(v)); }) : null,
-    el("button", { type: "button", class: "link danger", onclick: () => deleteIssue(key, n) }, "刪除議題"));
+  return el("div", { class: "issue-head" }, el("h5", { class: "issue-name" }, issueTitle(issue)), issueMenu(key, issue, n));
 }
 
 // One card per issue, 其他約定 last: P, I and E cells for an issue, one I cell for 其他約定.
@@ -148,9 +256,9 @@ function issueCards(key, locked) {
         const cell = list.filter((s) => s.issue === n && s.pie === role);
         return el("div", { class: "pie-cell", "data-role": role },
           agreements ? null : el("h6", { class: "pie-title" }, PIE_TITLES[role]),
-          cell.length ? cell.map((s) => (locked ? sentenceRow(key, s) : el("div", { class: "issue-sentence" }, sentenceRow(key, s), sentenceMoves(key, s))))
+          cell.length ? cell.map((s) => (locked ? sentenceRow(key, s) : el("div", { class: "issue-sentence", "data-key": String(s.key) }, sentenceRow(key, s), sentenceMenu(key, s, s.source !== "measure"))))
             : el("p", { class: "empty-section" }, locked ? "（無）" : "這一格目前沒有句子"),
-          locked ? null : el("button", { type: "button", class: "add", onclick: () => addIssueSentence(key, n, role) }, "＋ 新增句子"));
+          locked ? null : el("button", { type: "button", class: "add add-sentence", onclick: () => addIssueSentence(key, n, role) }, "＋ 新增句子"));
       }));
   });
   const u = undoDelete && undoDelete.sectionKey === key && !locked ? undoDelete : null;

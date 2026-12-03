@@ -433,7 +433,7 @@ class Pie3UiTest(unittest.TestCase):
             self.assertNotIn(bad, js)
         html = (web / "index.html").read_text(encoding="utf-8")
         self.assertIn('<script src="issues.js"></script>', html)
-        for word in ("合併到", "刪除議題", "新增議題", "移到議題", "改角色"):  # ticket 04 controls: menus, no dragging
+        for word in ("合併到", "刪除議題", "新增議題", "移到議題", "改成 "):  # ticket 04 controls: menus, no dragging
             self.assertIn(word, js)
         self.assertNotIn("draggable", js)
 

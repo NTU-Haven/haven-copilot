@@ -2331,6 +2331,7 @@ function renderNote() {
   const idRow = !active && document.activeElement && box.contains(document.activeElement) && document.activeElement.tagName === "BUTTON"
     ? document.activeElement.closest("[id]") : null;
   const keepButton = idRow && idRow !== box ? { id: idRow.id, text: document.activeElement.textContent } : null;
+  const moreAt = document.activeElement && document.activeElement.classList.contains("more-btn") && typeof moreSelector === "function" ? moreSelector(document.activeElement) : null; // ticket 07
   const locked = !!session.signed;
   box.replaceChildren(
     legacyDraftRow() || "",
@@ -2359,6 +2360,7 @@ function renderNote() {
       txt.focus({ preventScroll: true });
     }
   }
+  if (moreAt) { const more = document.querySelector(moreAt); if (more) more.focus({ preventScroll: true }); }
   if (onUndo) { const undo = document.getElementById("undo-delete"); if (undo) undo.focus({ preventScroll: true }); }
   if (keepButton) {
     const row = document.getElementById(keepButton.id);
