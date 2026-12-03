@@ -351,32 +351,84 @@ function renderAdmin(data, notice) {
   const userOptions = (selected) => [el("option", { value: "" }, "（未指派：沒有人看得到）"),
     ...therapists.map((u) => el("option", { value: u.username, selected: u.username === selected }, `${u.display_name}（${u.username}）`))];
 
-  // Accounts
+  // Accounts. The form under the table only adds; editing opens in place under the row.
+  const field = (label, control, hint) => {
+    const id = `f-${Math.random().toString(36).slice(2, 8)}`;
+    control.id = id;
+    const kids = [el("label", { for: id }, label), control];
+    if (hint) { const h = el("p", { class: "field-hint", id: `${id}-h` }, hint); control.setAttribute("aria-describedby", h.id); kids.push(h); }
+    return el("div", { class: "field" }, ...kids);
+  };
+  const roleSelect = () => el("select", { name: "role" }, el("option", { value: "therapist" }, "心理師"), el("option", { value: "admin" }, "管理者"));
+  const pwHint = `至少 ${data.password_min} 字。`;
   const userForm = el("form", { class: "admin-form" },
-    el("label", { class: "field" }, el("span", {}, "帳號"), el("input", { name: "username", required: true, maxlength: "32", pattern: "[a-z0-9][a-z0-9._\\-]{1,31}", autocapitalize: "none", spellcheck: "false", placeholder: "例如 wang" })),
-    el("label", { class: "field" }, el("span", {}, "顯示名稱（確認紀錄用）"), el("input", { name: "display_name", required: true, maxlength: "40", placeholder: "例如 王心理師" })),
-    el("label", { class: "field" }, el("span", {}, "角色"), el("select", { name: "role" }, el("option", { value: "therapist" }, "心理師"), el("option", { value: "admin" }, "管理者"))),
-    el("label", { class: "field" }, el("span", {}, `密碼（新帳號必填，至少 ${data.password_min} 字；修改時填了就重設）`), el("input", { name: "password", type: "password", autocomplete: "new-password", maxlength: "256" })),
-    el("button", { type: "submit", class: "primary" }, "儲存帳號"));
+    el("h3", {}, "新增帳號"),
+    field("帳號", el("input", { name: "username", required: true, maxlength: "32", pattern: "[a-z0-9][a-z0-9._\\-]{1,31}", autocapitalize: "none", spellcheck: "false", placeholder: "例如 wang" }), "小寫英文字母、數字、點、底線或減號，建立後不能改。"),
+    field("顯示名稱", el("input", { name: "display_name", required: true, maxlength: "40", placeholder: "例如 王心理師" }), "確認紀錄時會顯示這個名稱。"),
+    field("角色", roleSelect()),
+    field("密碼", el("input", { name: "password", type: "password", autocomplete: "new-password", maxlength: "256", required: true }), pwHint),
+    el("div", { class: "form-actions" }, el("button", { type: "submit", class: "primary" }, "新增帳號")));
   userForm.addEventListener("submit", (e) => {
     e.preventDefault();
     const f = userForm;
-    const exists = therapists.some((u) => u.username === f.username.value.trim().toLowerCase());
-    act("users", "/api/admin/users", { username: f.username.value, display_name: f.display_name.value, role: f.role.value, password: f.password.value },
-      exists ? `已更新帳號 ${f.username.value}${f.password.value ? "，密碼已重設，該帳號在所有設備上都已登出" : ""}。` : `已新增帳號 ${f.username.value}。`);
+    const name = f.username.value.trim().toLowerCase();
+    if (therapists.some((u) => u.username === name)) {
+      say("users", `帳號 ${name} 已經存在，沒有新增。要改這個帳號，請在上表按它那一列的「修改」。`, true);
+      f.username.focus();
+      return;
+    }
+    act("users", "/api/admin/users", { username: f.username.value, display_name: f.display_name.value, role: f.role.value, password: f.password.value }, `已新增帳號 ${f.username.value}。`);
   });
-  const userRows = therapists.map((u) => el("tr", {},
-    el("td", {}, u.username), el("td", {}, u.display_name), el("td", {}, ROLE_NAMES[u.role] || u.role),
-    el("td", {}, u.clients.length ? u.clients.join("、") : "—"),
-    el("td", { class: "row-actions" },
-      el("button", { type: "button", onclick: () => {
-        userForm.username.value = u.username; userForm.display_name.value = u.display_name; userForm.role.value = u.role; userForm.password.value = "";
-        userForm.display_name.focus();
-        say("users", `修改 ${u.username}：改名稱或角色後按「儲存帳號」；要重設密碼就填新密碼。`);
-      } }, "修改"),
-      u.username === (me.user && me.user.username) ? null : el("button", { type: "button", onclick: () => {
-        if (confirm(`刪除帳號 ${u.username}（${u.display_name}）？`)) act("users", `/api/admin/users/${encodeURIComponent(u.username)}/remove`, {}, `已刪除帳號 ${u.username}。`);
-      } }, "刪除"))));
+  // One row open at a time; `open` = {row, button, dirty}.
+  let open = null;
+  const closeEdit = (refocus) => {
+    if (!open) return;
+    const { row, button } = open;
+    row.remove();
+    open = null;
+    if (refocus) button.focus();
+  };
+  const leaveEdit = () => !open || !open.dirty || confirm("這一列改到一半，要放棄修改嗎？");
+  const openEdit = (u, tr, button) => {
+    if (open && open.row === tr.nextSibling) { open.row.querySelector("input").focus(); return; }
+    if (!leaveEdit()) return;
+    closeEdit(false);
+    const f = el("form", { class: "admin-form edit-form" },
+      el("h3", {}, `修改帳號 ${u.username}`),
+      field("帳號", el("input", { name: "username", value: u.username, readonly: true }), "帳號建立後不能改。"),
+      field("顯示名稱", el("input", { name: "display_name", value: u.display_name, required: true, maxlength: "40" })),
+      field("角色", roleSelect()),
+      field("新密碼", el("input", { name: "password", type: "password", autocomplete: "new-password", maxlength: "256" }), `${pwHint}留空就不改密碼；重設後這個帳號在所有設備上都會登出。`),
+      el("div", { class: "form-actions" },
+        el("button", { type: "button", onclick: () => { if (leaveEdit()) closeEdit(true); } }, "取消"),
+        el("button", { type: "submit", class: "primary" }, "儲存修改")));
+    f.role.value = u.role;
+    f.addEventListener("input", () => { open.dirty = f.display_name.value !== u.display_name || f.role.value !== u.role || f.password.value !== ""; });
+    f.addEventListener("keydown", (e) => { if (e.key === "Escape" && leaveEdit()) closeEdit(true); });
+    f.addEventListener("submit", (e) => {
+      e.preventDefault();
+      open.dirty = false;
+      act("users", "/api/admin/users", { username: u.username, display_name: f.display_name.value, role: f.role.value, password: f.password.value },
+        `已更新帳號 ${u.username}${f.password.value ? "，密碼已重設，該帳號在所有設備上都已登出" : ""}。`);
+    });
+    const row = el("tr", { class: "edit-row" }, el("td", { colspan: "5" }, f));
+    tr.after(row);
+    open = { row, button, dirty: false };
+    f.display_name.focus();
+  };
+  const aliasOf = new Map(data.clients.map((c) => [c.id, c.alias]));
+  const userRows = therapists.map((u) => {
+    const edit = el("button", { type: "button", "aria-label": `修改帳號 ${u.username}` }, "修改");
+    const tr = el("tr", {},
+      el("td", {}, u.username), el("td", {}, u.display_name), el("td", {}, ROLE_NAMES[u.role] || u.role),
+      el("td", {}, u.clients.length ? u.clients.map((id) => aliasOf.has(id) ? `${id} ${aliasOf.get(id)}` : id).join("、") : "—"),
+      el("td", { class: "row-actions" }, edit,
+        u.username === (me.user && me.user.username) ? null : el("button", { type: "button", onclick: () => {
+          if (confirm(`刪除帳號 ${u.username}（${u.display_name}）？`)) act("users", `/api/admin/users/${encodeURIComponent(u.username)}/remove`, {}, `已刪除帳號 ${u.username}。`);
+        } }, "刪除")));
+    edit.addEventListener("click", () => openEdit(u, tr, edit));
+    return tr;
+  });
 
   // Clients
   const clientRows = data.clients.map((c) => {
@@ -389,7 +441,7 @@ function renderAdmin(data, notice) {
     });
     return el("tr", {}, el("td", {}, c.id), el("td", {}, c.alias), el("td", {}, String(c.sessions)),
       el("td", { class: c.therapist_user ? "" : "unassigned" }, pick),
-      el("td", { class: "row-actions" }, el("button", { type: "button", onclick: () => askAccess(c) }, c.access_open ? "繼續調閱" : "調閱紀錄")));
+      el("td", { class: "row-actions" }, el("button", { type: "button", class: "quiet", onclick: () => askAccess(c) }, c.access_open ? "繼續調閱" : "調閱紀錄")));
   });
   // Opening a client's records is an exception: a reason, 30 minutes, read only, logged, shown to the therapist.
   const accessBox = el("div", { class: "access-box", hidden: true });
@@ -397,10 +449,10 @@ function renderAdmin(data, notice) {
   function askAccess(c) {
     const form = el("form", { class: "admin-form" },
       el("p", { class: "lead" }, `調閱 ${c.id}（${c.alias}）的已確認紀錄。管理者平常不看紀錄內容；調閱要寫明事由，只能閱讀、不能修改，${data.access_minutes} 分鐘後失效。事由會寫進稽核紀錄，負責心理師也會在個案頁看到。草稿和逐字稿不會顯示。`),
-      el("label", { class: "field" }, el("span", {}, "事由"), el("select", { name: "reason", required: true },
+      field("事由", el("select", { name: "reason", required: true },
         el("option", { value: "" }, "請選擇"), ...Object.entries(data.access_reasons).map(([k, v]) => el("option", { value: k }, v)))),
-      el("label", { class: "field" }, el("span", {}, "說明（200 字內，例如公文字號、申請日期；不要寫個案的個人資訊）"), el("input", { name: "note", required: true, maxlength: "200" })),
-      el("div", { class: "row-actions" },
+      field("說明", el("input", { name: "note", required: true, maxlength: "200" }), "200 字內，例如公文字號、申請日期；不要寫個案的個人資訊。"),
+      el("div", { class: "form-actions" },
         el("button", { type: "submit", class: "primary" }, "確認調閱"),
         el("button", { type: "button", onclick: () => { accessBox.hidden = true; } }, "取消")));
     form.addEventListener("submit", async (e) => {
@@ -418,12 +470,13 @@ function renderAdmin(data, notice) {
     form.reason.focus();
   }
   const clientForm = el("form", { class: "admin-form" },
-    el("label", { class: "field" }, el("span", {}, "個案編號"), el("input", { name: "id", required: true, maxlength: "16", pattern: "[A-Za-z][A-Za-z0-9]{1,15}", placeholder: "例如 C003" })),
-    el("label", { class: "field" }, el("span", {}, "化名"), el("input", { name: "alias", required: true, maxlength: "40", placeholder: "例如 小晴（化名）" })),
-    el("label", { class: "field" }, el("span", {}, "年齡"), el("input", { name: "age", type: "number", min: "1", max: "119" })),
-    el("label", { class: "field" }, el("span", {}, "主訴"), el("input", { name: "presenting_concern", maxlength: "200" })),
-    el("label", { class: "field" }, el("span", {}, "負責心理師"), el("select", { name: "username" }, userOptions(""))),
-    el("button", { type: "submit", class: "primary" }, "新增個案"));
+    el("h3", {}, "新增個案"),
+    field("個案編號", el("input", { name: "id", required: true, maxlength: "16", pattern: "[A-Za-z][A-Za-z0-9]{1,15}", placeholder: "例如 C003" })),
+    field("化名", el("input", { name: "alias", required: true, maxlength: "40", placeholder: "例如 小晴（化名）" })),
+    field("年齡", el("input", { name: "age", type: "number", min: "1", max: "119" })),
+    field("主訴", el("input", { name: "presenting_concern", maxlength: "200" })),
+    field("負責心理師", el("select", { name: "username" }, userOptions("")), "沒有指派時，沒有人看得到這位個案。"),
+    el("div", { class: "form-actions" }, el("button", { type: "submit", class: "primary" }, "新增個案")));
   clientForm.addEventListener("submit", (e) => {
     e.preventDefault();
     const f = clientForm;
