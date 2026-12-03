@@ -310,7 +310,7 @@ class UxRound1SourceTest(unittest.TestCase):
         self.assertIn("locked ? signedBox(r) : signArea(),", panel)
         self.assertEqual(JS.split("function signArea() {")[1].split("\n}")[0].count('class: "primary"'), 1)
         # Design A ticket 09: the transcript drawer is its own block; its one primary is 全部確認.
-        drawer = review.split("const transcript = ")[1].split("const notePanel = ")[0]
+        drawer = review.split("const transcriptSpec = ")[1].split("const notePanel = ")[0]
         self.assertEqual(drawer.count('class: "primary"'), 1)
 
     def test_04b_delete_audio_entries_beside_player_and_in_more_menu(self):
@@ -749,7 +749,7 @@ class DesignA03HeaderTest(unittest.TestCase):
     def test_transcript_button(self):
         # Design A ticket 04: the button opens and closes the transcript drawer.
         self.assertIn('id: "transcript-btn", "data-drawer-kind": "transcript", "aria-controls": "drawer", "aria-expanded": String(drawerOpen)', self.HEAD)
-        self.assertIn("onclick: (e) => (drawerOpen ? closeDrawer() : openDrawer(e.currentTarget))", self.HEAD)
+        self.assertIn('onclick: (e) => toggleDrawer("transcript", e.currentTarget)', self.HEAD)  # closes it when showing, else shows the transcript and opens
         self.assertIn('el("section", { class: `drawer ${spec.className || ""}`.trim(), id: "drawer"', JS)
         self.assertIn('kind: "transcript", className: "transcript"', JS)
 
@@ -810,7 +810,8 @@ class DesignA04DrawerTest(unittest.TestCase):
     def test_drawer_lives_beside_main_and_leaves_with_the_page(self):
         self.assertIn('main.replaceChildren(head, warnings || "", el("div", { class: "workspace" }, notePanel));', self.SESSION)
         self.assertIn("main.after(transcript);", self.SESSION)
-        self.assertIn("const transcript = buildDrawer({", self.SESSION)
+        self.assertIn("const transcriptSpec = {", self.SESSION)
+        self.assertIn("const transcript = buildDrawer(transcriptSpec);", self.SESSION)
         page = JS.split("function setPage(kind) {")[1].split("\n}")[0]
         self.assertIn("drawer.remove();", page)
         self.assertIn('document.body.classList.remove("drawer-open");', page)
@@ -1594,13 +1595,13 @@ class DesignA17DrawerClickOutsideTest(unittest.TestCase):
     def test_a_click_that_uses_the_drawer_keeps_it(self):
         opener = JS.split("function openDrawer(")[1].split("\n}")[0]
         self.assertIn("drawerUses++;", opener)
-        self.assertIn("if (drawerOpen) { drawerUses++; highlight(ids); }", JS)  # a #number with the drawer open
+        self.assertIn('if (drawerOpen && drawerSpec && drawerSpec.kind === "transcript") { drawerUses++; highlight(ids); }', JS)  # a #number with the drawer open
         # a sentence's own click marks its lines too, but it is a click on the paper: the drawer closes
         self.assertNotIn("drawerUses", JS.split("function highlight(")[1].split("\n}")[0])
         close = JS.split("function closeDrawer(returnFocus = true) {")[1].split("\n}")[0]
         self.assertIn("if (!returnFocus) return;", close)
         # the header button and ✕ still close it the old way, giving the focus back
-        self.assertIn("onclick: (e) => (drawerOpen ? closeDrawer() : openDrawer(e.currentTarget))", JS)
+        self.assertIn('onclick: (e) => toggleDrawer("transcript", e.currentTarget)', JS)
         self.assertIn('"aria-keyshortcuts": "Escape", onclick: () => closeDrawer() }', JS)  # in drawerParts, for every content
 
 

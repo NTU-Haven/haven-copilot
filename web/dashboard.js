@@ -46,11 +46,10 @@ async function openDashboard(id) {
   main.querySelector(".dash-title").focus({ preventScroll: true });
 }
 
-// Opens the session so its questionnaire can be filled in or changed, and brings the card into view.
+// Opens the session and its questionnaire drawer, so it can be filled in or changed.
 async function openSessionScales(sid) {
   await openSession(sid, null, null);
-  const card = document.getElementById("assessments-card");
-  if (card) card.scrollIntoView({ block: "start" });
+  if (session && session.session_id === sid.toUpperCase()) openScalesDrawer(null); // web/assessments.js
 }
 
 function drawDashboard(d) {

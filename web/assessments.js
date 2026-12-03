@@ -1,5 +1,5 @@
 "use strict";
-// 量表（選填） card under the note (ticket 05): the therapist copies a paper BSRS-5 into the
+// 量表（選填） (ticket 05; in the side drawer since UX3 ticket 09): the therapist copies a paper BSRS-5 into the
 // session. The server holds the questions, adds up the total and keeps every revision; this page
 // only shows them. Loaded after app.js and uses its helpers (el, api, post, busy, toast, put).
 // All text goes in as text nodes. The questionnaire is not part of the signed note.
@@ -11,38 +11,105 @@ async function loadAssessmentDefs() {
   return assessmentDefs;
 }
 
-// Called by renderSession after the page is drawn; the card sits under the note, also on a signed one.
-async function decorateAssessments(r) {
-  const main = document.getElementById("main");
-  const old = document.getElementById("assessments-card");
-  if (old) old.remove();
-  if (!r || !main) return;
+// ---------- state of this session's questionnaires (UX3 ticket 09) ----------
+// The status line carries one entry (scaleEntry) that says what is filled in; the questionnaires
+// themselves live in the side drawer (kind "assessments", drawerSpecs in app.js). Only a number
+// goes in the entry: no colour and no band, whatever HAVEN_CLINICAL_AIDS says.
+let scales = null; // { sid, current: {BSRS5, CLINICIAN6}, failed } for the open session; null while loading
+
+const SCALES_NOTE = "選填，不會簽入紀錄，也不會出現在匯出檔裡；確認紀錄後仍可補填或修改。";
+
+// 「量表：BSRS-5 13・心理師評估 未填」, or null while it is not known yet.
+function scaleEntryText() {
+  if (!scales || !session || scales.sid !== session.session_id) return null;
+  if (scales.failed) return "量表：載入失敗，按此重試";
+  const b = scales.current.BSRS5, c = scales.current.CLINICIAN6;
+  return `量表：${b ? `BSRS-5 ${b.data.total}` : "BSRS-5 未填"}・心理師評估 ${c ? "已填" : "未填"}`;
+}
+
+function scaleDrawerShowing() {
+  return drawerOpen && !!drawerSpec && drawerSpec.kind === "assessments";
+}
+
+// The status line's right side. A failed load retries; otherwise it opens or closes the drawer.
+function scaleEntry() {
+  const text = scaleEntryText();
+  if (!text) return null;
+  if (scales.failed) return el("button", { type: "button", class: "scales-entry", id: "scales-btn", onclick: () => decorateAssessments(session) }, text);
+  return el("button", { type: "button", class: "scales-entry", id: "scales-btn", "data-drawer-kind": "assessments", "aria-controls": "drawer",
+    "aria-expanded": String(scaleDrawerShowing()), onclick: (e) => toggleDrawer("assessments", e.currentTarget) }, text);
+}
+
+// Show the questionnaires in the drawer (the dashboard's click-through, the sign-area reminder).
+function openScalesDrawer(trigger) {
+  if (!drawerSpecs.assessments) return;
+  showDrawerKind("assessments");
+  openDrawer(trigger);
+}
+
+// In the sign area: shown only while neither questionnaire has a current version, and only on a
+// draft. It is a reminder: signTodo, ready_to_sign and the sign button never look at it.
+function renderScaleReminder() {
+  const box = document.getElementById("sign-scales");
+  if (!box) return;
+  const show = !!session && !session.signed && !!scales && !scales.failed && scales.sid === session.session_id
+    && !scales.current.BSRS5 && !scales.current.CLINICIAN6;
+  if (box.hidden === !show) return;
+  box.hidden = !show;
+  put(box, show ? [el("span", {}, "這次還沒填量表（選填） "),
+    el("button", { type: "button", id: "sign-scales-btn", onclick: (e) => openScalesDrawer(e.currentTarget) }, "填寫")] : null);
+}
+
+function scalesSaved(instrument, record) {
+  if (!scales || !session || scales.sid !== session.session_id) return;
+  scales.current[instrument] = record;
+  renderStatusLine();
+  renderScaleReminder();
+}
+
+// Called by renderSession after the page is drawn, on a signed note too. It builds the drawer's
+// content at once (the entry and the dashboard click-through need it) and fills it when loaded.
+// reopen: the drawer was showing the questionnaires before this redraw (or a reload): show them again.
+async function decorateAssessments(r, reopen) {
+  if (!r) return;
   const sid = r.session_id;
-  const card = el("section", { class: "paper assessments-card", id: "assessments-card", "aria-labelledby": "assessments-title" },
-    el("h3", { id: "assessments-title" }, "量表（選填）"),
-    el("p", { class: "draft-sub" }, "把紙本量表謄進來即可；不填也能完成紀錄。量表不會寫進簽署的紀錄或匯出檔，確認紀錄後仍可補填或修改。"),
-    el("div", { class: "assessment-tabs", role: "tablist" },
-      el("button", { type: "button", role: "tab", class: "assessment-tab", "aria-selected": "true", id: "tab-bsrs5" }, "BSRS-5"),
-      el("button", { type: "button", role: "tab", class: "assessment-tab", "aria-selected": "false", id: "tab-clinician6" }, "心理師評估")),
-    el("div", { id: "assessment-body", role: "tabpanel", "aria-labelledby": "tab-bsrs5" }, el("p", { class: "muted" }, "載入中…")));
-  main.append(card);
-  const body = card.querySelector("#assessment-body");
+  const keep = reopen === undefined ? scaleDrawerShowing() : !!reopen;
+  const tabBsrs = el("button", { type: "button", role: "tab", class: "assessment-tab", "aria-selected": "true", id: "tab-bsrs5" }, "BSRS-5");
+  const tabClin = el("button", { type: "button", role: "tab", class: "assessment-tab", "aria-selected": "false", id: "tab-clinician6" }, "心理師評估");
+  const body = el("div", { id: "assessment-body", class: "assessments-body", role: "tabpanel", "aria-labelledby": "tab-bsrs5" }, el("p", { class: "muted" }, "載入中…"));
+  const spec = {
+    kind: "assessments", className: "assessments", focus: '.assessment-tab[aria-selected="true"]',
+    title: "量表（選填）", pinTitle: "釘住：量表留在右側，紀錄往左移（視窗 1440 px 以上）", closeLabel: "關閉量表（Esc）",
+    body: [el("p", { class: "draft-sub", id: "scales-note" }, SCALES_NOTE),
+      el("div", { class: "assessment-tabs", role: "tablist" }, tabBsrs, tabClin), body],
+  };
+  drawerSpecs.assessments = spec;
+  scales = null;
+  if (keep) setDrawerContent(spec);
+  renderStatusLine();
+  renderScaleReminder();
+  const stale = () => !session || session.session_id !== sid || drawerSpecs.assessments !== spec;
   try {
     const [defs, current] = await Promise.all([loadAssessmentDefs(), api(`/api/sessions/${encodeURIComponent(sid)}/assessments`)]);
-    if (!card.isConnected) return; // the therapist moved to another page meanwhile
-    const tabs = { bsrs5: document.getElementById("tab-bsrs5"), clinician6: document.getElementById("tab-clinician6") };
+    if (stale()) return; // the therapist moved to another page meanwhile
+    scales = { sid, current: { BSRS5: current.BSRS5 || null, CLINICIAN6: current.CLINICIAN6 || null } };
     const show = (which) => {
-      for (const [name, tab] of Object.entries(tabs)) tab.setAttribute("aria-selected", name === which ? "true" : "false");
+      tabBsrs.setAttribute("aria-selected", which === "bsrs5" ? "true" : "false");
+      tabClin.setAttribute("aria-selected", which === "clinician6" ? "true" : "false");
       body.setAttribute("aria-labelledby", `tab-${which}`);
-      if (which === "bsrs5") drawBsrs5(body, sid, defs.BSRS5, current.BSRS5);
-      else drawClinician6(body, sid, defs.CLINICIAN6, current.CLINICIAN6);
+      if (which === "bsrs5") drawBsrs5(body, sid, defs.BSRS5, scales.current.BSRS5);
+      else drawClinician6(body, sid, defs.CLINICIAN6, scales.current.CLINICIAN6);
     };
-    tabs.bsrs5.addEventListener("click", () => show("bsrs5"));
-    tabs.clinician6.addEventListener("click", () => show("clinician6"));
+    tabBsrs.addEventListener("click", () => show("bsrs5"));
+    tabClin.addEventListener("click", () => show("clinician6"));
     show("bsrs5");
   } catch (err) {
+    if (stale()) return;
+    scales = { sid, failed: true };
     put(body, el("p", { class: "muted", role: "alert" }, `量表載入失敗：${err.message}`));
   }
+  renderStatusLine();
+  renderScaleReminder();
 }
 
 function drawBsrs5(body, sid, def, record) {
@@ -64,23 +131,30 @@ function drawBsrs5(body, sid, def, record) {
       return chosen ? Number(chosen.value) : null;
     });
     const first = answers.indexOf(null);
-    if (first >= 0) { put(result, el("span", { class: "problem" }, `第 ${first + 1} 題還沒有選。`)); return; }
+    if (first >= 0) { put(result, el("span", { class: "problem" }, `第 ${first + 1} 題還沒有選。`)); reveal(result); return; }
     busy(save, "儲存中", async () => {
       try {
         const out = await post(`/api/sessions/${encodeURIComponent(sid)}/assessments`,
           { instrument: "BSRS5", data: { items: answers.slice(0, 5), suicide_item: answers[5] }, base_revision: revision });
         revision = out.assessment.revision;
         showBsrs5Result(result, out.assessment);
+        scalesSaved("BSRS5", out.assessment);
         save.textContent = "儲存修改";
         toast("量表已儲存。");
       } catch (err) {
         put(result, el("span", { class: "problem" }, err.message));
         if (err.status === 409) put(result, el("span", { class: "problem" }, err.message, " "),
           el("button", { type: "button", onclick: () => decorateAssessments(session) }, "重新載入量表"));
+        reveal(result);
       }
     });
   });
   put(body, form);
+}
+
+// An error under the questionnaire is shown in the drawer's own scroll area: bring it into view.
+function reveal(node) {
+  node.scrollIntoView({ block: "nearest" });
 }
 
 // 心理師評估: six items, each 1-7 or 未評估 (null, not 1), a basis once there is a score, and
@@ -99,18 +173,20 @@ function drawClinician6(body, sid, def, record) {
     e.preventDefault();
     const items = cards.map((c) => c.read());
     const first = items.indexOf(null);
-    if (first >= 0) { put(result, el("span", { class: "problem" }, `第 ${first + 1} 題還沒有回答（選分數或「${def.unrated_label}」）。`)); return; }
+    if (first >= 0) { put(result, el("span", { class: "problem" }, `第 ${first + 1} 題還沒有回答（選分數或「${def.unrated_label}」）。`)); reveal(result); return; }
     busy(save, "儲存中", async () => {
       try {
         const out = await post(`/api/sessions/${encodeURIComponent(sid)}/assessments`,
           { instrument: "CLINICIAN6", data: { items }, base_revision: revision });
         revision = out.assessment.revision;
         showClinResult(result, out.assessment);
+        scalesSaved("CLINICIAN6", out.assessment);
         save.textContent = "儲存修改";
         toast("量表已儲存。");
       } catch (err) {
         put(result, el("span", { class: "problem" }, err.message, " "));
         if (err.status === 409) add(result, el("button", { type: "button", onclick: () => decorateAssessments(session) }, "重新載入量表"));
+        reveal(result);
       }
     });
   });

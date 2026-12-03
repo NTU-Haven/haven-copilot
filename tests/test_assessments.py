@@ -152,7 +152,7 @@ class PageTest(unittest.TestCase):
         js = (web / "assessments.js").read_text(encoding="utf-8")
         for unsafe in ("innerHTML", "insertAdjacentHTML", "document.write", "eval(", ".style.", "style:"):
             self.assertNotIn(unsafe, js)
-        self.assertIn("decorateAssessments(r);", (web / "app.js").read_text(encoding="utf-8"))
+        self.assertIn("decorateAssessments(r, reopenScales);", (web / "app.js").read_text(encoding="utf-8"))
         self.assertNotIn("總分 =", js)  # the total is the server's
 
 
