@@ -365,8 +365,10 @@ def _to_sign(c: dict) -> list[dict]:
         result = store.get_result(sid)
         if result is None or store.get_signature(sid) is not None:
             continue
+        # The same count as the client page's session row (orchestrator.sessions_meta).
+        pending = signing.pending_of_draft(result, transcript_edit.review_status(result, transcript_edit.revision(sid), False))["count"]
         out.append({"session_id": sid, "session_no": result.get("session_no"), "date": result.get("date"),
-                    "title": session_title.get(sid)})
+                    "title": session_title.get(sid), "pending": pending})
     return out
 
 

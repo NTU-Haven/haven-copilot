@@ -281,9 +281,7 @@ svg .cutoff { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
 /* The home page (DESIGN.md §4.1): what waits to be signed, beside the client list. */
 .to-sign h1 { font-family: var(--font-serif); font-size: var(--fs-title); margin: 0 0 var(--space-2); }
 .to-sign-count { font-weight: 600; margin: 0 0 var(--space-2); }
-.to-sign-list { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: grid; gap: var(--space-2); }
-.to-sign-list button { display: flex; gap: var(--space-3); font-size: var(--fs-ui); min-height: var(--btn-h-lg); text-align: left; }
-.to-sign-list .who { font-weight: 600; }
+.to-sign-list { margin-bottom: var(--space-3); }
 .upload { margin-top: var(--space-3); font-size: var(--fs-ui); }
 .upload-form, .ask-form { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-2); align-items: flex-end; }
 .field { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--fs-ui); flex: 1 1 12rem; }
@@ -796,3 +794,5 @@ svg .unrated { font-size: 9px; fill: var(--muted); }
 .caseload-table td.num { font-variant-numeric: tabular-nums; }
 .caseload-table td.high { color: var(--attention); background: var(--attention-bg); font-weight: 600; }
 .caseload-table .sort-btn, .caseload-table .link-btn { border: 0; background: none; padding: 0; font-weight: 600; text-decoration: underline; }
+
+.caseload-table th.group { text-align: center; border-bottom: 1px solid var(--line); font-weight: 600; color: var(--muted); }
