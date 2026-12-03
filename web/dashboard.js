@@ -108,9 +108,29 @@ function drawDashboard(d) {
       el("p", { class: "chart-note" }, "斷線處是「未評估」，不是 0 分，也不是 1 分。"),
       el("div", { class: "dash-six" }, six.map((s) => s.node))),
     detail,
+    issueGrid(d.issues),
     el("section", { class: "card" },
       el("h2", {}, "各次會談的量表"),
       d.sessions.length ? el("ul", { class: "dash-sessions" }, sessionButtons) : el("p", { class: "muted" }, "還沒有會談。")));
+}
+
+// 議題 × 會談次數 (ticket 08): a filled cell means the issue appeared in that signed note.
+function issueGrid(g) {
+  const head = el("h2", {}, "議題 × 會談次數");
+  if (!g || !g.sessions.length || !g.rows.length) {
+    return el("section", { class: "card" }, head,
+      el("p", { class: "muted" }, "還沒有已確認簽署的議題式會談紀錄。簽署後，各次談到的議題會在這裡排成格子圖。"));
+  }
+  const table = el("table", { class: "issue-grid" },
+    el("caption", { class: "chart-note" }, "有色的格子表示該次紀錄談到這個議題（只計已簽署的議題式紀錄；其他約定不列入）。"),
+    el("thead", {}, el("tr", {}, el("th", { scope: "col" }, "議題"),
+      g.sessions.map((s) => el("th", { scope: "col", title: s.date }, `第${s.session_no}次`)))),
+    el("tbody", {}, g.rows.map((r) => el("tr", {}, el("th", { scope: "row" }, r.name),
+      g.sessions.map((s) => {
+        const on = r.session_nos.includes(s.session_no);
+        return el("td", { class: on ? "on" : "", "aria-label": `${r.name}，第${s.session_no}次：${on ? "有談到" : "沒有"}` }, on ? "●" : "");
+      })))));
+  return el("section", { class: "card" }, head, el("div", { class: "issue-grid-wrap" }, table));
 }
 
 // One chart: x is the position among all session numbers (so the charts line up), y is min..max.

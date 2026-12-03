@@ -781,6 +781,11 @@ svg .dot.tone-warn { color: var(--attention); }
 svg .dot.tone-bad { color: var(--error); }
 svg .unrated { font-size: 9px; fill: var(--muted); }
 .dash-detail { min-height: 1.5em; color: var(--muted); }
+.issue-grid-wrap { overflow-x: auto; }
+.issue-grid { border-collapse: collapse; font-size: var(--fs-ui); }
+.issue-grid th, .issue-grid td { border: 1px solid var(--line); padding: var(--space-1) var(--space-2); text-align: center; min-width: 3em; }
+.issue-grid th[scope="row"] { text-align: left; white-space: nowrap; }
+.issue-grid td.on { background: var(--ink); color: var(--paper); }
 .dash-sessions { list-style: none; padding: 0; display: grid; gap: var(--space-1); }
 .dash-session { display: flex; gap: var(--space-2); justify-content: space-between; width: 100%; text-align: left; }
 

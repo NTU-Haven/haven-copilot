@@ -349,6 +349,81 @@ class Pie3ApiTest(ServerCase, unittest.TestCase):
         self.assertNotIn("議題：", text)
 
 
+class Pie3IssueGridApiTest(ServerCase, unittest.TestCase):
+    """Ticket 08: the issue x session grid in the dashboard response."""
+
+    def setUp(self):
+        saved = (config.DEFAULT_TEMPLATE, config.ENABLED_TEMPLATES)
+        config.DEFAULT_TEMPLATE, config.ENABLED_TEMPLATES = "PIE3", ("PIE3", "PIE")
+        self.addCleanup(lambda: (setattr(config, "DEFAULT_TEMPLATE", saved[0]), setattr(config, "ENABLED_TEMPLATES", saved[1])))
+
+    def grid(self, client="C001"):
+        status, d = self.call(f"/api/clients/{client}/dashboard")
+        self.assertEqual(status, 200, d)
+        return d["issues"]
+
+    def sign3(self, sid, mutate=None):
+        status, r = self.call(f"/api/sessions/{sid}/process", {"discard_edits": True})
+        self.assertEqual(status, 200, r)
+        note = payload_of(r)
+        if mutate:
+            mutate(note)
+        status, v = self.call(f"/api/sessions/{sid}/verify", note)
+        self.assertEqual(status, 200, v)
+        note["base_revision"] = v["revision"]
+        status, sig = self.call(f"/api/sessions/{sid}/sign", {"signed_by": "王", "note": note})
+        self.assertEqual(status, 200, sig)
+        return r["note"]["issues"]
+
+    def test_grid_follows_signed_pie3_notes_only(self):
+        # an empty grid and a draft that is not signed
+        self.assertEqual(self.grid(), {"sessions": [], "rows": []})
+        status, r = self.call("/api/sessions/C001-S04/process", {"discard_edits": True})
+        self.assertEqual(status, 200, r)
+        self.assertEqual(self.grid(), {"sessions": [], "rows": []})  # a draft's issues are not in it
+
+        # signed: that session's issues appear, 其他約定 never does
+        def other(n):
+            n["issues"][0] = {"label": "其他", "other_name": "搬家"}
+        issues = self.sign3("C001-S04", other)
+        g = self.grid()
+        self.assertEqual([s["session_no"] for s in g["sessions"]], [4])
+        names = {r["name"] for r in g["rows"]}
+        self.assertIn("其他：搬家", names)
+        self.assertNotIn(templates.OTHER_AGREEMENTS, {r["label"] for r in g["rows"]})
+        self.assertEqual(len(g["rows"]), len(issues) - 1)
+        self.assertTrue(all(r["session_nos"] == [4] for r in g["rows"]))
+        self.assertEqual(next(r for r in g["rows"] if r["name"] == "其他：搬家")["other_name"], "搬家")
+
+        # a second note with a different 其他 name is a separate row
+        def other2(n):
+            n["issues"][0] = {"label": "其他", "other_name": "養寵物"}
+        self.sign3("C001-S03", other2)
+        g = self.grid()
+        self.assertEqual([s["session_no"] for s in g["sessions"]], [3, 4])
+        by_name = {r["name"]: r["session_nos"] for r in g["rows"]}
+        self.assertEqual(by_name["其他：搬家"], [4])
+        self.assertEqual(by_name["其他：養寵物"], [3])
+
+    def test_a_signed_v2_note_does_not_count(self):
+        status, r = self.call("/api/sessions/C002-S05/process?template=PIE", {"discard_edits": True})
+        self.assertEqual(status, 200, r)
+        note = {"template": "PIE", "sections": {k: [{"text": s["text"], "evidence": s["evidence"], "source": s["source"]} for s in v]
+                                                for k, v in r["note"]["sections"].items()},
+                "base_revision": r["revision"], "not_discussed": ["SAFETY"]}
+        note["sections"]["NEXT"] = [{"text": "下週續談。", "evidence": [], "source": "transcript"}]
+        status, sig = self.call("/api/sessions/C002-S05/sign", {"signed_by": "王", "note": note})
+        self.assertEqual(status, 200, sig)
+        self.assertEqual(self.grid("C002"), {"sessions": [], "rows": []})
+
+    def test_page_code_is_el_only(self):
+        from pathlib import Path
+        js = (Path(__file__).resolve().parent.parent / "web" / "dashboard.js").read_text(encoding="utf-8")
+        self.assertIn("function issueGrid", js)
+        for bad in ("innerHTML", "outerHTML", "insertAdjacentHTML", ".style."):
+            self.assertNotIn(bad, js)
+
+
 class Pie3UiTest(unittest.TestCase):
     def test_issue_cards_are_built_with_el_and_without_inline_code(self):
         from pathlib import Path

@@ -52,6 +52,34 @@ def _sessions(client: dict) -> list[dict]:
     return sorted(out, key=lambda s: (s["session_no"], s["session_id"]))
 
 
+def issue_grid(client: dict) -> dict:
+    """Issue x session grid (ticket 08): which issues appeared in which signed PIE3 notes.
+
+    Only signed notes of template PIE3 count (a draft, an unsigned session or a v2 note does not).
+    Rows are the vocabulary issues that appear at least once, in vocabulary order, then each 其他
+    short name; 其他約定 is not an issue and is never a row. ``sessions`` are the signed PIE3
+    sessions (the columns); ``rows[i]["session_nos"]`` are the columns where the issue appeared."""
+    from . import templates
+    sessions, seen = [], {}
+    for s in _sessions(client):
+        note = store.get_signed_note(s["session_id"]) if s["signed"] else None
+        if not note or note.get("template") != "PIE3":
+            continue
+        sessions.append({"session_id": s["session_id"], "session_no": s["session_no"], "date": s["date"]})
+        for issue in note.get("issues") or []:
+            label = issue.get("label")
+            if label == templates.OTHER_AGREEMENTS:
+                continue
+            name = (issue.get("other_name") or "").strip() if label == "其他" else ""
+            seen.setdefault((label, name), []).append(s["session_no"])
+    def order(key):
+        label, name = key
+        return (templates.ISSUE_LABELS.index(label) if label in templates.ISSUE_LABELS else 99, name)
+    rows = [{"label": label, "other_name": name, "name": f"其他：{name}" if name else label,
+             "session_nos": sorted(set(nos))} for (label, name), nos in sorted(seen.items(), key=lambda kv: order(kv[0]))]
+    return {"sessions": sessions, "rows": rows}
+
+
 def build(client: dict) -> dict:
     found = _rows(client["id"])
     spec = assessments.definitions()
@@ -70,6 +98,7 @@ def build(client: dict) -> dict:
         "alias": client.get("alias", ""),
         "clinical_aids": config.CLINICAL_AIDS,
         "sessions": _sessions(client),
+        "issues": issue_grid(client),
         "bsrs5": {"name": spec[assessments.BSRS5]["name"], "max": outcome.MEASURES["BSRS5"]["max"],
                   "suicide_max": assessments.BSRS5_MAX, "points": bsrs},
         "clinician6": {"name": spec[assessments.CLINICIAN6]["name"], "min": 1, "max": 7,
