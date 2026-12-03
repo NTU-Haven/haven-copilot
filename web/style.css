@@ -23,7 +23,7 @@
   --verified: #2e6b4f;      /* only the ✓ */
   --error: #a3211a;         /* only system errors (save failed, connection lost) */
   --error-bg: #fbe5e3;
-  --brand: #25605b;         /* only the 「Haven 心港」 wordmark */
+  --brand: #25605b;         /* only the logo in the header (.brand) */
 
   /* Type (§9): 明體 for the note, 黑體 (system) for the interface. Four sizes on the
      scalable root size; the interface size never drops below 14 px. */
@@ -153,8 +153,8 @@ h1, h2, h3, h4, h5, h6 { font-size: var(--fs-ui); }
   display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); flex-wrap: wrap;
   padding: var(--space-2) var(--space-4); background: var(--paper); border-bottom: 1px solid var(--line);
 }
-.brand { /* the wordmark: one face, one weight, in the 明體 of the page titles */ font-family: var(--font-serif); font-weight: 700; font-size: var(--fs-section); line-height: 1.2; color: var(--brand); }
-.brand .zh { color: inherit; font-weight: inherit; }
+.brand { /* the logo (inline svg, text as paths): its height is the old wordmark's font size; currentColor = --brand */ font-size: var(--fs-section); color: var(--brand); }
+.brand svg { height: 1em; width: auto; display: block; }
 .status { font-size: var(--fs-ui); color: var(--muted); display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
 .pill { padding: var(--space-1) var(--space-2); border-radius: var(--radius); background: var(--desk); color: var(--ink); }
 .pill.good { background: var(--desk); color: var(--verified); }

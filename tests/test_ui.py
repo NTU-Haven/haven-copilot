@@ -149,6 +149,29 @@ class TokenTest(unittest.TestCase):
         self.assertEqual(users, [".brand"])
         self.assertIn("button.primary { background: var(--ink);", CSS)  # the primary button is solid ink
 
+    def test_header_logo_is_inline_svg_named_once(self):
+        # 2026-12-03 LOGO: the inline svg takes --brand through currentColor (an <img> would not), and
+        # its aria-label is the brand's only name, so a screen reader says 「Haven 心港」 once.
+        brand = HTML.split('<div class="brand">', 1)[1].split("</div>", 1)[0]
+        self.assertTrue(brand.startswith("<svg "), brand[:40])
+        self.assertIn('role="img"', brand)
+        self.assertIn('aria-label="Haven 心港"', brand)
+        self.assertIn("<title>Haven 心港</title>", brand)
+        self.assertNotIn("<img", brand)
+        self.assertEqual(brand.count("Haven 心港"), 2)  # aria-label and title, no hidden copy beside them
+        self.assertIn('stroke="currentColor"', brand)
+        self.assertNotIn('fill="#', brand + HTML.split('<div class="brand">', 1)[1].split("</svg>", 1)[0])  # no fixed colour
+        logo = (REPO / "web" / "brand" / "haven-logo.svg").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r' d="([^"]*)"', brand), re.findall(r' d="([^"]*)"', logo))  # same paths as the file
+        self.assertIn(".brand svg { height: 1em; width: auto; display: block; }", CSS)
+        self.assertRegex(CSS, r"\.brand \{[^}]*font-size: var\(--fs-section\);[^}]*color: var\(--brand\);")
+        self.assertNotIn(".brand .zh", CSS)
+
+    def test_brand_contrast_is_on_the_header_background(self):
+        # ContrastTest checks --brand on --paper in every palette; that is the header's background.
+        self.assertRegex(CSS, r"\.topbar \{[^}]*background: var\(--paper\);")
+        self.assertIn(("brand", "paper"), ContrastTest.PAIRS)
+
     def test_fonts_are_served_by_haven(self):
         faces = re.findall(r"@font-face \{([^}]*)\}", CSS)
         self.assertEqual(len(faces), 2)
@@ -222,7 +245,7 @@ class SourceTest(unittest.TestCase):
         self.assertIn("風險線索", JS)  # the text tag on a risk line
         self.assertGreaterEqual((HTML + JS).count("aria-live"), 6)
         self.assertNotIn("placeholder=\"會談編號", HTML)  # a label, not only a placeholder
-        self.assertIn('lang="en"', HTML)
+        # lang="en" on 「Haven」 went with the text wordmark: the header logo is now one svg named by aria-label.
         self.assertNotIn("scrollIntoView({ block: \"center\", behavior: \"smooth\" });\n  });\n}", JS.split("function focusNextBlocking")[0])
 
     def test_layout_keeps_two_columns_on_a_zoomed_projector(self):  # UX-18
@@ -1606,13 +1629,12 @@ class DesignA17DrawerClickOutsideTest(unittest.TestCase):
 
 
 class WordmarkTest(unittest.TestCase):
-    """The 「Haven 心港」 wordmark is set like the page titles: 明體 700, both words alike."""
+    """2026-12-03: the text wordmark became the logo (an inline svg, its text as paths); the
+    checks are in test_header_logo_is_inline_svg_named_once."""
 
-    def test_wordmark_in_one_face_and_weight(self):
-        self.assertIn("font-family: var(--font-serif); font-weight: 700; font-size: var(--fs-section); line-height: 1.2; color: var(--brand); }", CSS)
-        self.assertIn(".brand { /* the wordmark", CSS)
-        self.assertIn(".brand .zh { color: inherit; font-weight: inherit; }", CSS)
-        self.assertIn('<div class="brand"><span lang="en">Haven</span> <span class="zh">心港</span></div>', HTML)
+    def test_no_text_wordmark_left(self):
+        self.assertNotIn('<span class="zh">心港</span>', HTML)
+        self.assertNotRegex(CSS, r"\.brand \{[^}]*font-family")
 
 
 class LegacyDraftConvertTest(ServerCase, unittest.TestCase):
