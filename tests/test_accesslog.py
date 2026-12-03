@@ -2,7 +2,7 @@ import json
 import sys
 import unittest
 import urllib.request
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 from helpers import ServerCase
 
@@ -77,12 +77,15 @@ class AccessLogTest(ServerCase, unittest.TestCase):
             self.assertEqual(f.stat().st_mode & 0o777, 0o600)
 
     def test_sweep_removes_files_older_than_30_days(self):
+        # The sweep purges against the date of the time it is given (UTC here), so the test counts
+        # from that same date: from local midnight to 08:00 in Taiwan, date.today() is a day ahead.
+        now = datetime.now(timezone.utc)
         d = accesslog.log_dir()
-        old = d / f"access-{(date.today() - timedelta(days=31)).isoformat()}.log"
-        recent = d / f"access-{(date.today() - timedelta(days=29)).isoformat()}.log"
+        old = d / f"access-{(now.date() - timedelta(days=31)).isoformat()}.log"
+        recent = d / f"access-{(now.date() - timedelta(days=29)).isoformat()}.log"
         old.write_text("{}\n")
         recent.write_text("{}\n")
-        audio.sweep(datetime.now(timezone.utc))
+        audio.sweep(now)
         self.assertFalse(old.exists())
         self.assertTrue(recent.exists())
 
