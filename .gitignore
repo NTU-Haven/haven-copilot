@@ -25,6 +25,14 @@ data/audio/*
 # Written on the B70 copy by the sync, so results there name the commit they ran on.
 SYNCED_COMMIT
 batch9.log
+# Run output on the B70 copy: scripts/b70-haven.sh writes a new log on every start,
+# and ad-hoc smoke and benchmark runs leave logs in the repo root. Commit a result
+# on purpose (git add -f) when it belongs in the record.
+docs/release-gate/haven-*.log
+/*.log
+# Local environment files; .env can hold keys.
+.env
+.env.*
 
 # Local working material, kept out of git: design tickets, browser-tool logs, review notes and feedback.
 .scratch/
