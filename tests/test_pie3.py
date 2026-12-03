@@ -12,7 +12,7 @@ from helpers import ServerCase  # noqa: F401  (also sets HAVEN_LLM=demo)
 from test_export import raw
 
 from haven import config, human_fields, store, templates
-from haven.agents.verifier import Verifier
+from haven.agents.verifier import VERIFIER_VERSION, Verifier
 from haven.agents.writer import NoteWriter
 from haven.llm import OpenAICompatLLM
 from haven.models import Note, NoteSentence, Segment, Transcript
@@ -362,3 +362,64 @@ class Pie3UiTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Pie3SpeakerCheckApiTest(ServerCase, unittest.TestCase):
+    """Ticket 03 over HTTP: the role/speaker reminder, signing past it, refresh of an old draft, a recap."""
+
+    setUp = Pie3ApiTest.setUp
+    draft3 = Pie3ApiTest.draft3
+
+    def mismatched_draft(self, sid="C001-S04"):
+        r = self.draft3(sid)
+        note = payload_of(r)
+        segs = {g.id: g for g in load_transcript(sid).segments}
+        # Move a therapist line under a P: role P, evidence only the therapist.
+        line = next(i for i, s in segs.items() if s.speaker == "therapist")
+        p = next(s for s in note["sections"]["ISSUES"] if s["pie"] == "P")
+        p["text"], p["evidence"] = segs[line].text, [line]
+        return note, p
+
+    def test_flagged_sentence_is_a_reminder_and_signs_without_confirmation(self):
+        note, p = self.mismatched_draft("C002-S05")
+        status, v = self.call("/api/sessions/C002-S05/verify", note)
+        self.assertEqual(status, 200, v)
+        flagged = [s for s in v["note"]["sections"]["ISSUES"] if s["rule"] == "speaker_mismatch"]
+        self.assertEqual([s["text"] for s in flagged], [p["text"]])
+        self.assertFalse(flagged[0]["must_confirm"])
+        self.assertEqual(flagged[0]["status"], "weak")
+        note["base_revision"] = v["revision"]
+        status, sig = self.call("/api/sessions/C002-S05/sign", {"signed_by": "王", "note": note})
+        self.assertEqual(status, 200, sig)
+
+    def test_matching_roles_are_not_flagged(self):
+        r = self.draft3("C001-S04")
+        status, v = self.call("/api/sessions/C001-S04/verify", payload_of(r))
+        self.assertEqual(status, 200, v)
+        self.assertFalse([s for s in v["note"]["sections"]["ISSUES"] if s["rule"] == "speaker_mismatch"])
+
+    def test_an_old_verifier_version_is_rechecked_when_the_draft_is_opened(self):
+        note, _ = self.mismatched_draft()
+        status, v = self.call("/api/sessions/C001-S04/verify", note)
+        self.assertEqual(status, 200, v)
+        stored = store.get_result("C001-S04")
+        stored["verification"]["verifier_version"] = "2026.12-1"
+        for s in stored["note"]["sections"]["ISSUES"]:
+            if s.get("rule") == "speaker_mismatch":
+                s.update(status="supported", rule="", check="", reason="")
+        store.save_result("C001-S04", stored)
+        status, opened = self.call("/api/sessions/C001-S04/open", {})
+        self.assertEqual(status, 200, opened)
+        self.assertTrue([s for s in opened["note"]["sections"]["ISSUES"] if s["rule"] == "speaker_mismatch"])
+        self.assertEqual(store.get_result("C001-S04")["verification"]["verifier_version"], VERIFIER_VERSION)
+
+    def test_a_recap_gets_issues_and_no_speaker_mismatch(self):
+        sid = "C001-S98"
+        t = Transcript(sid, "C001", 98, "2026-12-01", [
+            Segment(1, 0.0, 1.0, "therapist", "個案這週睡不著，常常半夜醒來。", "recap"),
+            Segment(2, 1.0, 2.0, "therapist", "我們討論了睡前習慣，約定先記錄一週睡眠。", "recap")], input_mode="recap")
+        note = NoteWriter(None).run(t, "PIE3")
+        Verifier(None).run(note, t)
+        sentences = note.sections["ISSUES"]
+        self.assertTrue(sentences and note.issues)
+        self.assertFalse([s for s in sentences if s.rule == "speaker_mismatch"])
