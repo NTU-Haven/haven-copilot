@@ -30,6 +30,7 @@ function applyTheme() {
   const label = dark ? "切換淺色" : "切換深色";
   btn.textContent = label;
   btn.title = dark ? "改用淺色畫面（投影時較清楚）" : "改用深色畫面";
+  btn.dataset.next = dark ? "light" : "dark"; // below 1100 px the CSS shows only an icon for it
 }
 
 applyTheme();

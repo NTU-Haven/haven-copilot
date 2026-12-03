@@ -3592,7 +3592,11 @@ function signedIn() {
   document.getElementById("login").hidden = true;
   if (me.user) {
     document.getElementById("account").hidden = false;
-    document.getElementById("account-name").textContent = `${me.user.display_name}（${me.user.username}）`;
+    const who = `${me.user.display_name}（${me.user.username}）`;
+    document.getElementById("account-name").textContent = who;
+    // Below 1100 px the name is hidden to make room in the header; 登出 still says who is signed in.
+    document.getElementById("logout-btn").title = `登出 ${who}`;
+    document.getElementById("logout-btn").setAttribute("aria-label", `登出 ${who}`);
     document.getElementById("admin-btn").hidden = me.user.role !== "admin";
   }
   lastActive = Date.now();

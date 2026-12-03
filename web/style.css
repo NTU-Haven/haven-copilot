@@ -511,6 +511,13 @@ dialog .field, dialog .check { margin: var(--space-2) 0; font-size: var(--fs-ui)
   .sim-note { margin: 0; }
   main { padding: var(--space-4); }
   .timings { display: none; } /* keep the note near the top of a short projector screen */
+  /* The header (2026-12-04, see .topbar button below): the theme button shows only an icon over
+     its words, which stay its accessible name and title; the account name moves into 登出. */
+  #theme-btn { position: relative; width: var(--btn-h); padding: 0; overflow: hidden; color: transparent; }
+  #theme-btn::before { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink); content: "\263E\FE0E" / ""; }
+  #theme-btn[data-next="light"]::before { content: "\2600\FE0E" / ""; }
+  #account-name { display: none; }
+  .topbar-right, .page-head { gap: var(--space-2); }
 }
 
 /* ---------- accounts and recording (2026-11-18) ---------- */
@@ -759,6 +766,11 @@ body.page-session .page-head { flex-wrap: nowrap; }
 body.page-session .crumbs { min-width: 0; overflow: hidden; }
 body.page-session .crumbs ol { flex-wrap: nowrap; white-space: nowrap; }
 body.page-session .topbar-right { flex-wrap: nowrap; }
+/* 2026-12-04: at 853 px (1280 px at 150 %) the header with the logo and the always-shown theme
+   button had no room: button words broke onto two lines and the breadcrumb lost the session.
+   Header buttons never wrap; below 1100 px the theme button is an icon (its words stay its
+   accessible name and title) and the account name is hidden (登出 carries it as title and name). */
+.topbar button, .topbar summary { white-space: nowrap; }
 html:has(> body.page-session) { scroll-padding-top: calc(var(--head-h) + var(--status-h) + var(--space-4)); }
 .status-line {
   position: sticky; top: var(--head-h); z-index: 24; height: var(--status-h); display: flex; align-items: center;

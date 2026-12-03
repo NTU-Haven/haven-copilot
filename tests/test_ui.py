@@ -1550,6 +1550,18 @@ class DesignA15DarkModeTest(unittest.TestCase):
         self.assertIn("切換深色", self.THEME)
         self.assertNotIn("#theme-btn[hidden]", CSS)
 
+    def test_narrow_header_keeps_room_for_the_breadcrumb(self):
+        # 2026-12-04: at 853 px the logo, the always-shown theme button and the account name left
+        # the breadcrumb no room. Below 1100 px: theme button as an icon, account name hidden.
+        self.assertIn(".topbar button, .topbar summary { white-space: nowrap; }", CSS)
+        narrow = CSS.split("@media (max-width: 1100px) {", 1)[1].split("\n}", 1)[0]
+        self.assertIn("#theme-btn { position: relative; width: var(--btn-h); padding: 0; overflow: hidden; color: transparent; }", narrow)
+        self.assertIn('#theme-btn[data-next="light"]::before', narrow)
+        self.assertIn('/ ""', narrow)  # the icon is decoration: the button's words stay its name
+        self.assertIn("#account-name { display: none; }", narrow)
+        self.assertIn(".topbar-right, .page-head { gap: var(--space-2); }", narrow)
+        self.assertIn('getElementById("logout-btn").setAttribute("aria-label", `登出 ${who}`)', JS)
+
     def test_css_has_both_ways_into_dark(self):
         for sel in (':root:not([data-theme="light"]) {', ':root:not([data-theme="light"]) .paper {',
                     ':root[data-theme="dark"] {', ':root[data-theme="dark"] .paper {'):
