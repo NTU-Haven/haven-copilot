@@ -21,7 +21,14 @@
 # (HAVEN_CONVERT_CMD, scripts/ffmpeg-in-container.sh): vLLM itself refused an .m4a on 2026-11-28.
 #
 # Settings (environment): HAVEN_HOSTNAMES (default 192.168.2.2:8888), HAVEN_ASR_REFINE (default 1),
-# HAVEN_PORT (default 8765). HAVEN_TRUST_LOOPBACK is set to 0 below (see the note there). Accounts: create them first with scripts/add_user.py.
+# HAVEN_PORT (default 8765), HAVEN_ADMIN_FROM_NETWORK (default 1). Accounts: create them first with scripts/add_user.py.
+#
+# Why HAVEN_ADMIN_FROM_NETWORK=1: every request reaches Haven through the proxy, and since clinic
+# security ticket 01 a request carrying proxy headers (X-Forwarded-*) is never "from this machine".
+# Without the flag the admin page (accounts, client assignments, 系統狀態) refuses everything with
+# 「帳號與個案指派只能在主機上操作」, and the B70 has no other browser. With it, the admin page needs
+# an admin sign-in only. The B70 holds simulated data only; a clinic host never sets this.
+# Unlock (locked mode) and /metrics still refuse proxied requests; neither is used here.
 set -u
 cd "$(dirname "$0")/.."
 
@@ -54,6 +61,7 @@ mkdir -p docs/release-gate
 LOG="docs/release-gate/haven-$(date +%Y%m%d-%H%M).log"
 echo "log: $LOG"
 HAVEN_HOSTNAMES="${HAVEN_HOSTNAMES:-192.168.2.2:8888}" \
+HAVEN_ADMIN_FROM_NETWORK="${HAVEN_ADMIN_FROM_NETWORK:-1}" \
 HAVEN_LLM=openai HAVEN_LLM_URL=http://127.0.0.1:8000 HAVEN_MODEL=qwen3-32b-awq \
 HAVEN_ASR=openai HAVEN_ASR_URL=http://127.0.0.1:8001 HAVEN_ASR_MODEL=whisper \
 HAVEN_ASR_REFINE="${HAVEN_ASR_REFINE:-1}" HAVEN_PORT="$PORT" \
