@@ -38,7 +38,10 @@ WEAK = 0.25
 # Stored with every signed note and with the cached verdicts. Change it whenever
 # a rule changes, so a verdict from older rules is never reused.
 # 2026.11-9: each verdict also says how it was reached (check, rule, mismatch; Design A ticket 07).
-VERIFIER_VERSION = "2026.11-9"
+# 2026.12-1: a PIE3 sentence whose role (P, I, E) and cited speaker disagree is held as speaker_mismatch.
+VERIFIER_VERSION = "2026.12-1"
+ROLE_SPEAKER = {"P": "client", "E": "client", "I": "therapist"}
+ROLE_MISMATCH_REASON = "說話者對不上：P、E 應引用個案的話，I 應引用心理師的話；請確認這句歸在對的位置"
 MEASURE_MISMATCH = "量表句與系統依量表資料產生的內容不符。量表句不可修改：請還原，或改寫成引用逐字稿的句子"
 
 _TIME = re.compile(r"這週|下週|上週|本週|今天|明天|昨天|下次|上次|每天|每週|週[一二三四五六日]")
@@ -299,6 +302,13 @@ class Verifier:
             if guessed and s.status == "supported" and (_CLIENT_SAID.search(s.text) or _THERAPIST_SAID.search(s.text) or about_risk(s)):
                 s.status, s.reason = "weak", SPEAKER_GUESSED
                 s.check, s.rule = "similarity", "speaker_guessed"
+            # An issue sentence (PIE3): P and E quote the client, I quotes the therapist. A reminder only
+            # (weak, never must_confirm); a dictation has one voice, so it is not checked.
+            known = [segs[e].speaker for e in s.evidence if e in segs]
+            if (s.pie in ROLE_SPEAKER and not recap.is_recap(t) and s.status == "supported" and known
+                    and all(sp in ("client", "therapist") and sp != ROLE_SPEAKER[s.pie] for sp in known)):
+                s.status, s.reason = "weak", ROLE_MISMATCH_REASON
+                s.check, s.rule = "similarity", "speaker_mismatch"
             instructed = any(_INSTRUCTION.search(segs[e].text) for e in s.evidence if e in segs)
             if instructed and s.status == "supported":
                 s.status, s.reason = "weak", INSTRUCTION_REASON

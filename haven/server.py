@@ -656,7 +656,7 @@ class Handler(BaseHTTPRequestHandler):
         except templates.UnknownTemplate as e:
             self._error(HTTPStatus.BAD_REQUEST, str(e), "沒有這個紀錄模板，請重新選擇模板。")
         except (BadRequest, signing.BadNote, transcript_edit.BadEdit) as e:
-            self._error(HTTPStatus.BAD_REQUEST, str(e), "送出的資料格式不正確。")
+            self._error(HTTPStatus.BAD_REQUEST, str(e), getattr(e, "zh", None) or "送出的資料格式不正確。")
         except transcript_edit.EditRefused as e:
             self._error(HTTPStatus.CONFLICT, str(e), e.zh)
         except HttpError as e:
@@ -1106,6 +1106,7 @@ class Handler(BaseHTTPRequestHandler):
         if forged:
             raise Refused(f"{len(forged)} score line(s) do not match the questionnaire data",
                           f"有 {len(forged)} 句量表句和量表資料不一致。量表句由系統依量表資料產生，不能修改；請還原後再確認。", blocking=forged)
+        signing.check_issue_structure(note)  # BadNote -> 400: an issue without a P sentence
         if verification["total"] == 0:
             raise Refused("the note has no sentences", "紀錄是空的，不能確認。請至少寫下一句引用逐字稿的紀錄。")
         left = human_fields.placeholders(note)

@@ -25,15 +25,26 @@ def stamp_origins(note: dict, ai_note: dict | None) -> None:
     citations, or other words citing a line an AI sentence of that section cites:
     "ai_edited". Anything else: "human". Score lines the server writes are "ai"."""
     ai_sections = (ai_note or {}).get("sections", {})
+
+    def place(sentence, issues):  # (role, issue label) of an issue sentence; (None, None) for any other
+        n = sentence.get("issue")
+        label = issues[n] if isinstance(n, int) and 0 <= n < len(issues) else None
+        return (sentence.get("pie"), label)
+
+    mine = [(i.get("label"), i.get("other_name", "")) for i in note.get("issues", [])]
+    theirs_issues = [(i.get("label"), i.get("other_name", "")) for i in (ai_note or {}).get("issues", [])]
     for key, items in note.get("sections", {}).items():
         theirs = ai_sections.get(key, [])
-        exact = {(s["text"], tuple(s.get("evidence") or [])) for s in theirs}
+        exact = {(s["text"], tuple(s.get("evidence") or []), place(s, theirs_issues)) for s in theirs}
+        same_words = {(s["text"], tuple(s.get("evidence") or [])) for s in theirs}
         texts = {s["text"] for s in theirs}
         cited = {e for s in theirs for e in (s.get("evidence") or [])}
         for s in items:
             evidence = s.get("evidence") or []
-            if s.get("source") == "measure" or (s["text"], tuple(evidence)) in exact:
+            if s.get("source") == "measure" or (s["text"], tuple(evidence), place(s, mine)) in exact:
                 s["origin"] = "ai"
+            elif (s["text"], tuple(evidence)) in same_words and place(s, mine) != (None, None):
+                s["origin"] = "ai_edited"  # moved to another issue, or given another role
             elif s["text"] in texts or cited.intersection(evidence):
                 s["origin"] = "ai_edited"
             else:

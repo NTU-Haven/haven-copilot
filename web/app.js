@@ -1406,6 +1406,7 @@ function markChanged() {
 
 function adoptNote(note) {
   sentences = {};
+  adoptIssues(note);
   for (const [key, items] of Object.entries(note.sections)) {
     const f = templateField(key);
     const keepIt = (s) => !(f && f.optional && !session.signed && isPlaceholder(s.text)); // the server drops it too
@@ -1670,12 +1671,15 @@ function notePayload() {
         source: isDirty(s) ? "transcript" : (s.source || "transcript"),
         confirmed_by_therapist: confirmed.has(s.key) && !isDirty(s),
         keep_reason: confirmed.has(s.key) && !isDirty(s) ? (keepReasons.get(s.key) || "") : "",
+        ...(key === issuesFieldKey() ? { pie: s.pie, issue: s.issue } : {}),
       };
     });
   }
   const risk_dismissals = [...dismissed].map(([segment_id, reason]) => ({ segment_id, reason }));
   const not_discussed = [...attested].filter((key) => !(sections[key] || []).length);
-  return { payload: { template: session.note.template, sections, risk_dismissals, not_discussed }, keys, texts };
+  const payload = { template: session.note.template, sections, risk_dismissals, not_discussed };
+  if (issuesFieldKey()) payload.issues = noteIssues.map((i) => ({ label: i.label, ...(i.other_name ? { other_name: i.other_name } : {}) }));
+  return { payload, keys, texts };
 }
 
 function openRiskCues() {
@@ -2225,7 +2229,8 @@ function deletedRow() {
 function addTestSentence() {
   syncFromDom();
   const first = Object.keys(sentences)[0];
-  sentences[first].push({ key: nextKey++, text: "個案表示與母親關係良好，最近常一起出遊。", verifiedText: "", evidence: [], status: "unchecked", source: "transcript", reason: "" });
+  sentences[first].push({ key: nextKey++, text: "個案表示與母親關係良好，最近常一起出遊。", verifiedText: "", evidence: [], status: "unchecked", source: "transcript", reason: "",
+    ...(first === issuesFieldKey() ? { pie: "P", issue: 0 } : {}) });
   markChanged();
   renderNote();
   reverify();
@@ -2270,9 +2275,9 @@ function renderNote() {
       return el("div", { class: "note-section", "data-key": key },
         el("div", { class: "section-head" },
           el("h4", {}, sectionName(key)),
-          locked ? null : el("button", { type: "button", class: "add", onclick: () => addSentence(key) }, "＋ 新增句子")),
+          key === issuesFieldKey() ? null : locked ? null : el("button", { type: "button", class: "add", onclick: () => addSentence(key) }, "＋ 新增句子")),
         sectionHint(key) && !locked ? el("div", { class: "section-hint" }, sectionHint(key)) : null,
-        sectionRows(key, shown, locked),
+        key === issuesFieldKey() ? issueCards(key, locked) : sectionRows(key, shown, locked),
       );
     }),
   );

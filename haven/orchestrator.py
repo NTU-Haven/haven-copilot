@@ -141,10 +141,11 @@ class Orchestrator:
                              # The therapist's own confirmations in a saved working draft survive a re-check.
                              confirmed_by_therapist=s.get("confirmed_by_therapist") is True,
                              keep_reason=s.get("keep_reason", "") if isinstance(s.get("keep_reason"), str) else "",
-                             origin=s.get("origin") if s.get("origin") in ("ai", "ai_edited", "human") else "ai")
+                             origin=s.get("origin") if s.get("origin") in ("ai", "ai_edited", "human") else "ai",
+                             pie=s.get("pie", ""), issue=s.get("issue"))
                 for s in items]
             for k, items in stored["sections"].items()
-        }, stored.get("engine", ""), stored.get("warnings", []))
+        }, stored.get("engine", ""), stored.get("warnings", []), issues=stored.get("issues", []))
         human_fields.mark_therapist_authored(note)
         result["verification"] = self.verifier.run(note, transcript, measures)
         result["note"] = to_dict(note)

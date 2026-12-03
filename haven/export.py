@@ -62,6 +62,26 @@ def _template_of(sid: str, note: dict):
     return tpl, (tpl.name if tpl else str(tid)), version
 
 
+_ROLE_TITLES = {"P": "P 個案陳述", "I": "I 心理師處遇", "E": "E 個案回應"}
+
+
+def _issue_lines(note: dict, items: list[dict], md: bool) -> list[str]:
+    """An issue field (PIE3): one block per issue with its P, I and E, then 其他約定."""
+    out = []
+    for n, issue in enumerate(note.get("issues") or []):
+        mine = [s for s in items if s.get("issue") == n and s.get("text")]
+        agreements = issue.get("label") == templates.OTHER_AGREEMENTS
+        name = templates.OTHER_AGREEMENTS if agreements else "議題：" + (f"其他（{issue['other_name']}）" if issue.get("other_name") else issue.get("label", ""))
+        out += [f"## {name}" if md else f"【{name}】"]
+        for role in (("I",) if agreements else templates.PIE_ROLES):
+            texts = [s["text"] for s in mine if s.get("pie") == role]
+            if not agreements:
+                out.append(f"### {_ROLE_TITLES[role]}" if md else _ROLE_TITLES[role])
+            out += [f"- {t}" if md else t for t in texts] or ["（無）"]
+        out.append("")
+    return out
+
+
 def render(sid: str, fmt: str) -> str:
     signature, note = store.get_signature(sid), store.get_signed_note(sid)
     if not signature or note is None:
@@ -79,6 +99,9 @@ def render(sid: str, fmt: str) -> str:
     out += [f"- {k}：{v}" if md else f"{k}：{v}" for k, v in meta]
     out.append("")
     for key in keys:
+        if tpl and key == tpl.issues_field and note.get("issues"):  # a v2 note has no issues: it prints as before
+            out += _issue_lines(note, sections.get(key, []), md)
+            continue
         label = labels.get(key, key)
         out.append(f"## {label}" if md else f"【{label}】")
         texts = [s.get("text", "") for s in sections.get(key, []) if s.get("text")]

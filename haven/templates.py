@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 GENERATE = "generate"
 HUMAN_ONLY = "human_only"
 AI_MODES = (GENERATE, HUMAN_ONLY)
-FALLBACKS = ("subjective", "assessment", "plan", "therapist", "risk", "interview")
+FALLBACKS = ("subjective", "assessment", "plan", "therapist", "risk", "interview", "issues")
 DEFAULT = "SOAP"  # the template of the original demo data; the product default is default_id()
 
 
@@ -121,6 +121,9 @@ class Field:
     # A generated field that may be signed empty only once the therapist has stated it was not
     # discussed (Design A ticket 10, DESIGN.md §6.4; haven/attestation.py). QUAL 安全相關敘述.
     attest_empty: bool = False
+    # An issue field (PIE3 ISSUES): the field is a list of issues, each with P, I and E sentences,
+    # kept as one flat sentence list (``pie`` and ``issue`` on each sentence) plus ``Note.issues``.
+    issues: bool = False
 
 
 @dataclass(frozen=True)
@@ -140,14 +143,32 @@ class Template:
     def generated(self) -> tuple[Field, ...]:
         return tuple(f for f in self.fields if f.ai_mode == GENERATE)
 
+    @property
+    def issues_field(self) -> str | None:
+        """The key of the issue field, or None for a template with flat sentence fields."""
+        return next((f.key for f in self.fields if f.issues), None)
+
     def public(self) -> dict:
         """What the browser needs: ids, labels and hints, not the model instructions."""
-        return {"id": self.id, "version": self.version, "name": self.name,
-                "fields": [{"key": f.key, "label": f.label, "ai_mode": f.ai_mode, "hint": f.hint, "empty": f.empty,
-                            "optional": f.optional, "attest_empty": f.attest_empty} for f in self.fields]}
+        out = {"id": self.id, "version": self.version, "name": self.name,
+               "fields": [{"key": f.key, "label": f.label, "ai_mode": f.ai_mode, "hint": f.hint, "empty": f.empty,
+                           "optional": f.optional, "attest_empty": f.attest_empty, "issues": f.issues} for f in self.fields]}
+        if self.issues_field:
+            out.update(issue_labels=list(ISSUE_LABELS), other_label=OTHER_LABEL, other_agreements=OTHER_AGREEMENTS,
+                       max_issues=MAX_ISSUES, max_per_cell=MAX_PER_CELL, pie_roles=list(PIE_ROLES))
+        return out
 
 
 _REGISTRY: dict[str, Template] = {}
+
+# --- issue vocabulary (PIE3) -------------------------------------------------------
+ISSUE_LABELS = ("工作", "學業", "家庭", "伴侶", "人際", "睡眠", "情緒", "身體健康", "自我認同", "其他")
+OTHER_LABEL = "其他"  # a label outside the list becomes this one, the original text kept as other_name
+OTHER_AGREEMENTS = "其他約定"  # the fixed last card: referrals, next appointment; its sentences are all I
+MAX_ISSUES = 6  # per note, 其他約定 not counted
+MAX_PER_CELL = 3  # sentences in one P, I or E cell (constrains the model's reply only)
+MAX_OTHER_NAME = 20
+PIE_ROLES = ("P", "I", "E")
 
 
 def register(template: Template, replace: bool = False) -> Template:
@@ -285,6 +306,44 @@ PIE = register(Template(
               "不要寫沒有說出口的安排；沒有就留空陣列）",
               fallback="plan",
               hint="只寫會談中談定的作業、轉介、下次時間；提議而未談定的寫成「心理師提議」。"),
+        Field("SAFETY", "安全相關敘述（僅原文整理，不評估）",
+              "安全相關敘述（逐字稿中提到自殺、自傷、傷害他人、受暴或受虐、物質使用，以及保護因子與安全措施，" + _Q_COMMON
+              + "只整理說了什麼，保留否定語、時間和主詞；不要評估嚴重程度；沒有提到就留空陣列）",
+              fallback="risk", attest_empty=True,
+              hint="只整理逐字稿裡說到的安全相關內容，不是風險評估。"),
+        Field("OBSERVATION", "心理師觀察", "", ai_mode=HUMAN_ONLY, optional=True, empty="未填寫",
+              hint="外觀、情緒表現、非語言行為、語速等觀察；可由心理師自行撰寫，也可以留空；不會送給模型。"),
+        Field("FORMULATION", "評估與概念化", "", ai_mode=HUMAN_ONLY, optional=True, empty="未填寫",
+              hint="可由心理師自行撰寫，也可以留空；不會送給模型。"),
+        Field("NEXT", "後續計畫", "", ai_mode=HUMAN_ONLY, hint="由心理師自行撰寫；不會送給模型。"),
+    ),
+))
+
+
+# --- PIE3: 議題式會談紀錄 ----------------------------------------------------------
+# Issue-based PIE. A new id, not PIE version 3: the registry, the open-template list and the
+# closed-draft check all go by id, and the drafts and signed notes already stored as "PIE"
+# must keep resolving to the v2 definition. PIE (v2) stays registered for them but is no
+# longer in HAVEN_TEMPLATES. The ISSUES field holds the issues (label from ISSUE_LABELS, each
+# with P client statement, I therapist handling incl. advice and homework, E client response);
+# 其他約定 is the last, fixed issue. SAFETY, OBSERVATION, FORMULATION and NEXT are as in v2.
+
+_ISSUES_INSTRUCTIONS = (
+    "議題（" + _Q_COMMON + "先找出這次會談談到的議題，依第一次出現的順序排列，最多 " + str(MAX_ISSUES) + " 個；"
+    "每個議題的 label 必須是下列之一：" + "、".join(ISSUE_LABELS) + "；label 是「其他」時可以用 other_name 寫一個短名稱（例如「搬家」）；"
+    "每個議題分三格：P（個案陳述：個案說了什麼狀況，引用個案說的段落）、I（心理師處遇：心理師說了或做了什麼，含建議與已談定的作業，引用心理師說的段落）、"
+    "E（個案回應：個案對處遇的回應，引用個案說的段落）；每格 0 到 " + str(MAX_PER_CELL) + " 句，每個議題的 P 至少一句，個案沒有回應時 E 留空陣列，不要替個案編回應；"
+    "作業寫在它所屬議題的 I；心理師只是提議、逐字稿中沒有談定的作業，寫「心理師提議…」並在 E 附個案的回應；"
+    "轉介、下次會談時間這類不屬於任何議題的事，放進 label 為「" + OTHER_AGREEMENTS + "」的議題，只用 I 格；"
+    "人一律寫成「個案」「心理師」，句中任何位置都不用他、她、你、我，原話的第一、二人稱改寫成第三人稱，不要整句照抄原話；"
+    "保留否定語、時間和主詞；I 只寫心理師說了或做了什麼，不要替介入命名，也不要歸類為任何治療技術或學派；沒有就留空陣列）"
+)
+
+PIE3 = register(Template(
+    id="PIE3", version=3, name="議題式會談紀錄",
+    fields=(
+        Field("ISSUES", "會談議題", _ISSUES_INSTRUCTIONS, fallback="issues", issues=True,
+              hint="依議題分段：P 個案陳述、I 心理師處遇（含建議與作業）、E 個案回應；每句都引用逐字稿。"),
         Field("SAFETY", "安全相關敘述（僅原文整理，不評估）",
               "安全相關敘述（逐字稿中提到自殺、自傷、傷害他人、受暴或受虐、物質使用，以及保護因子與安全措施，" + _Q_COMMON
               + "只整理說了什麼，保留否定語、時間和主詞；不要評估嚴重程度；沒有提到就留空陣列）",
