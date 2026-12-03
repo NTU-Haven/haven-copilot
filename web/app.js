@@ -720,10 +720,11 @@ function setPage(kind) {
   if (kind !== "session") {
     moreOpen(false);
     put(document.getElementById("page-head"));
-    const drawer = document.getElementById("transcript");
+    const drawer = drawerEl();
     if (drawer) drawer.remove();
     drawerOpen = false;
     drawerSid = null;
+    drawerSpec = null;
     document.body.classList.remove("drawer-open");
     pendingAt = null;
     renderStatusLine();
@@ -778,7 +779,7 @@ function renderPageHead(r) {
         el("li", { "aria-current": "page" }, el("span", { id: "crumb-here" }, crumbName(r))))),
     caseTag(r),
     el("div", { class: "head-tools" },
-      el("button", { type: "button", id: "transcript-btn", "aria-controls": "transcript", "aria-expanded": String(drawerOpen),
+      el("button", { type: "button", id: "transcript-btn", "data-drawer-kind": "transcript", "aria-controls": "drawer", "aria-expanded": String(drawerOpen),
         onclick: (e) => (drawerOpen ? closeDrawer() : openDrawer(e.currentTarget)) }, "逐字稿"),
       el("div", { class: "more" },
         el("button", { type: "button", id: "more-btn", "aria-expanded": "false", "aria-controls": "more-panel",
@@ -808,17 +809,23 @@ document.addEventListener("click", (e) => {
   if (box && !box.contains(e.target) && !e.target.closest("dialog")) moreOpen(false);
 });
 
-// ---------- transcript drawer (Design A ticket 04, DESIGN.md §5.2) ----------
-// The transcript is a drawer on the right, about 480 px. It opens from the header's 逐字稿
-// and from any #number, scrolled to that line and marked. Esc or the close button shuts
-// it and gives the focus back to what opened it. At 1440 px and wider it can be pinned:
-// it becomes a column and the note moves left instead of being covered. Pinning is kept
-// for this browser tab (sessionStorage) and offered only at that width (CSS). A drawer that
-// covers the page (not pinned) also closes on a click outside it (Design A ticket 17).
+// ---------- the drawer (Design A ticket 04, DESIGN.md §5.2; content-neutral since UX3 ticket 08) ----------
+// The drawer is a panel on the right, about 480 px, that holds ONE kind of content at a time. What
+// it holds is a spec: { kind, className, title, body: [nodes], focus: selector, closeLabel, pinTitle }.
+// The mechanism below (open and close, Esc and ✕, the focus going back to what opened it, pinning
+// from 1440 px, a click outside closing it, leaving with the page) knows nothing about the
+// content. A trigger button carries data-drawer-kind (its spec's kind) and aria-controls="drawer".
+// setDrawerContent(spec) swaps the whole content and title; openDrawer(trigger) then opens it.
+// The transcript is the first content (transcriptSpec, in renderSession): opened from the header's
+// 逐字稿 and from any #number, scrolled to that line and marked. Pinned, it becomes a column and the
+// note moves left instead of being covered; pinning is kept for this browser tab (sessionStorage)
+// and offered only at that width (CSS). A drawer that covers the page (not pinned) also closes on a
+// click outside it (Design A ticket 17).
 
 let drawerOpen = false;
 let drawerSid = null;        // the session the drawer was open for (a redraw keeps it open)
 let drawerTrigger = null;    // what opened it: the focus goes back there on close
+let drawerSpec = null;       // the content it holds now (its kind says which trigger button is "expanded")
 let drawerPinned = (() => { try { return sessionStorage.getItem("haven.drawerPinned") === "1"; } catch (err) { return false; } })();
 const PIN_WIDTH = matchMedia("(min-width: 1440px)");
 let drawerUses = 0;          // counts clicks that used the drawer (opened it, or a #number marked lines in it)
@@ -827,35 +834,82 @@ function pinnedNow() {
   return drawerPinned && PIN_WIDTH.matches;
 }
 
+function drawerEl() {
+  return document.getElementById("drawer");
+}
+
+// The buttons that open a kind of content, and the one that opened what is showing now.
+function drawerButtons() {
+  return Array.from(document.querySelectorAll("[data-drawer-kind]"));
+}
+function drawerHome() {
+  return drawerSpec ? drawerButtons().find((b) => b.getAttribute("data-drawer-kind") === drawerSpec.kind) || null : null;
+}
+
+// The title row (title, 釘住, ✕) and the body, in the order they sit in the drawer.
+function drawerParts(spec) {
+  return [
+    el("div", { class: "drawer-head" },
+      el("h2", { id: "drawer-title" }, spec.title),
+      el("button", { type: "button", class: "drawer-pin", id: "drawer-pin", "aria-pressed": String(drawerPinned),
+        title: spec.pinTitle, onclick: togglePin }, "釘住"),
+      el("button", { type: "button", class: "drawer-close", "aria-label": spec.closeLabel, title: spec.closeLabel, "aria-keyshortcuts": "Escape", onclick: () => closeDrawer() }, "✕")),
+    ...spec.body,
+  ];
+}
+
+// A new drawer element holding spec (renderSession puts it beside main). It is not open yet.
+function buildDrawer(spec) {
+  drawerSpec = spec;
+  return el("section", { class: `drawer ${spec.className || ""}`.trim(), id: "drawer", "aria-labelledby": "drawer-title" }, ...drawerParts(spec));
+}
+
+// Swap what the open or closed drawer holds: all of the content and the title at once. The focus
+// stays where it was, unless it was inside the old content: then it goes to the new content.
+function setDrawerContent(spec) {
+  const drawer = drawerEl();
+  if (!drawer) return;
+  const inside = drawer.contains(document.activeElement);
+  drawerSpec = spec;
+  drawer.className = `drawer ${spec.className || ""}`.trim();
+  drawer.replaceChildren(...drawerParts(spec));
+  setDrawer(drawerOpen);
+  if (inside) focusDrawerContent();
+}
+
+function focusDrawerContent() {
+  const drawer = drawerEl();
+  const target = drawer && drawerSpec && drawerSpec.focus ? drawer.querySelector(drawerSpec.focus) : null;
+  if (target) target.focus({ preventScroll: true });
+}
+
 function setDrawer(open) {
   drawerOpen = !!open;
   drawerSid = open && session ? session.session_id : null;
   document.body.classList.toggle("drawer-open", drawerOpen);
   document.body.classList.toggle("drawer-pinned", drawerPinned);
-  const btn = document.getElementById("transcript-btn");
-  if (btn) btn.setAttribute("aria-expanded", String(drawerOpen));
+  for (const btn of drawerButtons()) {
+    btn.setAttribute("aria-expanded", String(drawerOpen && !!drawerSpec && btn.getAttribute("data-drawer-kind") === drawerSpec.kind));
+  }
   const pin = document.getElementById("drawer-pin");
   if (pin) pin.setAttribute("aria-pressed", String(drawerPinned));
 }
 
 // focus: move the keyboard into the drawer (not when it is a pinned column the therapist reads beside the note).
 function openDrawer(trigger, focus = true) {
-  const drawer = document.getElementById("transcript");
+  const drawer = drawerEl();
   if (!drawer) return;
   if (trigger && !drawer.contains(trigger)) drawerTrigger = trigger;
   drawerUses++;
   setDrawer(true);
-  if (focus && !pinnedNow()) {
-    const lines = drawer.querySelector(".transcript-lines");
-    if (lines) lines.focus({ preventScroll: true });
-  }
+  if (focus && !pinnedNow()) focusDrawerContent();
 }
 
 // returnFocus false: a click elsewhere closed it, and the focus goes where that click puts it.
 function closeDrawer(returnFocus = true) {
-  const inside = document.getElementById("transcript")?.contains(document.activeElement);
+  const inside = drawerEl()?.contains(document.activeElement);
   setDrawer(false);
-  const back = drawerTrigger && drawerTrigger.isConnected ? drawerTrigger : document.getElementById("transcript-btn");
+  const back = drawerTrigger && drawerTrigger.isConnected ? drawerTrigger : drawerHome();
   drawerTrigger = null;
   if (!returnFocus) return;
   if (back && (inside || document.activeElement === document.body || document.activeElement === back)) back.focus({ preventScroll: true });
@@ -879,7 +933,7 @@ function showSegments(ids, trigger) {
 // a pinned column stays, a modal dialog's clicks are its own, and the keyboard closes with Esc.
 let outsidePress = null;
 document.addEventListener("pointerdown", (e) => {
-  const drawer = document.getElementById("transcript");
+  const drawer = drawerEl();
   outsidePress = drawerOpen && !pinnedNow() && e.button === 0 && drawer && !drawer.contains(e.target)
     && !document.querySelector("dialog[open]") ? { uses: drawerUses } : null;
 }, true);
@@ -892,7 +946,7 @@ document.addEventListener("click", (e) => {
 
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || e.defaultPrevented || !drawerOpen || document.querySelector("dialog[open]")) return;
-  const drawer = document.getElementById("transcript");
+  const drawer = drawerEl();
   if (!drawer) return;
   // A pinned column stays while the therapist works on the note; Esc inside it still closes it.
   if (pinnedNow() && !drawer.contains(document.activeElement)) return;
@@ -2382,7 +2436,7 @@ function speakerNoteRow() {
   const held = speakerHeldSentences();
   if (!held.length || !session || session.signed) return null;
   const segs = guessedSegments().length;
-  const confirmBtn = segs && document.querySelector("#transcript .who-pick")
+  const confirmBtn = segs && document.querySelector("#drawer .who-pick")
     ? el("button", { type: "button", class: "primary", onclick: (e) => openSpeakerConfirm(e.currentTarget) }, "對照逐字稿確認") : null;
   const keepAll = el("button", { type: "button", class: "confirm", id: "bulk-keep-btn", onclick: (e) => bulkKeep(e.currentTarget, held.length) },
     `已聽過錄音，一次保留這 ${held.length} 句`);
@@ -2399,7 +2453,7 @@ function speakerNoteRow() {
 
 // The drawer in its speaker mode: every guessed line has its picker, 〔全部確認〕 at the foot.
 function openSpeakerConfirm(trigger) {
-  const drawer = document.getElementById("transcript");
+  const drawer = drawerEl();
   if (!drawer) return;
   drawer.classList.add("confirm-mode");
   openDrawer(trigger, false);
@@ -2692,29 +2746,30 @@ function renderSession(r, focusSeg) {
   const riskSegs = new Set(r.risk ? r.risk.flags.map((f) => f.segment_id) : []); // no risk report with the clinical aids off
 
   const unconfirmed = locked ? [] : r.transcript.filter((s) => s.speaker_source === "model" || s.speaker_source === "none");
-  const transcript = el("section", { class: "transcript drawer", id: "transcript", "aria-labelledby": "drawer-title" },
-    el("div", { class: "drawer-head" },
-      el("h2", { id: "drawer-title" }, "逐字稿", r.input_mode === "recap" ? el("span", { class: "recap-tag" }, " 會後口述紀錄") : null),
-      el("button", { type: "button", class: "drawer-pin", id: "drawer-pin", "aria-pressed": String(drawerPinned),
-        title: "釘住：逐字稿留在右側，紀錄往左移（視窗 1440 px 以上）", onclick: togglePin }, "釘住"),
-      el("button", { type: "button", class: "drawer-close", "aria-label": "關閉逐字稿（Esc）", title: "關閉逐字稿（Esc）", "aria-keyshortcuts": "Escape", onclick: () => closeDrawer() }, "✕")),
-    r.input_mode === "recap" ? el("p", { class: "muted" }, "會後口述：只有心理師一人的聲音，不需要確認說話者。") : null,
-    unconfirmed.length ? el("div", { class: "speaker-bar" },
-      el("span", {}, `${unconfirmed.length} 段的說話者是推測的。請對照錄音逐段更正，再按「全部確認」；確認後${r.risk ? "風險判讀和" : ""}查核會重算。`)) : null,
-    el("div", { class: "transcript-lines", tabindex: "0" },
-      r.transcript.map((s) => el("div", { class: `seg${riskSegs.has(s.id) ? " risk" : ""}`, id: `seg-${s.id}` },
-        el("span", { class: "t" }, `#${s.id} ${fmtTime(s.start)}`),
-        unconfirmed.includes(s)
-          ? el("select", { class: "who-pick", id: `who-${s.id}`, "data-seg": s.id, "aria-label": `#${s.id} 的說話者` },
-            [["", "未確認"], ["therapist", "心理師"], ["client", "個案"]].map(([v, label]) =>
-              el("option", { value: v, selected: s.speaker === v || (!v && s.speaker === "unknown") }, label + (v && s.speaker === v ? "（推測）" : ""))))
-          : el("span", { class: `who ${s.speaker}`, title: s.speaker_source === "confirmed" ? "心理師已對照錄音確認" : "" }, speakerName(s)),
-        el("span", { class: "said" }, riskSegs.has(s.id) ? el("span", { class: "risk-tag" }, "風險線索") : null, s.text),
-      ))),
-    unconfirmed.length ? el("div", { class: "drawer-foot" },
-      el("button", { type: "button", class: "primary", id: "speakers-btn", onclick: (e) => confirmSpeakers(e.currentTarget) }, "全部確認"),
-      el("span", { class: "muted" }, `${unconfirmed.length} 段待確認`)) : null,
-  );
+  const transcript = buildDrawer({
+    kind: "transcript", className: "transcript", focus: ".transcript-lines",
+    title: ["逐字稿", r.input_mode === "recap" ? el("span", { class: "recap-tag" }, " 會後口述紀錄") : null],
+    pinTitle: "釘住：逐字稿留在右側，紀錄往左移（視窗 1440 px 以上）",
+    closeLabel: "關閉逐字稿（Esc）",
+    body: [
+      r.input_mode === "recap" ? el("p", { class: "muted" }, "會後口述：只有心理師一人的聲音，不需要確認說話者。") : null,
+      unconfirmed.length ? el("div", { class: "speaker-bar" },
+        el("span", {}, `${unconfirmed.length} 段的說話者是推測的。請對照錄音逐段更正，再按「全部確認」；確認後${r.risk ? "風險判讀和" : ""}查核會重算。`)) : null,
+      el("div", { class: "transcript-lines", tabindex: "0" },
+        r.transcript.map((s) => el("div", { class: `seg${riskSegs.has(s.id) ? " risk" : ""}`, id: `seg-${s.id}` },
+          el("span", { class: "t" }, `#${s.id} ${fmtTime(s.start)}`),
+          unconfirmed.includes(s)
+            ? el("select", { class: "who-pick", id: `who-${s.id}`, "data-seg": s.id, "aria-label": `#${s.id} 的說話者` },
+              [["", "未確認"], ["therapist", "心理師"], ["client", "個案"]].map(([v, label]) =>
+                el("option", { value: v, selected: s.speaker === v || (!v && s.speaker === "unknown") }, label + (v && s.speaker === v ? "（推測）" : ""))))
+            : el("span", { class: `who ${s.speaker}`, title: s.speaker_source === "confirmed" ? "心理師已對照錄音確認" : "" }, speakerName(s)),
+          el("span", { class: "said" }, riskSegs.has(s.id) ? el("span", { class: "risk-tag" }, "風險線索") : null, s.text),
+        ))),
+      unconfirmed.length ? el("div", { class: "drawer-foot" },
+        el("button", { type: "button", class: "primary", id: "speakers-btn", onclick: (e) => confirmSpeakers(e.currentTarget) }, "全部確認"),
+        el("span", { class: "muted" }, `${unconfirmed.length} 段待確認`)) : null,
+    ],
+  });
 
   const notePanel = el("section", { class: `paper note-card${locked ? " locked" : ""}`, "aria-label": "會談紀錄" },
     el("div", { class: "draft-head" },
@@ -2757,7 +2812,7 @@ function renderSession(r, focusSeg) {
     ? el("div", { class: "warnings", id: "warnings", role: "alert" }, engineWarnings.map((w) => el("div", {}, w))) : null;
   const keepOpen = (drawerOpen && drawerSid === r.session_id) || pinnedNow(); // before setPage clears it
   const reopened = !document.body.classList.contains("page-session") || !oldSessionIs(r.session_id);
-  const oldDrawer = document.getElementById("transcript");
+  const oldDrawer = drawerEl();
   const linesTop = oldDrawer && drawerSid === r.session_id ? oldDrawer.querySelector(".transcript-lines").scrollTop : 0;
   setPage("session");
   renderPageHead(r); // before the note: the check details it fills are in the 更多 menu

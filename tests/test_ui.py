@@ -746,9 +746,10 @@ class DesignA03HeaderTest(unittest.TestCase):
 
     def test_transcript_button(self):
         # Design A ticket 04: the button opens and closes the transcript drawer.
-        self.assertIn('id: "transcript-btn", "aria-controls": "transcript", "aria-expanded": String(drawerOpen)', self.HEAD)
+        self.assertIn('id: "transcript-btn", "data-drawer-kind": "transcript", "aria-controls": "drawer", "aria-expanded": String(drawerOpen)', self.HEAD)
         self.assertIn("onclick: (e) => (drawerOpen ? closeDrawer() : openDrawer(e.currentTarget))", self.HEAD)
-        self.assertIn('el("section", { class: "transcript drawer", id: "transcript"', JS)
+        self.assertIn('el("section", { class: `drawer ${spec.className || ""}`.trim(), id: "drawer"', JS)
+        self.assertIn('kind: "transcript", className: "transcript"', JS)
 
 
 class DesignA04DrawerTest(unittest.TestCase):
@@ -769,7 +770,7 @@ class DesignA04DrawerTest(unittest.TestCase):
     def test_esc_and_close_give_the_focus_back(self):
         # ticket 17: closeDrawer(returnFocus = true); only a click outside passes false
         close = JS.split("function closeDrawer(returnFocus = true) {")[1].split("\n}")[0]
-        self.assertIn("drawerTrigger && drawerTrigger.isConnected ? drawerTrigger : document.getElementById(\"transcript-btn\")", close)
+        self.assertIn("drawerTrigger && drawerTrigger.isConnected ? drawerTrigger : drawerHome()", close)
         self.assertIn("back.focus(", close)
         esc = JS.split("document.addEventListener(\"keydown\", (e) => {\n  if (e.key !== \"Escape\" || e.defaultPrevented || !drawerOpen")[1].split("\n});")[0]
         self.assertIn("closeDrawer();", esc)
@@ -777,7 +778,8 @@ class DesignA04DrawerTest(unittest.TestCase):
         more = JS.split("function moreOpen(open) {")[1].split("\nfunction ")[0]
         self.assertIn("e.preventDefault(); // handled", more)  # Esc in 更多 does not also close the drawer
         # Design A ticket 16: the icon-only ✕ says the same to the eye (title) and the screen reader.
-        self.assertIn('el("button", { type: "button", class: "drawer-close", "aria-label": "關閉逐字稿（Esc）", title: "關閉逐字稿（Esc）", "aria-keyshortcuts": "Escape"', self.SESSION)
+        self.assertIn('closeLabel: "關閉逐字稿（Esc）"', self.SESSION)
+        self.assertIn('class: "drawer-close", "aria-label": spec.closeLabel, title: spec.closeLabel, "aria-keyshortcuts": "Escape"', JS)
         # Esc while editing a sentence or a transcript line is theirs (they prevent the default)
         edit = (REPO / "web" / "transcript_edit.js").read_text(encoding="utf-8")
         self.assertIn('if (e.key === "Escape") { e.preventDefault(); put(said, kept); }', edit)
@@ -791,7 +793,7 @@ class DesignA04DrawerTest(unittest.TestCase):
         self.assertIn(".drawer-pin { display: inline-flex;", wide)
         self.assertIn("body.page-session.drawer-pinned.drawer-open .layout { grid-template-columns: minmax(0, 1fr) 480px; }", wide)
         self.assertIn("position: sticky", wide)  # a column beside the note, not over it
-        self.assertIn('"aria-pressed": String(drawerPinned)', self.SESSION)
+        self.assertIn('"aria-pressed": String(drawerPinned)', JS.split("function drawerParts(")[1].split("\n}")[0])
 
     def test_drawer_size_motion_and_hiding(self):
         drawer = CSS.split(".drawer {")[1].split("}")[0]
@@ -806,6 +808,7 @@ class DesignA04DrawerTest(unittest.TestCase):
     def test_drawer_lives_beside_main_and_leaves_with_the_page(self):
         self.assertIn('main.replaceChildren(head, warnings || "", el("div", { class: "workspace" }, notePanel));', self.SESSION)
         self.assertIn("main.after(transcript);", self.SESSION)
+        self.assertIn("const transcript = buildDrawer({", self.SESSION)
         page = JS.split("function setPage(kind) {")[1].split("\n}")[0]
         self.assertIn("drawer.remove();", page)
         self.assertIn('document.body.classList.remove("drawer-open");', page)
@@ -1153,7 +1156,8 @@ class DesignA02BaselineTest(unittest.TestCase):
         render = JS.split("function renderSession(")[1].split("\nasync function ")[0].split("\nfunction ")[0]
         self.assertEqual(render.count('el("h1"'), 1)
         # the only h2 is the transcript drawer's title (Design A ticket 04)
-        self.assertEqual(re.findall(r'el\("h2", \{[^}]*\}', render), ['el("h2", { id: "drawer-title" }'])
+        self.assertEqual(re.findall(r'el\("h2", \{[^}]*\}', render), [])  # the drawer's title is built by drawerParts
+        self.assertEqual(re.findall(r'el\("h2", \{[^}]*\}', JS.split("function drawerParts(")[1].split("\n}")[0]), ['el("h2", { id: "drawer-title" }'])
         self.assertIn('head.querySelector("h1").focus', render)
         self.assertIn(".session-head h1", CSS)
         self.assertNotIn(".session-head h2", CSS)
@@ -1538,15 +1542,15 @@ class DesignA16PassTest(unittest.TestCase):
         icons = re.findall(r'(el\("button", \{[^}]*\}), "([^"\w]{1,2})"\)', self.WEB_JS)
         self.assertTrue(icons)  # the drawer's ✕ at least
         for attrs, text in icons:
-            label = re.search(r'"aria-label": "([^"]+)"', attrs)
-            title = re.search(r'title: "([^"]+)"', attrs)
+            label = re.search(r'"aria-label": ("[^"]+"|spec\.\w+)', attrs)  # the drawer's ✕ takes its words from the content's spec (same name for both)
+            title = re.search(r'title: ("[^"]+"|spec\.\w+)', attrs)
             self.assertTrue(label and title, text)
             self.assertEqual(label.group(1), title.group(1), text)
 
     def test_landmarks_and_one_h1(self):
         self.assertIn('<header class="topbar">', HTML)
         self.assertIn('<main id="main">', HTML)
-        self.assertIn('el("section", { class: "transcript drawer", id: "transcript", "aria-labelledby": "drawer-title" }', JS)  # a named region
+        self.assertIn('id: "drawer", "aria-labelledby": "drawer-title" }', JS)  # a named region
         self.assertEqual(len(re.findall(r'el\("h1"', JS.split("function toSignCard(")[1].split("\n}")[0])), 1)
         self.assertEqual(HTML.split('<template id="tpl-client">')[1].split("</template>")[0].count("<h1"), 1)
         render = JS.split("function renderSession(")[1].split("\nasync function ")[0]
@@ -1592,7 +1596,7 @@ class DesignA17DrawerClickOutsideTest(unittest.TestCase):
         self.assertIn("if (!returnFocus) return;", close)
         # the header button and ✕ still close it the old way, giving the focus back
         self.assertIn("onclick: (e) => (drawerOpen ? closeDrawer() : openDrawer(e.currentTarget))", JS)
-        self.assertIn('"aria-keyshortcuts": "Escape", onclick: () => closeDrawer() }', JS)
+        self.assertIn('"aria-keyshortcuts": "Escape", onclick: () => closeDrawer() }', JS)  # in drawerParts, for every content
 
 
 class WordmarkTest(unittest.TestCase):
