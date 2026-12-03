@@ -56,6 +56,7 @@ The request path is `web/app.js` → `haven/server.py` (one `ThreadingHTTPServer
 Read the matching file before debugging these; each records a root cause that is hard to see from the code.
 
 - `docs/solutions/loopback-trust.md`: unlock 404 / admin 403 / "not from this machine" on a clinic host or the B70 (LAN address is not loopback, proxy headers defeat loopback trust, `HAVEN_HEALTH_SKIP` for test boxes).
+- `docs/solutions/windows-port-shared-by-stale-servers.md`: on Windows a browser check shows old code although the code on disk is new (a stale `python -m haven` from another session still listens on the same port, because `SO_REUSEADDR` lets two servers bind one port; check `netstat` and use a free port per session).
 
 ## Invariants that tests enforce
 
