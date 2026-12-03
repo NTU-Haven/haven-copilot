@@ -22,7 +22,11 @@ MAX_REASON = 500
 
 
 class BadNote(ValueError):
-    """The payload is not a note (wrong types); answered with 400."""
+    """The payload is not a note (wrong types); answered with 400. ``zh`` is the message the page shows, if specific."""
+
+    def __init__(self, message, zh=None):
+        super().__init__(message)
+        self.zh = zh
 
 
 def transcript_sha256(session_id: str) -> str:
@@ -59,6 +63,57 @@ def remember(session_id: str, note: Note, llm_failed: bool = False, by_model: bo
         store.save_verdicts(session_id, transcript_sha256(session_id), VERIFIER_VERSION, verdicts)
 
 
+MAX_ISSUES_ERROR = "an issue note has at most {n} issues"
+
+
+def parse_issues(raw) -> list[dict]:
+    """The issue list the browser sent (label, other_name): every label must be in the vocabulary,
+    at most MAX_ISSUES besides 其他約定, which may appear once and only last. 其他約定 is always
+    present in the result (the fixed last card)."""
+    if raw is None:
+        raw = []
+    if not isinstance(raw, list):
+        raise BadNote("note.issues must be a list")
+    out = []
+    for i in raw:
+        if not isinstance(i, dict) or not isinstance(i.get("label"), str):
+            raise BadNote("each issue needs a label")
+        label = i["label"].strip()
+        if label not in templates.ISSUE_LABELS and label != templates.OTHER_AGREEMENTS:
+            raise BadNote(f"issue label {label!r} is not in the vocabulary", f"議題「{label}」不在詞表內，請從清單選擇。")
+        other = i.get("other_name", "")
+        if other is None:
+            other = ""
+        if not isinstance(other, str) or len(other.strip()) > templates.MAX_OTHER_NAME:
+            raise BadNote(f"other_name must be a short text (at most {templates.MAX_OTHER_NAME} characters)")
+        entry = {"label": label}
+        if other.strip() and label == templates.OTHER_LABEL:
+            entry["other_name"] = other.strip()
+        out.append(entry)
+    agreements = [n for n, i in enumerate(out) if i["label"] == templates.OTHER_AGREEMENTS]
+    if agreements and (len(agreements) > 1 or agreements[0] != len(out) - 1):
+        raise BadNote("其他約定 must be the last issue, and appear once", "「其他約定」必須是最後一個議題，而且只能有一個。")
+    if len(out) - len(agreements) > templates.MAX_ISSUES:
+        raise BadNote(MAX_ISSUES_ERROR.format(n=templates.MAX_ISSUES), f"一次會談最多 {templates.MAX_ISSUES} 個議題，請合併或刪除一些。")
+    if not agreements:
+        out.append({"label": templates.OTHER_AGREEMENTS})
+    return out
+
+
+def check_issue_structure(note: Note) -> None:
+    """The rule for signing an issue note: every issue besides 其他約定 has at least one P sentence.
+    (Labels, the limit of six and the roles are already checked when the payload is read.)"""
+    tpl = templates.find(note.template)
+    if tpl is None or not tpl.issues_field:
+        return
+    for n, issue in enumerate(note.issues):
+        if issue["label"] == templates.OTHER_AGREEMENTS:
+            continue
+        if not any(s.issue == n and s.pie == "P" for s in note.sections.get(tpl.issues_field, [])):
+            name = issue.get("other_name") or issue["label"]
+            raise BadNote(f"issue {name!r} has no P sentence", f"議題「{name}」沒有 P（個案陳述）的句子。請補寫，或刪除這個議題。")
+
+
 def note_from_payload(session_id: str, payload, template: str, engine: str, measures: list[str], with_model: bool = False) -> tuple[Note, list[str]]:
     """Builds the note to check from what the browser sent. Returns the note and the
     texts sent as score lines that are not the server's score lines. With
@@ -72,6 +127,7 @@ def note_from_payload(session_id: str, payload, template: str, engine: str, meas
     template = tpl.id
     known = store.get_verdicts(session_id, transcript_sha256(session_id), VERIFIER_VERSION)
     sections: dict[str, list[NoteSentence]] = {k: [] for k in tpl.keys}
+    issues = parse_issues(payload.get("issues")) if tpl.issues_field else []
     forged: list[str] = []
     for key, items in payload["sections"].items():
         if key not in sections:
@@ -93,14 +149,25 @@ def note_from_payload(session_id: str, payload, template: str, engine: str, meas
             keep_reason = item.get("keep_reason", "")
             if not isinstance(keep_reason, str) or len(keep_reason) > MAX_REASON:
                 raise BadNote("keep_reason must be a short text")
+            pie, issue = "", None
+            if key == tpl.issues_field:  # an issue sentence: its role and its issue are the browser's to set, within the rules
+                pie, issue = item.get("pie"), item.get("issue")
+                if pie not in templates.PIE_ROLES:
+                    raise BadNote("pie must be P, I or E", "議題句子的角色必須是 P、I 或 E。")
+                if not isinstance(issue, int) or isinstance(issue, bool) or not 0 <= issue < len(issues):
+                    raise BadNote("each issue sentence needs the index of its issue")
+                if issues[issue]["label"] == templates.OTHER_AGREEMENTS and pie != "I":
+                    raise BadNote("其他約定 holds only I sentences", "「其他約定」只能放 I（心理師處遇）的句子。")
             if text in measures and not evidence:
                 sections[key].append(NoteSentence(text, [], source="measure"))
                 continue
             if item.get("source") == "measure":
                 forged.append(text)
             s = NoteSentence(text, evidence, confirmed_by_therapist=confirmed,
-                             keep_reason=keep_reason.strip() if confirmed and not evidence else "")
+                             keep_reason=keep_reason.strip() if confirmed and not evidence else "", pie=pie, issue=issue)
             seen = known.get(_key(text, evidence))
+            if seen and pie and seen.get("rule") == "speaker_mismatch":
+                seen = None  # that verdict depends on the role this sentence had then
             if seen and with_model and not seen.get("by_model") and seen["status"] != "supported":
                 seen = None
             if item.get("source") == "measure":
@@ -109,7 +176,7 @@ def note_from_payload(session_id: str, payload, template: str, engine: str, meas
                 s.status, s.support, s.reason, s.model_rejected = seen["status"], seen["support"], seen["reason"], bool(seen.get("model_rejected"))
                 s.check, s.rule, s.mismatch = seen.get("check", ""), seen.get("rule", ""), seen.get("mismatch") or {}
             sections[key].append(s)
-    note = Note(template, sections, engine)
+    note = Note(template, sections, engine, issues=issues)
     human_fields.mark_therapist_authored(note)
     return note, forged
 

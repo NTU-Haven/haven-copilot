@@ -1103,7 +1103,7 @@ class DesignA02BaselineTest(unittest.TestCase):
         self.assertIn('add(plan.querySelector(".plan-body"),', brief)
         self.assertIn("plan.hidden = !lp;", brief)
         self.assertNotIn("plan.append(\n", brief)
-        for name in ("app.js", "templates.js", "transcript_edit.js", "jobs.js", "audio.js", "playback.js", "export.js", "recap.js", "regenerate.js"):
+        for name in ("app.js", "templates.js", "issues.js", "transcript_edit.js", "jobs.js", "audio.js", "playback.js", "export.js", "recap.js", "regenerate.js"):
             src = (REPO / "web" / name).read_text(encoding="utf-8")
             for call in re.findall(r"\.(?:append|prepend|before|after|replaceChildren)\(((?:[^()]|\([^()]*\))*)\)", src):
                 self.assertNotRegex(call, r"\?\s*[^:]+:\s*null\b|:\s*null\s*[,)]?$", f"{name}: {call[:80]}")

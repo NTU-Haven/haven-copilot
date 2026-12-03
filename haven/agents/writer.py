@@ -20,6 +20,7 @@ import json
 import os
 import re
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
 
 from .. import config, human_fields, recap, templates
 from ..llm import DATA_ONLY
@@ -63,13 +64,17 @@ def _prompt(t: Transcript, template: str, segments: list[Segment] | None = None,
     tpl = templates.get(template)
     # human_only fields are the therapist's: they are never sent to the model.
     sections = "\n".join(f'- "{f.key}": {_instructions(f, t)}' for f in tpl.generated)
-    keys = ", ".join(f'"{f.key}": [{{"text": "...", "evidence": [段落編號]}}]' for f in tpl.generated)
+    cell = '[{"text": "...", "evidence": [段落編號]}]'
+    keys = ", ".join((f'"{f.key}": [{{"label": "議題標籤", "other_name": "選填", "P": {cell}, "I": {cell}, "E": {cell}}}]' if f.issues
+                      else f'"{f.key}": [{{"text": "...", "evidence": [段落編號]}}]') for f in tpl.generated)
     where = f"（全長分成 {part[1]} 段處理，這是第 {part[0]} 段，只寫這一段的內容）" if part else ""
     limited = f"{tpl.risk_field} 以外每欄" if tpl.risk_field else "每欄"
     return (
         f"第 {t.session_no} 次會談逐字稿{where}，每行一段（id 是段落編號）：\n" + "\n".join(lines)
         + f"\n\n請撰寫 {tpl.id if tpl.id in ('SOAP', 'DAP') else tpl.name} 格式紀錄，各欄位意義：\n{sections}\n"
-        + f"{limited} {_per_part(part)} 句，每句簡短，只寫這段最重要的內容。只輸出 JSON：{{{keys}}}"
+        + (f"{limited} {_per_part(part)} 句，每句簡短，只寫這段最重要的內容。" if not tpl.issues_field else
+           f"議題每格 0 到 {templates.MAX_PER_CELL} 句，每個議題的 P 至少一句；其他欄 {_per_part(part)} 句；每句簡短，只寫這段最重要的內容。")
+        + f"只輸出 JSON：{{{keys}}}"
     )
 
 
@@ -103,11 +108,103 @@ def _evidence(value) -> list[int]:
     return []
 
 
+@dataclass
+class _Issue:
+    """One issue while the note is being written: a label and its P, I and E sentences."""
+    label: str
+    other_name: str = ""
+    cells: dict = field(default_factory=lambda: {r: [] for r in templates.PIE_ROLES})
+
+    @property
+    def key(self) -> tuple[str, str]:
+        return (self.label, self.other_name if self.label == templates.OTHER_LABEL else "")
+
+    def sentences(self) -> list[NoteSentence]:
+        return [s for r in templates.PIE_ROLES for s in self.cells[r]]
+
+    def first(self) -> int:
+        return min((min(s.evidence) for s in self.sentences() if s.evidence), default=10**9)
+
+
+def _cell(items, role: str) -> list[NoteSentence]:
+    if isinstance(items, dict):
+        items = [items]
+    out = []
+    for item in items if isinstance(items, list) else []:
+        if isinstance(item, dict) and str(item.get("text") or "").strip():
+            out.append(NoteSentence(text=str(item["text"]).strip(), evidence=_evidence(item.get("evidence")), pie=role))
+    return out
+
+
+def _cap(issues: list[_Issue]) -> list[_Issue]:
+    """At most MAX_ISSUES: the ones with the most sentences stay, in their original order."""
+    if len(issues) <= templates.MAX_ISSUES:
+        return issues
+    keep = sorted(range(len(issues)), key=lambda i: (-len(issues[i].sentences()), i))[:templates.MAX_ISSUES]
+    return [issues[i] for i in sorted(keep)]
+
+
+def _parse_issues(items) -> list[_Issue]:
+    """The issues of a v3 reply, cleaned: a label outside the list becomes 其他 (the text kept as
+    other_name), an issue with no P is dropped, 其他約定 holds only I sentences, at most six issues."""
+    if isinstance(items, dict):
+        items = [items]
+    out: list[_Issue] = []
+    for it in items if isinstance(items, list) else []:
+        if not isinstance(it, dict):
+            continue
+        label = str(it.get("label") or "").strip()
+        other = str(it.get("other_name") or "").strip()[:templates.MAX_OTHER_NAME]
+        cells = {r: _cell(it.get(r), r) for r in templates.PIE_ROLES}
+        if label == templates.OTHER_AGREEMENTS:
+            moved = [NoteSentence(s.text, s.evidence, pie="I") for r in templates.PIE_ROLES for s in cells[r]]
+            if moved:
+                out.append(_Issue(label, "", {"P": [], "I": moved, "E": []}))
+            continue
+        if label not in templates.ISSUE_LABELS:
+            other = other or label[:templates.MAX_OTHER_NAME]
+            label = templates.OTHER_LABEL
+        if not cells["P"]:
+            continue
+        out.append(_Issue(label, other if label == templates.OTHER_LABEL else "", cells))
+    return _cap_keep_agreements(out)
+
+
+def _cap_keep_agreements(issues: list[_Issue]) -> list[_Issue]:
+    return _cap([i for i in issues if i.label != templates.OTHER_AGREEMENTS]) + [i for i in issues if i.label == templates.OTHER_AGREEMENTS]
+
+
+def _merge_issues(parts: list[list[_Issue]]) -> tuple[list[dict], list[NoteSentence]]:
+    """Joins the issues of every part (same label, and for 其他 the same name, are one issue), puts
+    them in order of first appearance with 其他約定 last (always present), sorts each cell by
+    transcript position and returns the note's issue list and the flat, indexed sentence list."""
+    merged: dict[tuple[str, str], _Issue] = {}
+    for issues in parts:
+        for it in issues:
+            into = merged.setdefault(it.key, _Issue(it.label, it.other_name))
+            for r in templates.PIE_ROLES:
+                into.cells[r].extend(it.cells[r])
+    agreements = merged.pop((templates.OTHER_AGREEMENTS, ""), _Issue(templates.OTHER_AGREEMENTS))
+    ordered = sorted(_cap(list(merged.values())), key=lambda i: i.first()) + [agreements]
+    meta, flat = [], []
+    for n, it in enumerate(ordered):
+        meta.append({"label": it.label, **({"other_name": it.other_name} if it.other_name else {})})
+        for r in templates.PIE_ROLES:
+            for sent in sorted(it.cells[r], key=lambda x: min(x.evidence) if x.evidence else 10**9):
+                sent.pie, sent.issue = ("I" if it.label == templates.OTHER_AGREEMENTS else r), n
+                flat.append(sent)
+    return meta, flat
+
+
 def _parse(raw: dict | None, template: str) -> dict[str, list[NoteSentence]] | None:
     if not isinstance(raw, dict):
         return None
     out: dict[str, list[NoteSentence]] = {}
-    for key in (f.key for f in templates.get(template).generated):  # a human_only field the model filled is dropped
+    for f in templates.get(template).generated:  # a human_only field the model filled is dropped
+        key = f.key
+        if f.issues:
+            out[key] = _parse_issues(raw.get(key))
+            continue
         items = raw.get(key)
         if isinstance(items, dict):
             items = [items]
@@ -191,6 +288,86 @@ def _risk_segments(t: Transcript) -> tuple[set[int], set[int], set[int]]:
             {p.segment_id for p in report.protective} if flags else set())
 
 
+# Rule-engine issue labels: the first label whose words appear in a client line. Order matters.
+_ISSUE_WORDS = (
+    ("工作", ("工作", "上班", "主管", "老闆", "同事", "加班", "公司", "職場", "離職")),
+    ("學業", ("學校", "考試", "功課", "成績", "老師", "論文", "課業", "學業")),
+    ("睡眠", ("睡", "失眠", "醒來", "半夜", "夢")),
+    ("伴侶", ("男友", "女友", "老公", "老婆", "伴侶", "先生", "太太", "分手", "交往", "另一半")),
+    ("家庭", ("媽媽", "爸爸", "母親", "父親", "父母", "家人", "家裡", "哥哥", "姊姊", "弟弟", "妹妹", "孩子", "小孩")),
+    ("人際", ("朋友", "同學", "人際", "鄰居", "社交")),
+    ("身體健康", ("頭痛", "胃", "身體", "生病", "吃藥", "體重", "瘦", "疼", "痛")),
+    ("自我認同", ("認同", "價值", "我是誰", "做自己", "沒用")),
+    ("情緒", ("難過", "焦慮", "生氣", "害怕", "緊張", "情緒", "心情", "煩", "低落", "提不起勁", "累", "怕", "哭")),
+)
+_AGREEMENT_WORDS = ("下次", "轉介", "專線", "急診", "預約")
+
+
+def _issue_label(text: str) -> str | None:
+    return next((label for label, words in _ISSUE_WORDS if any(w in text for w in words)), None)
+
+
+def _rule_issues(t: Transcript, segments: list[Segment], risky: set[int], protective: set[int]) -> list[_Issue]:
+    """Issues without a model: a client line with an issue word opens the issue (P), the therapist line
+    right after it is I, the client line after that is E; recap lines (one voice) give P only.
+    No hit at all gives one 其他 issue. Therapist lines about the next session or a referral go to 其他約定."""
+    after = {a.id: b for a, b in zip(t.segments, t.segments[1:])}
+    skip = risky | protective
+    is_recap = recap.is_recap(t)
+    issues: dict[str, _Issue] = {}
+    used: set[int] = set()
+
+    def opens(seg: Segment, label: str) -> _Issue:
+        it = _Issue(label)
+        if is_recap:
+            it.cells["P"].append(NoteSentence(recap.sentence(seg.text), [seg.id], pie="P"))
+            return it
+        text = third_person(seg.text, "client")
+        it.cells["P"].append(NoteSentence(f"個案表示{text[2:] if text.startswith('個案') else text}。", [seg.id], pie="P"))
+        reply = after.get(seg.id)
+        if reply is not None and reply.speaker == "therapist" and reply.id not in skip:
+            clauses = [c for c in (p.strip() for p in re.split(r"(?<=[。！？])", reply.text)) if c and not c.endswith(("？", "?"))]
+            if clauses:
+                it.cells["I"].append(NoteSentence(f"心理師提到：{third_person(''.join(clauses[:2]), 'therapist').rstrip('。！？')}。", [reply.id], pie="I"))
+                used.add(reply.id)
+                answer = after.get(reply.id)
+                if answer is not None and answer.speaker == "client" and answer.id not in skip and len(answer.text) >= 4:
+                    text = third_person(answer.text, "client")
+                    it.cells["E"].append(NoteSentence(f"個案表示{text[2:] if text.startswith('個案') else text}。", [answer.id], pie="E"))
+        return it
+
+    for seg in segments:
+        if len(issues) >= templates.MAX_ISSUES:
+            break
+        if seg.id in skip or len(seg.text) <= 6 or not (seg.speaker == "client" or (is_recap and seg.speaker_source == recap.SOURCE)):
+            continue
+        label = _issue_label(seg.text)
+        if label and label not in issues:
+            issues[label] = opens(seg, label)
+    if not issues:
+        for seg in segments:
+            if seg.id not in skip and len(seg.text) > 6 and (seg.speaker == "client" or (is_recap and seg.speaker_source == recap.SOURCE)):
+                issues[templates.OTHER_LABEL] = opens(seg, templates.OTHER_LABEL)
+                break
+    out = list(issues.values())
+    agreed = []
+    for seg in segments:
+        if seg.id in used or seg.id in skip or not (seg.speaker == "therapist" or seg.speaker_source == recap.SOURCE):
+            continue
+        nxt = after.get(seg.id)
+        reply = nxt if nxt is not None and nxt.speaker == "client" and len(nxt.text) <= SHORT_REPLY else None
+        for part in (p.strip() for p in re.split(r"(?<=[。！？])", seg.text)):
+            proposed = bool(_TAG_QUESTION.search(part))
+            part = _TAG_QUESTION.sub("。", part)
+            if part and not part.endswith(("？", "?")) and any(w in part for w in _AGREEMENT_WORDS):
+                sent = NoteSentence(recap.sentence(part), [seg.id], pie="I") if seg.speaker_source == recap.SOURCE else _plan_sentence(part, proposed, seg, reply)
+                sent.pie = "I"
+                agreed.append(sent)
+    if agreed:
+        out.append(_Issue(templates.OTHER_AGREEMENTS, "", {"P": [], "I": agreed[:3], "E": []}))
+    return out
+
+
 def _rule_based(t: Transcript, template: str, segments: list[Segment] | None = None) -> dict[str, list[NoteSentence]]:
     segments = t.segments if segments is None else segments
     risky, _, protective = _risk_segments(t)
@@ -234,6 +411,8 @@ def _rule_based(t: Transcript, template: str, segments: list[Segment] | None = N
     # Each field takes what its template's ``fallback`` names; the others stay empty.
     found = {"subjective": s_items[:6], "assessment": a_items[:4], "plan": p_items[:5], "risk": r_items,
              "therapist": a_items[:4] + p_items[:5], "interview": i_items[:6]}
+    if any(f.issues for f in templates.get(template).generated):
+        found["issues"] = _rule_issues(t, segments, risky, protective)
     return {f.key: list(found.get(f.fallback, [])) for f in templates.get(template).generated}
 
 
@@ -254,6 +433,7 @@ class NoteWriter:
         parts = [t.segments[i : i + CHUNK] for i in range(0, len(t.segments), CHUNK)] or [[]]
         sections: dict[str, list[NoteSentence]] = {k: [] for k in tpl.keys}
         failed: list[int] = []
+        issue_parts: list[list[_Issue]] = []
         replies: list[dict | None] = [None] * len(parts)
         if self.llm is not None:
             system = recap.SYSTEM_PROMPT if recap.is_recap(t) else SYSTEM_PROMPT
@@ -271,7 +451,10 @@ class NoteWriter:
             if parsed is None:
                 parsed = _rule_based(t, template, segments)
             for key, items in parsed.items():
-                sections[key].extend(items)
+                if key == tpl.issues_field:
+                    issue_parts.append(items)
+                else:
+                    sections[key].extend(items)
         warnings: list[str] = []
         if self.llm is None:
             engine = "rule-based demo"
@@ -295,4 +478,7 @@ class NoteWriter:
         for f in tpl.fields:
             if f.ai_mode == templates.HUMAN_ONLY:
                 sections[f.key] = [] if f.optional else [human_fields.placeholder_sentence()]
-        return Note(tpl.id, sections, engine=engine, warnings=warnings)
+        issues: list[dict] = []
+        if tpl.issues_field:
+            issues, sections[tpl.issues_field] = _merge_issues(issue_parts)
+        return Note(tpl.id, sections, engine=engine, warnings=warnings, issues=issues)

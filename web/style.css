@@ -740,3 +740,10 @@ input[type=checkbox], input[type=radio] { width: max(24px, 1.25rem); height: max
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* issue cards of an issue-based note (web/issues.js) */
+.issue-card { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-2) var(--space-3); margin: var(--space-2) 0; }
+.issue-card.agreements { border-style: dashed; }
+.issue-card .issue-name { margin: 0 0 var(--space-1); font-size: var(--fs-section); font-weight: 700; }
+.pie-cell + .pie-cell { margin-top: var(--space-2); }
+.pie-cell .pie-title { margin: 0 0 var(--space-1); font-size: var(--fs-ui); font-weight: 700; color: var(--muted); }

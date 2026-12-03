@@ -98,6 +98,10 @@ class NoteSentence:
     # changed an AI sentence) or "human". The server sets it on save by comparing
     # with the AI's own draft (haven/regenerate.py); a value sent by a browser is ignored.
     origin: str = "ai"
+    # Only for a sentence of an issue field (PIE3 ISSUES): its role "P" | "I" | "E" and the index of
+    # its issue in ``Note.issues``. "" and None for every other sentence (left out of the saved dict).
+    pie: str = ""
+    issue: int | None = None
 
 
 @dataclass
@@ -108,6 +112,9 @@ class Note:
     # Things the therapist must know about how the draft was made, such as the
     # local model not answering and the rule engine writing it instead.
     warnings: list[str] = field(default_factory=list)
+    # The issues of an issue-based note (PIE3): [{"label", "other_name"?}] in note order, 其他約定 last.
+    # Empty for every other template (left out of the saved dict).
+    issues: list[dict] = field(default_factory=list)
 
     def sentences(self) -> list[NoteSentence]:
         return [s for items in self.sections.values() for s in items]
@@ -151,4 +158,13 @@ def to_dict(obj) -> dict:
         for k in _OPTIONAL_SEGMENT_FIELDS:
             if out[k] is None:
                 del out[k]
+    elif isinstance(obj, Note):
+        if not out["issues"]:
+            del out["issues"]
+        for items in out["sections"].values():
+            for s in items:
+                if not s["pie"]:
+                    del s["pie"]
+                if s["issue"] is None:
+                    del s["issue"]
     return out

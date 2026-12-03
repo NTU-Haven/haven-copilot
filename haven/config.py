@@ -82,10 +82,10 @@ JOB_WORKERS = max(1, int(os.environ.get("HAVEN_JOB_WORKERS", "2")))
 # The note template a draft uses when the request names none (a recap always defaults to QUAL).
 # PIE is the product default; QUAL (單次晤談質化紀錄) leaves the judgement fields to the therapist; SOAP and DAP have the
 # model draft A and P. Read at call time (templates.default_id()).
-DEFAULT_TEMPLATE = os.environ.get("HAVEN_DEFAULT_TEMPLATE", "PIE")
+DEFAULT_TEMPLATE = os.environ.get("HAVEN_DEFAULT_TEMPLATE", "PIE3")
 # Templates a NEW draft may use (comma-separated ids). Existing drafts and signed notes keep
 # reading their own template whatever this says. Checked at start (templates.config_problems()).
-ENABLED_TEMPLATES = tuple(t.strip() for t in os.environ.get("HAVEN_TEMPLATES", "PIE").split(",") if t.strip())
+ENABLED_TEMPLATES = tuple(t.strip() for t in os.environ.get("HAVEN_TEMPLATES", "PIE3").split(",") if t.strip())
 
 # Read at call time (config.AUDIO_TTL_HOURS), so tests can change them.
 AUDIO_TTL_HOURS = float(os.environ.get("HAVEN_AUDIO_TTL_HOURS", "72"))

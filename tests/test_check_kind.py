@@ -58,7 +58,7 @@ class CheckKindTest(unittest.TestCase):
             self.assertEqual(rule_check(sentence, source)[1], rule_violation(sentence, source))
 
     def test_version_was_bumped(self):
-        self.assertEqual(VERIFIER_VERSION, "2026.11-9")
+        self.assertEqual(VERIFIER_VERSION, "2026.12-1")
 
 
 class CheckKindServerTest(ServerCase, unittest.TestCase):
