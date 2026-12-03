@@ -762,3 +762,7 @@ input[type=checkbox], input[type=radio] { width: max(24px, 1.25rem); height: max
 .clin6-levels ol { margin: var(--space-1) 0; padding-left: var(--space-4); }
 .clin6-other { margin-top: var(--space-1); width: 100%; max-width: 24em; }
 .clin6-note { display: block; color: var(--muted); }
+.issue-head { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; margin-bottom: var(--space-1); }
+.issue-sentence .sentence-moves { display: flex; gap: var(--space-1); margin: 0 0 var(--space-1) var(--space-3); }
+.issue-select, .other-name { font: inherit; padding: var(--space-1); }
+.add-issue { margin-top: var(--space-2); }

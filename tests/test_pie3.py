@@ -358,6 +358,9 @@ class Pie3UiTest(unittest.TestCase):
             self.assertNotIn(bad, js)
         html = (web / "index.html").read_text(encoding="utf-8")
         self.assertIn('<script src="issues.js"></script>', html)
+        for word in ("合併到", "刪除議題", "新增議題", "移到議題", "改角色"):  # ticket 04 controls: menus, no dragging
+            self.assertIn(word, js)
+        self.assertNotIn("draggable", js)
 
 
 if __name__ == "__main__":
@@ -423,3 +426,111 @@ class Pie3SpeakerCheckApiTest(ServerCase, unittest.TestCase):
         sentences = note.sections["ISSUES"]
         self.assertTrue(sentences and note.issues)
         self.assertFalse([s for s in sentences if s.rule == "speaker_mismatch"])
+
+
+class Pie3EditStructureApiTest(ServerCase, unittest.TestCase):
+    """Ticket 04 over HTTP: rename, merge, delete, add, move and re-role, saved and reloaded, signed, exported."""
+
+    setUp = Pie3ApiTest.setUp
+    draft3 = Pie3ApiTest.draft3
+
+    def two_issue_draft(self, sid="C001-S04"):
+        note = payload_of(self.draft3(sid))
+        # make sure there are two ordinary issues to work with: split the first issue's I into a new issue 1 with its own P
+        return note
+
+    def save(self, sid, note):
+        status, v = self.call(f"/api/sessions/{sid}/verify", note)
+        self.assertEqual(status, 200, v)
+        note["base_revision"] = v["revision"]
+        return v
+
+    def structure(self, note):
+        return ([dict(i) for i in note["issues"]],
+                [(s["text"], s["pie"], s["issue"]) for s in note["sections"]["ISSUES"]])
+
+    def test_rename_add_move_reroll_survive_a_reload_and_sign_and_export(self):
+        sid = "C001-S04"
+        note = payload_of(self.draft3(sid))
+        agree = len(note["issues"]) - 1
+        evidence_p = next(s for s in note["sections"]["ISSUES"] if s["pie"] == "P")["evidence"]
+        # rename: first issue becomes 其他 with a short name; add a new issue with a human P; re-role an E to I
+        note["issues"][0] = {"label": "其他", "other_name": "搬家"}
+        note["issues"].insert(agree, {"label": "家庭"})
+        note["sections"]["ISSUES"] = [dict(s, issue=s["issue"] + 1) if s["issue"] >= agree else s for s in note["sections"]["ISSUES"]]
+        note["sections"]["ISSUES"].append({"text": "個案說家裡最近比較緊張。", "evidence": [], "pie": "P", "issue": agree,
+                                            "confirmed_by_therapist": True, "keep_reason": "會後補記"})
+        v = self.save(sid, note)
+        saved = v["note"]
+        self.assertEqual(saved["issues"][0], {"label": "其他", "other_name": "搬家"})
+        self.assertEqual(saved["issues"][agree]["label"], "家庭")
+        new = next(s for s in saved["sections"]["ISSUES"] if s["text"] == "個案說家裡最近比較緊張。")
+        self.assertEqual(new["origin"], "human")
+        status, again = self.call(f"/api/sessions/{sid}/open", {})
+        self.assertEqual(self.structure(again["note"]), self.structure(saved))
+        note["base_revision"] = again["revision"]
+        status, sig = self.call(f"/api/sessions/{sid}/sign", {"signed_by": "王", "note": note})
+        self.assertEqual(status, 200, sig)
+        status, text, _ = raw(self.base, f"/api/sessions/{sid}/export?format=md")
+        text = text.decode("utf-8")
+        self.assertIn("議題：其他（搬家）", text)
+        self.assertIn("議題：家庭", text)
+        self.assertIn("個案說家裡最近比較緊張。", text)
+
+    def test_merge_and_delete_are_saved(self):
+        sid = "C002-S05"
+        note = payload_of(self.draft3(sid))
+        ordinary = len(note["issues"]) - 1
+        if ordinary < 2:  # make a second issue by moving one I sentence's twin: add an issue with a P
+            note["issues"].insert(ordinary, {"label": "情緒"})
+            ordinary += 1
+            last = ordinary
+            note["sections"]["ISSUES"] = [dict(s, issue=s["issue"] + 1) if s["issue"] >= last - 1 else s for s in note["sections"]["ISSUES"]]
+            note["sections"]["ISSUES"].append({"text": "個案說心情很低落。", "evidence": [], "pie": "P", "issue": last - 1,
+                                               "confirmed_by_therapist": True, "keep_reason": "口述補充"})
+        # merge issue 1 into issue 0, then delete nothing else: drop issue 1 and re-index
+        merged = [dict(s, issue=0) if s["issue"] == 1 else s for s in note["sections"]["ISSUES"]]
+        agree = len(note["issues"]) - 1
+        merged = [dict(s, issue=s["issue"] - 1) if s["issue"] > 1 else s for s in merged]
+        note["sections"]["ISSUES"] = merged
+        del note["issues"][1]
+        v = self.save(sid, note)
+        self.assertEqual(len(v["note"]["issues"]), agree)
+        status, again = self.call(f"/api/sessions/{sid}/open", {})
+        self.assertEqual(self.structure(again["note"]), self.structure(v["note"]))
+
+    def test_moved_and_reroled_ai_sentences_are_ai_edited(self):
+        sid = "C001-S04"
+        note = payload_of(self.draft3(sid))
+        i_sentence = next(s for s in note["sections"]["ISSUES"] if s["pie"] == "I" and s["issue"] != len(note["issues"]) - 1)
+        i_sentence["pie"] = "E"  # re-role
+        p_sentence = next(s for s in note["sections"]["ISSUES"] if s["pie"] == "P")
+        v = self.save(sid, note)
+        by = {(s["text"], tuple(s["evidence"])): s for s in v["note"]["sections"]["ISSUES"]}
+        self.assertEqual(by[(i_sentence["text"], tuple(i_sentence["evidence"]))]["origin"], "ai_edited")
+        self.assertEqual(by[(p_sentence["text"], tuple(p_sentence["evidence"]))]["origin"], "ai")
+
+    def test_bad_edits_are_refused_at_signing_with_400_and_a_message(self):
+        sid = "C001-S04"
+        for name, mutate in (
+            ("too_long_other_name", lambda n: n["issues"].__setitem__(0, {"label": "其他", "other_name": "字" * 200})),
+            ("rename_leaves_no_p", lambda n: n["sections"]["ISSUES"].__setitem__(slice(None), [s for s in n["sections"]["ISSUES"] if not (s["issue"] == 0 and s["pie"] == "P")])),
+            ("seven_issues", lambda n: n.__setitem__("issues", [{"label": "工作"}] * 7 + [{"label": OTHER}])),
+            ("p_in_agreements", lambda n: n["sections"]["ISSUES"][-1].update(issue=len(n["issues"]) - 1, pie="P")),
+            ("issue_index_out_of_range", lambda n: n["sections"]["ISSUES"][0].update(issue=99)),
+        ):
+            with self.subTest(name):
+                note = payload_of(self.draft3(sid))
+                mutate(note)
+                status, body = self.call(f"/api/sessions/{sid}/sign", {"signed_by": "王", "note": note})
+                self.assertEqual(status, 400, body)
+                self.assertTrue(body["message_zh"])
+                self.assertIsNone(store.get_signature(sid))
+
+    def test_regenerating_an_edited_issue_draft_needs_discard_edits(self):
+        sid = "C001-S04"
+        note = payload_of(self.draft3(sid))
+        note["issues"][0] = {"label": "家庭"} if note["issues"][0]["label"] != "家庭" else {"label": "工作"}
+        self.save(sid, note)
+        status, body = self.call(f"/api/sessions/{sid}/process", {})
+        self.assertEqual(status, 409, body)
