@@ -498,16 +498,18 @@ class DemoWalkthroughTest(ServerCase, unittest.TestCase):
             self.assertIsNone(store.get_signature(sid))
         self.assertTrue(store.verify_audit()["ok"])
 
-    def test_2_brief_has_no_alerts_by_default_and_none_yet_with_the_clinical_aids(self):
+    def test_2_brief_has_no_outcome_by_default_and_the_seeded_worsening_with_the_clinical_aids(self):
         _, brief = self.call("/api/clients/C001/brief")
         self.assertIsNone(brief["outcome"])  # HAVEN_CLINICAL_AIDS is off by default
         saved, config.CLINICAL_AIDS = config.CLINICAL_AIDS, True
         try:
-            # Alerts now come from the assessments table; a reset demo has none until ticket 10 seeds them.
-            self.assertEqual(self.call("/api/clients/C001/brief")[1]["outcome"]["alerts"], [])
+            # Alerts come from the assessments table; the reset seeds C001 as the client who gets worse (ticket 10).
+            alerts = self.call("/api/clients/C001/brief")[1]["outcome"]["alerts"]
+            self.assertTrue(alerts)
+            self.assertTrue(all(a["measure"] == "BSRS5" for a in alerts if "measure" in a))
         finally:
             config.CLINICAL_AIDS = saved
-        self.assertEqual([m["signed"] for m in brief["sessions_meta"]], [False, False])
+        self.assertEqual([m["signed"] for m in brief["sessions_meta"]], [False] * 6)  # S01-S06; this run's SOAP default signs no PIE3 seed note
         self.assertTrue(all(m["simulated"] and m["processed"] for m in brief["sessions_meta"]))
 
     def test_3_demo_mode_has_one_red_sentence_and_says_it_was_planted(self):
