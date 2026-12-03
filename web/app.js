@@ -638,16 +638,43 @@ function valueText(value) {
     .filter(Boolean).join("，");
 }
 
-// Fills the admin page's check list, when it is on screen, from one /api/health answer.
+// Fills the admin page's check area, when it is on screen, from one /api/health answer (ticket UX3-05):
+// 需要處理 (critical) first, 注意 (warn) only when there is one, and the passing checks folded into a
+// <details> (all passing: one line). The words and values of each check are unchanged.
+function checkItem(c) {
+  const val = valueText(c.value);
+  return el("li", { class: c.level },
+    el("span", { class: "light" }, LIGHTS[c.level] || c.level), el("span", {}, c.message_zh),
+    val ? el("span", { class: "val" }, val) : null);
+}
+
 function renderChecks(h) {
-  const list = document.getElementById("system-checks");
-  if (!list || !h || !h.checks) return;
-  put(list, h.checks.map((c) => {
-    const val = valueText(c.value);
-    return el("li", { class: c.level },
-      el("span", { class: "light" }, LIGHTS[c.level] || c.level), el("span", {}, c.message_zh),
-      val ? el("span", { class: "val" }, val) : null);
-  }));
+  const box = document.getElementById("system-checks");
+  if (!box || !h || !h.checks) return;
+  const by = (level) => h.checks.filter((c) => c.level === level);
+  const bad = by("critical");
+  const warn = by("warn");
+  const other = h.checks.filter((c) => c.level !== "critical" && c.level !== "warn");
+  const open = box.querySelector("details.checks-ok");
+  const parts = [];
+  if (bad.length) {
+    parts.push(el("section", { class: "check-tier critical" }, el("h3", {}, "需要處理"),
+      el("ul", { class: "health-list" }, bad.map(checkItem))));
+  }
+  if (warn.length) {
+    parts.push(el("section", { class: "check-tier warn" }, el("h3", {}, "注意"),
+      el("ul", { class: "health-list" }, warn.map(checkItem))));
+  }
+  if (other.length && !bad.length && !warn.length) {
+    parts.push(el("details", { class: "checks-ok", open: open && open.open },
+      el("summary", {}, `✓ ${other.length} 項檢查都正常`),
+      el("ul", { class: "health-list" }, other.map(checkItem))));
+  } else if (other.length) {
+    parts.push(el("details", { class: "checks-ok", open: open && open.open },
+      el("summary", {}, `其他 ${other.length} 項正常`),
+      el("ul", { class: "health-list" }, other.map(checkItem))));
+  }
+  put(box, parts);
 }
 
 // Host checks a test machine may leave out (health.SKIPPABLE), named for the 目前設定 list.
@@ -663,7 +690,7 @@ function systemSection() {
   const card = el("section", { class: "card", id: "system-status" }, el("h2", {}, "系統狀態"), body);
   systemCard = card;
   Promise.all([api("/api/health"), api("/api/status")]).then(([h, s]) => {
-    const checks = el("ul", { class: "health-list", id: "system-checks" });
+    const checks = el("div", { class: "system-checks", id: "system-checks" });
     const info = [
       `模型：${engineName(s.engine)}`,
       `位址：${s.bind}${s.bind_loopback ? "（只有本機）" : ""}`,
@@ -675,9 +702,9 @@ function systemSection() {
         ? `未檢查（測試機設定 HAVEN_HEALTH_SKIP）：${s.health_skipped.map((id) => SKIPPED_NAMES[id] || id).join("、")}`
         : null,
     ].filter(Boolean);
-    put(body, checks, el("h3", {}, "目前設定"),
+    put(body, checks, el("details", { class: "system-config" }, el("summary", {}, "目前設定"),
       el("ul", { class: "health-list" }, info.map((t) => el("li", {}, t))),
-      el("p", { class: "lead" }, "位址是此刻查詢的結果。拒絕次數是 Haven 自己的端點檢查從啟動到現在擋下的連線，不是封包紀錄；模型伺服器本身連到哪裡，Haven 看不到。"));
+      el("p", { class: "lead" }, "位址是此刻查詢的結果。拒絕次數是 Haven 自己的端點檢查從啟動到現在擋下的連線，不是封包紀錄；模型伺服器本身連到哪裡，Haven 看不到。")));
     renderChecks(h);
   }).catch((err) => put(body, el("p", { class: "problem" }, err.message)));
   return card;
