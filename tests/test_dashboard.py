@@ -58,7 +58,8 @@ class DashboardTest(ServerCase, unittest.TestCase):
     def test_sessions_list_lets_the_page_open_any_session(self):
         _, d = self.call(PATH)
         by_id = {s["session_id"]: s for s in d["sessions"]}
-        self.assertEqual(sorted(by_id), ["C001-S03", "C001-S04"])
+        listed = next(c for c in json.loads((config.DATA_DIR / "clients.json").read_text(encoding="utf-8")) if c["id"] == "C001")["sessions"]
+        self.assertEqual(sorted(by_id), sorted(listed))
         self.assertEqual(by_id["C001-S04"]["session_no"], 4)
 
     def test_aids_off_means_no_alerts_no_bands_no_cutoff(self):

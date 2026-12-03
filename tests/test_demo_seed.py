@@ -95,9 +95,9 @@ class DemoSeedTest(_ResetCase, unittest.TestCase):
     def test_the_questionnaires_live_in_the_assessments_table_and_clients_json_scores_are_untouched(self):
         saved = json.loads((config.DATA_DIR / "clients.json").read_text(encoding="utf-8"))
         repo = json.loads((REPO_DATA / "clients.json").read_text(encoding="utf-8"))
-        self.assertEqual([c["scores"] for c in saved if c["id"] in ("C001", "C002")],
-                         [c["scores"] for c in repo])
-        self.assertEqual([c["id"] for c in repo], ["C001", "C002"])  # the tracked file in the repo is not the one the reset wrote
+        # The seed's client records are tracked as written: a reset leaves the tracked file as it is.
+        self.assertEqual(saved, repo)
+        self.assertEqual([c["id"] for c in repo], ["C001", "C002", "C003"])
         self.assertEqual(assessments.current("C002-S03")[assessments.BSRS5]["data"]["total"], 8)
 
     def test_a_second_reset_keeps_one_current_revision_and_the_signed_notes_are_made_again(self):
