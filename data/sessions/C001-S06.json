@@ -1,0 +1,80 @@
+{
+  "session_id": "C001-S06",
+  "client_id": "C001",
+  "session_no": 6,
+  "date": "2026-11-17",
+  "simulated": true,
+  "note": "模擬會談，內容為團隊撰寫的腳本，非真實個案，也不是錄音。",
+  "segments": [
+    {
+      "id": 1,
+      "start": 0.0,
+      "end": 4.5,
+      "speaker": "therapist",
+      "text": "這週最想談的是什麼？"
+    },
+    {
+      "id": 2,
+      "start": 4.5,
+      "end": 15.3,
+      "speaker": "client",
+      "text": "我媽媽又打來說要我回去住，我真的不知道怎麼拒絕。"
+    },
+    {
+      "id": 3,
+      "start": 15.3,
+      "end": 24.3,
+      "speaker": "therapist",
+      "text": "你想保留自己的生活，同時也不想讓她失望。"
+    },
+    {
+      "id": 4,
+      "start": 24.3,
+      "end": 28.3,
+      "speaker": "client",
+      "text": "對，很兩難。"
+    },
+    {
+      "id": 5,
+      "start": 28.3,
+      "end": 32.3,
+      "speaker": "therapist",
+      "text": "工作那邊有變化嗎？"
+    },
+    {
+      "id": 6,
+      "start": 32.3,
+      "end": 40.9,
+      "speaker": "client",
+      "text": "主管還是一樣，我每天都在想要不要離職。"
+    },
+    {
+      "id": 7,
+      "start": 40.9,
+      "end": 52.1,
+      "speaker": "therapist",
+      "text": "先不急著決定，我們可以把考慮的條件一項一項列出來。"
+    },
+    {
+      "id": 8,
+      "start": 52.1,
+      "end": 56.1,
+      "speaker": "client",
+      "text": "好，我回去想一想。"
+    },
+    {
+      "id": 9,
+      "start": 56.1,
+      "end": 65.1,
+      "speaker": "therapist",
+      "text": "下次會談我們繼續整理這些選擇，預約照舊。"
+    },
+    {
+      "id": 10,
+      "start": 65.1,
+      "end": 69.1,
+      "speaker": "client",
+      "text": "好的，謝謝。"
+    }
+  ]
+}

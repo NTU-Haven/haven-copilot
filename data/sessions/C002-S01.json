@@ -1,0 +1,80 @@
+{
+  "session_id": "C002-S01",
+  "client_id": "C002",
+  "session_no": 1,
+  "date": "2026-09-15",
+  "simulated": true,
+  "note": "模擬會談，內容為團隊撰寫的腳本，非真實個案，也不是錄音。",
+  "segments": [
+    {
+      "id": 1,
+      "start": 0.0,
+      "end": 8.1,
+      "speaker": "therapist",
+      "text": "這是第一次談話，想聽聽你為什麼想來。"
+    },
+    {
+      "id": 2,
+      "start": 8.1,
+      "end": 23.4,
+      "speaker": "client",
+      "text": "我一站在同學面前報告就全身發抖，這學期有一門課的成績差點因此不及格。"
+    },
+    {
+      "id": 3,
+      "start": 23.4,
+      "end": 34.6,
+      "speaker": "therapist",
+      "text": "報告的情境讓你很緊張，這很常見，我們會一步一步來。"
+    },
+    {
+      "id": 4,
+      "start": 34.6,
+      "end": 39.6,
+      "speaker": "client",
+      "text": "我真的很怕被人看笑話。"
+    },
+    {
+      "id": 5,
+      "start": 39.6,
+      "end": 44.6,
+      "speaker": "therapist",
+      "text": "平常跟人相處的情形呢？"
+    },
+    {
+      "id": 6,
+      "start": 44.6,
+      "end": 52.3,
+      "speaker": "client",
+      "text": "我很少跟朋友聯絡，大多一個人吃飯。"
+    },
+    {
+      "id": 7,
+      "start": 52.3,
+      "end": 62.2,
+      "speaker": "therapist",
+      "text": "一個人的時候會比較自在，也可能少了一些支持。"
+    },
+    {
+      "id": 8,
+      "start": 62.2,
+      "end": 66.2,
+      "speaker": "client",
+      "text": "應該是吧。"
+    },
+    {
+      "id": 9,
+      "start": 66.2,
+      "end": 79.7,
+      "speaker": "therapist",
+      "text": "下次會談我們從報告前的緊張開始練習，預約維持每週同一個時間。"
+    },
+    {
+      "id": 10,
+      "start": 79.7,
+      "end": 83.7,
+      "speaker": "client",
+      "text": "好的，謝謝。"
+    }
+  ]
+}

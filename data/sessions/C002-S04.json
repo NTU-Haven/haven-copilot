@@ -1,0 +1,80 @@
+{
+  "session_id": "C002-S04",
+  "client_id": "C002",
+  "session_no": 4,
+  "date": "2026-10-06",
+  "simulated": true,
+  "note": "模擬會談，內容為團隊撰寫的腳本，非真實個案，也不是錄音。",
+  "segments": [
+    {
+      "id": 1,
+      "start": 0.0,
+      "end": 4.5,
+      "speaker": "therapist",
+      "text": "這週有什麼想分享的？"
+    },
+    {
+      "id": 2,
+      "start": 4.5,
+      "end": 16.2,
+      "speaker": "client",
+      "text": "我主動報名了期末報告的小組，也跟同學約好要一起準備。"
+    },
+    {
+      "id": 3,
+      "start": 16.2,
+      "end": 23.9,
+      "speaker": "therapist",
+      "text": "你主動跟別人合作，是很具體的進步。"
+    },
+    {
+      "id": 4,
+      "start": 23.9,
+      "end": 33.4,
+      "speaker": "client",
+      "text": "我自己都覺得有進步，不過報告前還是會緊張。"
+    },
+    {
+      "id": 5,
+      "start": 33.4,
+      "end": 37.4,
+      "speaker": "therapist",
+      "text": "睡眠有受到影響嗎？"
+    },
+    {
+      "id": 6,
+      "start": 37.4,
+      "end": 46.0,
+      "speaker": "client",
+      "text": "報告前一晚比較難入睡，其他時候都還好。"
+    },
+    {
+      "id": 7,
+      "start": 46.0,
+      "end": 56.8,
+      "speaker": "therapist",
+      "text": "這是考前常見的反應，我們可以準備一個放鬆的流程。"
+    },
+    {
+      "id": 8,
+      "start": 56.8,
+      "end": 60.8,
+      "speaker": "client",
+      "text": "好，我會試試。"
+    },
+    {
+      "id": 9,
+      "start": 60.8,
+      "end": 70.3,
+      "speaker": "therapist",
+      "text": "下次會談我們回顧報告當天的狀況，預約照舊。"
+    },
+    {
+      "id": 10,
+      "start": 70.3,
+      "end": 74.3,
+      "speaker": "client",
+      "text": "好的，謝謝。"
+    }
+  ]
+}

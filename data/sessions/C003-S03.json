@@ -1,0 +1,80 @@
+{
+  "session_id": "C003-S03",
+  "client_id": "C003",
+  "session_no": 3,
+  "date": "2026-11-10",
+  "simulated": true,
+  "note": "模擬會談，內容為團隊撰寫的腳本，非真實個案，也不是錄音。",
+  "segments": [
+    {
+      "id": 1,
+      "start": 0.0,
+      "end": 4.5,
+      "speaker": "therapist",
+      "text": "這週有什麼想先說的？"
+    },
+    {
+      "id": 2,
+      "start": 4.5,
+      "end": 17.6,
+      "speaker": "client",
+      "text": "公司這週又調整了組織，我的主管換了人，我不確定自己的位置。"
+    },
+    {
+      "id": 3,
+      "start": 17.6,
+      "end": 29.8,
+      "speaker": "therapist",
+      "text": "不確定感本身就會讓人不安，我們一起整理你能掌握的部分。"
+    },
+    {
+      "id": 4,
+      "start": 29.8,
+      "end": 35.2,
+      "speaker": "client",
+      "text": "我想先把手上的專案做好。"
+    },
+    {
+      "id": 5,
+      "start": 35.2,
+      "end": 39.2,
+      "speaker": "therapist",
+      "text": "跟女友的狀況呢？"
+    },
+    {
+      "id": 6,
+      "start": 39.2,
+      "end": 50.0,
+      "speaker": "client",
+      "text": "她說最近有感覺到我比較願意聊，我們這週沒有大吵。"
+    },
+    {
+      "id": 7,
+      "start": 50.0,
+      "end": 56.8,
+      "speaker": "therapist",
+      "text": "這個變化值得肯定，也值得持續。"
+    },
+    {
+      "id": 8,
+      "start": 56.8,
+      "end": 60.8,
+      "speaker": "client",
+      "text": "嗯，我會繼續。"
+    },
+    {
+      "id": 9,
+      "start": 60.8,
+      "end": 70.7,
+      "speaker": "therapist",
+      "text": "下次會談我們繼續看工作上的不確定，預約照舊。"
+    },
+    {
+      "id": 10,
+      "start": 70.7,
+      "end": 74.7,
+      "speaker": "client",
+      "text": "好的，謝謝。"
+    }
+  ]
+}

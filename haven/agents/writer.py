@@ -300,7 +300,7 @@ _ISSUE_WORDS = (
     ("自我認同", ("認同", "價值", "我是誰", "做自己", "沒用")),
     ("情緒", ("難過", "焦慮", "生氣", "害怕", "緊張", "情緒", "心情", "煩", "低落", "提不起勁", "累", "怕", "哭")),
 )
-_AGREEMENT_WORDS = ("下次", "轉介", "專線", "急診", "預約")
+_AGREEMENT_WORDS = ("下次", "下週", "作業", "轉介", "專線", "急診", "預約")
 
 
 def _issue_label(text: str) -> str | None:
@@ -326,12 +326,17 @@ def _rule_issues(t: Transcript, segments: list[Segment], risky: set[int], protec
         it.cells["P"].append(NoteSentence(f"個案表示{text[2:] if text.startswith('個案') else text}。", [seg.id], pie="P"))
         reply = after.get(seg.id)
         if reply is not None and reply.speaker == "therapist" and reply.id not in skip:
-            clauses = [c for c in (p.strip() for p in re.split(r"(?<=[。！？])", reply.text)) if c and not c.endswith(("？", "?"))]
-            if clauses:
-                it.cells["I"].append(NoteSentence(f"心理師提到：{third_person(''.join(clauses[:2]), 'therapist').rstrip('。！？')}。", [reply.id], pie="I"))
+            parts = [c for c in (p.strip() for p in re.split(r"(?<=[。！？?])", reply.text)) if c]
+            clauses = [c for c in parts if not c.endswith(("？", "?"))]
+            # A therapist who only asked is still handling the issue: the question is the I.
+            verb, said = ("提到", clauses) if clauses else ("詢問", parts)
+            if said:
+                it.cells["I"].append(NoteSentence(f"心理師{verb}：{third_person(''.join(said[:2]), 'therapist').rstrip('。！？?')}。", [reply.id], pie="I"))
                 used.add(reply.id)
                 answer = after.get(reply.id)
-                if answer is not None and answer.speaker == "client" and answer.id not in skip and len(answer.text) >= 4:
+                # A reply that opens another issue is that issue's P, not this one's E.
+                if (answer is not None and answer.speaker == "client" and answer.id not in skip and len(answer.text) >= 4
+                        and _issue_label(answer.text) in (None, label)):
                     text = third_person(answer.text, "client")
                     it.cells["E"].append(NoteSentence(f"個案表示{text[2:] if text.startswith('個案') else text}。", [answer.id], pie="E"))
         return it

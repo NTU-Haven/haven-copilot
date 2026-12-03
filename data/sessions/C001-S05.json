@@ -1,0 +1,80 @@
+{
+  "session_id": "C001-S05",
+  "client_id": "C001",
+  "session_no": 5,
+  "date": "2026-11-03",
+  "simulated": true,
+  "note": "模擬會談，內容為團隊撰寫的腳本，非真實個案，也不是錄音。",
+  "segments": [
+    {
+      "id": 1,
+      "start": 0.0,
+      "end": 6.8,
+      "speaker": "therapist",
+      "text": "上次到現在，有什麼想先說的嗎？"
+    },
+    {
+      "id": 2,
+      "start": 6.8,
+      "end": 19.0,
+      "speaker": "client",
+      "text": "我這週在公司又被主管當眾念了一頓，回家後整個人很低落。"
+    },
+    {
+      "id": 3,
+      "start": 19.0,
+      "end": 28.5,
+      "speaker": "therapist",
+      "text": "被當眾指責是很難受的經驗，你的反應很合理。"
+    },
+    {
+      "id": 4,
+      "start": 28.5,
+      "end": 36.2,
+      "speaker": "client",
+      "text": "我自己也覺得，最近越來越沒有力氣。"
+    },
+    {
+      "id": 5,
+      "start": 36.2,
+      "end": 41.2,
+      "speaker": "therapist",
+      "text": "睡眠這兩週有比較好嗎？"
+    },
+    {
+      "id": 6,
+      "start": 41.2,
+      "end": 47.5,
+      "speaker": "client",
+      "text": "沒有，半夜醒來的次數更多了。"
+    },
+    {
+      "id": 7,
+      "start": 47.5,
+      "end": 57.4,
+      "speaker": "therapist",
+      "text": "我們把睡眠和工作壓力放在一起看，會比較清楚。"
+    },
+    {
+      "id": 8,
+      "start": 57.4,
+      "end": 62.4,
+      "speaker": "client",
+      "text": "好，我也想知道怎麼辦。"
+    },
+    {
+      "id": 9,
+      "start": 62.4,
+      "end": 72.7,
+      "speaker": "therapist",
+      "text": "下次會談我們討論要不要安排其他協助，預約照舊。"
+    },
+    {
+      "id": 10,
+      "start": 72.7,
+      "end": 76.7,
+      "speaker": "client",
+      "text": "好的，謝謝。"
+    }
+  ]
+}

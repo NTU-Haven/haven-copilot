@@ -1,0 +1,80 @@
+{
+  "session_id": "C003-S01",
+  "client_id": "C003",
+  "session_no": 1,
+  "date": "2026-10-27",
+  "simulated": true,
+  "note": "模擬會談，內容為團隊撰寫的腳本，非真實個案，也不是錄音。",
+  "segments": [
+    {
+      "id": 1,
+      "start": 0.0,
+      "end": 8.1,
+      "speaker": "therapist",
+      "text": "這是第一次談話，想聽聽你最近的狀況。"
+    },
+    {
+      "id": 2,
+      "start": 8.1,
+      "end": 17.1,
+      "speaker": "client",
+      "text": "我跟女友最近常吵架，她說我很少聽她講話。"
+    },
+    {
+      "id": 3,
+      "start": 17.1,
+      "end": 23.4,
+      "speaker": "therapist",
+      "text": "聽起來你們都很想被對方理解。"
+    },
+    {
+      "id": 4,
+      "start": 23.4,
+      "end": 30.2,
+      "speaker": "client",
+      "text": "我想改，但是不知道從哪裡開始。"
+    },
+    {
+      "id": 5,
+      "start": 30.2,
+      "end": 34.2,
+      "speaker": "therapist",
+      "text": "工作方面呢？"
+    },
+    {
+      "id": 6,
+      "start": 34.2,
+      "end": 44.1,
+      "speaker": "client",
+      "text": "公司最近重組，我的工作內容變很多，常常加班。"
+    },
+    {
+      "id": 7,
+      "start": 44.1,
+      "end": 53.6,
+      "speaker": "therapist",
+      "text": "伴侶和工作兩邊的壓力疊在一起，確實不輕鬆。"
+    },
+    {
+      "id": 8,
+      "start": 53.6,
+      "end": 60.4,
+      "speaker": "client",
+      "text": "對，回到家就沒有力氣好好說話。"
+    },
+    {
+      "id": 9,
+      "start": 60.4,
+      "end": 72.1,
+      "speaker": "therapist",
+      "text": "下次會談我們先談溝通的方式，預約維持每週同一個時間。"
+    },
+    {
+      "id": 10,
+      "start": 72.1,
+      "end": 76.1,
+      "speaker": "client",
+      "text": "好的，謝謝。"
+    }
+  ]
+}

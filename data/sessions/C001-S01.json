@@ -1,0 +1,80 @@
+{
+  "session_id": "C001-S01",
+  "client_id": "C001",
+  "session_no": 1,
+  "date": "2026-09-22",
+  "simulated": true,
+  "note": "模擬會談，內容為團隊撰寫的腳本，非真實個案，也不是錄音。",
+  "segments": [
+    {
+      "id": 1,
+      "start": 0.0,
+      "end": 11.2,
+      "speaker": "therapist",
+      "text": "這是我們第一次正式談話，想先聽聽你最近最困擾的事。"
+    },
+    {
+      "id": 2,
+      "start": 11.2,
+      "end": 24.7,
+      "speaker": "client",
+      "text": "我最近在公司壓力很大，主管一直把新專案丟給我，每天都要加班。"
+    },
+    {
+      "id": 3,
+      "start": 24.7,
+      "end": 38.2,
+      "speaker": "therapist",
+      "text": "聽起來工作量已經超過你能負荷的程度了。我們先把這件事記下來。"
+    },
+    {
+      "id": 4,
+      "start": 38.2,
+      "end": 45.9,
+      "speaker": "client",
+      "text": "對，我不知道要怎麼跟主管開口說不。"
+    },
+    {
+      "id": 5,
+      "start": 45.9,
+      "end": 54.5,
+      "speaker": "therapist",
+      "text": "除了這些，生活上還有哪些地方受到影響？"
+    },
+    {
+      "id": 6,
+      "start": 54.5,
+      "end": 63.5,
+      "speaker": "client",
+      "text": "晚上也睡不好，常常半夜醒來就再也睡不著。"
+    },
+    {
+      "id": 7,
+      "start": 63.5,
+      "end": 76.1,
+      "speaker": "therapist",
+      "text": "睡不好會讓白天更難應付，之後我們可以一起看看睡前的習慣。"
+    },
+    {
+      "id": 8,
+      "start": 76.1,
+      "end": 83.3,
+      "speaker": "client",
+      "text": "好，我平常睡前都會滑手機到很晚。"
+    },
+    {
+      "id": 9,
+      "start": 83.3,
+      "end": 95.9,
+      "speaker": "therapist",
+      "text": "下次會談我們繼續談工作上的界線，預約維持每週同一個時間。"
+    },
+    {
+      "id": 10,
+      "start": 95.9,
+      "end": 99.9,
+      "speaker": "client",
+      "text": "好的，謝謝。"
+    }
+  ]
+}

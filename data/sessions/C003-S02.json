@@ -1,0 +1,80 @@
+{
+  "session_id": "C003-S02",
+  "client_id": "C003",
+  "session_no": 2,
+  "date": "2026-11-03",
+  "simulated": true,
+  "note": "模擬會談，內容為團隊撰寫的腳本，非真實個案，也不是錄音。",
+  "segments": [
+    {
+      "id": 1,
+      "start": 0.0,
+      "end": 5.4,
+      "speaker": "therapist",
+      "text": "這週跟女友的相處怎麼樣？"
+    },
+    {
+      "id": 2,
+      "start": 5.4,
+      "end": 18.5,
+      "speaker": "client",
+      "text": "我試著先聽她說完再回答，她好像有注意到，不過還是吵了一次。"
+    },
+    {
+      "id": 3,
+      "start": 18.5,
+      "end": 30.2,
+      "speaker": "therapist",
+      "text": "你有嘗試新的做法，這是重要的一步，吵架也不代表失敗。"
+    },
+    {
+      "id": 4,
+      "start": 30.2,
+      "end": 34.2,
+      "speaker": "client",
+      "text": "嗯，我會再試試看。"
+    },
+    {
+      "id": 5,
+      "start": 34.2,
+      "end": 38.2,
+      "speaker": "therapist",
+      "text": "你的情緒起伏呢？"
+    },
+    {
+      "id": 6,
+      "start": 38.2,
+      "end": 47.2,
+      "speaker": "client",
+      "text": "我有時候會突然很煩躁，連小事都會發脾氣。"
+    },
+    {
+      "id": 7,
+      "start": 47.2,
+      "end": 57.5,
+      "speaker": "therapist",
+      "text": "先注意到這個變化，之後比較容易找到緩解的方法。"
+    },
+    {
+      "id": 8,
+      "start": 57.5,
+      "end": 61.5,
+      "speaker": "client",
+      "text": "好，我會留意一下。"
+    },
+    {
+      "id": 9,
+      "start": 61.5,
+      "end": 71.0,
+      "speaker": "therapist",
+      "text": "下次會談我們看看煩躁出現的情境，預約照舊。"
+    },
+    {
+      "id": 10,
+      "start": 71.0,
+      "end": 75.0,
+      "speaker": "client",
+      "text": "好的，謝謝。"
+    }
+  ]
+}

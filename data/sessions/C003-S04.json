@@ -1,0 +1,80 @@
+{
+  "session_id": "C003-S04",
+  "client_id": "C003",
+  "session_no": 4,
+  "date": "2026-11-17",
+  "simulated": true,
+  "note": "模擬會談，內容為團隊撰寫的腳本，非真實個案，也不是錄音。",
+  "segments": [
+    {
+      "id": 1,
+      "start": 0.0,
+      "end": 4.0,
+      "speaker": "therapist",
+      "text": "這週過得怎麼樣？"
+    },
+    {
+      "id": 2,
+      "start": 4.0,
+      "end": 14.8,
+      "speaker": "client",
+      "text": "我最近心情起起伏伏，有時候很好，有時候又很低落。"
+    },
+    {
+      "id": 3,
+      "start": 14.8,
+      "end": 22.5,
+      "speaker": "therapist",
+      "text": "你願意描述這些起伏，是很好的觀察。"
+    },
+    {
+      "id": 4,
+      "start": 22.5,
+      "end": 26.5,
+      "speaker": "client",
+      "text": "我也想知道原因。"
+    },
+    {
+      "id": 5,
+      "start": 26.5,
+      "end": 30.5,
+      "speaker": "therapist",
+      "text": "工作那邊有進展嗎？"
+    },
+    {
+      "id": 6,
+      "start": 30.5,
+      "end": 38.2,
+      "speaker": "client",
+      "text": "新主管很多事都要我重做，我很挫折。"
+    },
+    {
+      "id": 7,
+      "start": 38.2,
+      "end": 46.8,
+      "speaker": "therapist",
+      "text": "我們可以一起想想怎麼跟新主管確認期待。"
+    },
+    {
+      "id": 8,
+      "start": 46.8,
+      "end": 53.1,
+      "speaker": "client",
+      "text": "好，我回去先整理想問的問題。"
+    },
+    {
+      "id": 9,
+      "start": 53.1,
+      "end": 60.8,
+      "speaker": "therapist",
+      "text": "下次會談我們繼續談這些，預約照舊。"
+    },
+    {
+      "id": 10,
+      "start": 60.8,
+      "end": 64.8,
+      "speaker": "client",
+      "text": "好的，謝謝。"
+    }
+  ]
+}

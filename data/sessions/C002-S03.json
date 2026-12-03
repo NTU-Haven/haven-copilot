@@ -1,0 +1,80 @@
+{
+  "session_id": "C002-S03",
+  "client_id": "C002",
+  "session_no": 3,
+  "date": "2026-09-29",
+  "simulated": true,
+  "note": "模擬會談，內容為團隊撰寫的腳本，非真實個案，也不是錄音。",
+  "segments": [
+    {
+      "id": 1,
+      "start": 0.0,
+      "end": 5.4,
+      "speaker": "therapist",
+      "text": "上次的小練習做得怎麼樣？"
+    },
+    {
+      "id": 2,
+      "start": 5.4,
+      "end": 18.5,
+      "speaker": "client",
+      "text": "我在課堂上舉手發問了一次，雖然聲音很小，老師還是回答我了。"
+    },
+    {
+      "id": 3,
+      "start": 18.5,
+      "end": 28.0,
+      "speaker": "therapist",
+      "text": "你願意開口，並且得到回應，這是很好的經驗。"
+    },
+    {
+      "id": 4,
+      "start": 28.0,
+      "end": 32.5,
+      "speaker": "client",
+      "text": "對，我自己也很意外。"
+    },
+    {
+      "id": 5,
+      "start": 32.5,
+      "end": 36.5,
+      "speaker": "therapist",
+      "text": "跟朋友見面呢？"
+    },
+    {
+      "id": 6,
+      "start": 36.5,
+      "end": 45.1,
+      "speaker": "client",
+      "text": "我跟朋友喝了一杯咖啡，大概聊了半小時。"
+    },
+    {
+      "id": 7,
+      "start": 45.1,
+      "end": 51.9,
+      "speaker": "therapist",
+      "text": "半小時的相處已經足夠累積信心。"
+    },
+    {
+      "id": 8,
+      "start": 51.9,
+      "end": 56.9,
+      "speaker": "client",
+      "text": "嗯，沒有我想像的可怕。"
+    },
+    {
+      "id": 9,
+      "start": 56.9,
+      "end": 66.8,
+      "speaker": "therapist",
+      "text": "下次會談我們挑一個更有挑戰的情境，預約照舊。"
+    },
+    {
+      "id": 10,
+      "start": 66.8,
+      "end": 70.8,
+      "speaker": "client",
+      "text": "好的，謝謝。"
+    }
+  ]
+}

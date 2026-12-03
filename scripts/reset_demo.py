@@ -19,8 +19,8 @@ Seed (ticket 10, scripts/demo_seed.py; skipped with --no-seed): simulated transc
 client records for C001, C002 and the new C003 (4-6 sessions each), a BSRS-5 and a CLINICIAN6 for every
 session (some items 未評估) in the assessments table, and signed PIE3 notes through the real sign
 route, so the caseload page, the dashboard and the issue grid have data. C001 gets worse, C002
-improves, C003 stays flat. This edits data/clients.json in the working copy (C003, session lists):
-git shows it modified; do not commit that.
+improves, C003 stays flat. The seed's transcripts and client records (C003, session lists) are
+tracked in git as they are written, so a reset leaves data/clients.json unchanged.
 
 With --accounts, one admin and two therapists are made from scripts/demo_accounts.json
 (simulated data; the passwords live only in that file and are never printed) and the demo

@@ -8,6 +8,19 @@ data/sessions/*
 !data/sessions/C001-S03.json
 !data/sessions/C001-S04.json
 !data/sessions/C002-S05.json
+# Simulated demo seed transcripts (scripts/demo_seed.py), listed in data/clients.json.
+!data/sessions/C001-S01.json
+!data/sessions/C001-S02.json
+!data/sessions/C001-S05.json
+!data/sessions/C001-S06.json
+!data/sessions/C002-S01.json
+!data/sessions/C002-S02.json
+!data/sessions/C002-S03.json
+!data/sessions/C002-S04.json
+!data/sessions/C003-S01.json
+!data/sessions/C003-S02.json
+!data/sessions/C003-S03.json
+!data/sessions/C003-S04.json
 # Simulated 36-minute session written by scripts/make_long_session.py; the B70 long-session benchmark ran on it.
 !data/sessions/C002-L50.json
 data/*.db

@@ -1,0 +1,108 @@
+{
+  "session_id": "C001-S02",
+  "client_id": "C001",
+  "session_no": 2,
+  "date": "2026-09-29",
+  "simulated": true,
+  "note": "模擬會談，內容為團隊撰寫的腳本，非真實個案，也不是錄音。",
+  "segments": [
+    {
+      "id": 1,
+      "start": 0.0,
+      "end": 4.0,
+      "speaker": "therapist",
+      "text": "這一週過得怎麼樣？"
+    },
+    {
+      "id": 2,
+      "start": 4.0,
+      "end": 16.2,
+      "speaker": "client",
+      "text": "還是很忙，主管這週又加了兩個案子，我只好每天留到九點。"
+    },
+    {
+      "id": 3,
+      "start": 16.2,
+      "end": 29.7,
+      "speaker": "therapist",
+      "text": "你這週有試著跟主管說明目前的工作量嗎？先從一件小事開始就好。"
+    },
+    {
+      "id": 4,
+      "start": 29.7,
+      "end": 36.0,
+      "speaker": "client",
+      "text": "我有想過，但是一直沒有開口。"
+    },
+    {
+      "id": 5,
+      "start": 36.0,
+      "end": 40.0,
+      "speaker": "therapist",
+      "text": "家裡的狀況呢？"
+    },
+    {
+      "id": 6,
+      "start": 40.0,
+      "end": 53.1,
+      "speaker": "client",
+      "text": "我媽媽一直打電話問我什麼時候回家，我每次都不知道怎麼回答。"
+    },
+    {
+      "id": 7,
+      "start": 53.1,
+      "end": 63.0,
+      "speaker": "therapist",
+      "text": "聽起來你很在意她的期待，也想保留自己的空間。"
+    },
+    {
+      "id": 8,
+      "start": 63.0,
+      "end": 67.0,
+      "speaker": "client",
+      "text": "嗯，是這樣沒錯。"
+    },
+    {
+      "id": 9,
+      "start": 67.0,
+      "end": 72.4,
+      "speaker": "therapist",
+      "text": "半夜醒來的情形有改變嗎？"
+    },
+    {
+      "id": 10,
+      "start": 72.4,
+      "end": 81.9,
+      "speaker": "client",
+      "text": "還是常常醒來，醒了就睡不著，一直想著事情。"
+    },
+    {
+      "id": 11,
+      "start": 81.9,
+      "end": 92.2,
+      "speaker": "therapist",
+      "text": "這是壓力帶來的常見反應，我們可以練習睡前放鬆。"
+    },
+    {
+      "id": 12,
+      "start": 92.2,
+      "end": 96.2,
+      "speaker": "client",
+      "text": "我願意試試看。"
+    },
+    {
+      "id": 13,
+      "start": 96.2,
+      "end": 105.7,
+      "speaker": "therapist",
+      "text": "下次會談我們看看這週的練習，預約時間照舊。"
+    },
+    {
+      "id": 14,
+      "start": 105.7,
+      "end": 109.7,
+      "speaker": "client",
+      "text": "好的，謝謝。"
+    }
+  ]
+}
