@@ -15,6 +15,13 @@ What it does:
    to show. The session page says in a banner that the sentence was planted, and the
    audit log records it. It is the error a 7B model made in the first demo.
 
+Seed (ticket 10, scripts/demo_seed.py; skipped with --no-seed): simulated transcripts and the
+client records for C001, C002 and the new C003 (4-6 sessions each), a BSRS-5 and a CLINICIAN6 for every
+session (some items 未評估) in the assessments table, and signed PIE3 notes through the real sign
+route, so the caseload page, the dashboard and the issue grid have data. C001 gets worse, C002
+improves, C003 stays flat. This edits data/clients.json in the working copy (C003, session lists):
+git shows it modified; do not commit that.
+
 With --accounts, one admin and two therapists are made from scripts/demo_accounts.json
 (simulated data; the passwords live only in that file and are never printed) and the demo
 clients are assigned to the therapists as scripts/add_user.py assign does. Without the
@@ -33,7 +40,9 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # add_user, demo_seed (also when loaded from a test)
 
+import demo_seed  # noqa: E402
 from add_user import assign  # noqa: E402  (scripts/ is on sys.path when this runs as a script)
 from haven import accounts, config, files, store  # noqa: E402
 from haven.agents.writer import FALLBACK_ENGINE  # noqa: E402
@@ -83,6 +92,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--from", dest="source", type=Path, help="a database prepared earlier (for example data/haven.demo.db)")
     parser.add_argument("--no-example", action="store_true", help="do not plant the example error in C001-S04")
+    parser.add_argument("--no-seed", action="store_true", help="do not add the seeded clients, questionnaires and signed PIE3 notes (ticket 10)")
     parser.add_argument("--accounts", action="store_true", help="also make the demo admin and therapist accounts from scripts/demo_accounts.json")
     args = parser.parse_args()
 
@@ -123,6 +133,11 @@ def main() -> int:
     orch = Orchestrator()
     print(f"engine: {orch.engine}")
     store.audit("reset_demo", f"source={args.source.name if args.source else 'empty'} engine={orch.engine}")
+    if not args.no_seed:
+        made = demo_seed.seed_clients()
+        saved = demo_seed.seed_assessments()
+        store.audit("demo_seeded", f"sessions={len(made)} questionnaires={saved}")
+        print(f"seeded {len(made)} simulated sessions (C001-C003) and {saved} questionnaires")
     for client in load_clients():
         for session_id in client.get("sessions", []):
             result = store.get_result(session_id)
@@ -144,9 +159,15 @@ def main() -> int:
                     made += ", example error planted"
             v = result["verification"]
             print(f"{session_id}: {made}; {v['supported']}/{v['total']} supported, {v['unsupported']} unsupported, risk={(result['risk'] or {}).get('level', 'off')}")
+    if not args.no_seed:
+        signed, left = demo_seed.sign_notes(orch)
+        store.audit("demo_seed_signed", f"signed={len(signed)} left={len(left)}")
+        print(f"signed {len(signed)} PIE3 notes for the issue grid: {', '.join(signed)}")
+        for reason in left:
+            print(f"not signed: {reason}", file=sys.stderr)
     if args.accounts:
         make_demo_accounts(demo_users)
-    print("ready: no session is signed.")
+    print("ready: the sessions of the first walkthrough are unsigned." if not args.no_seed else "ready: no session is signed.")
     return 0
 
 
