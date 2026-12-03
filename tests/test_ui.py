@@ -1536,8 +1536,10 @@ class DesignA16PassTest(unittest.TestCase):
     def test_focus_ring_is_two_pixels_of_ink(self):
         self.assertIn(":focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }", CSS)
         # outline: none twice: the sentence, which draws the same ring as a box-shadow, and the page's
-        # h1, which only the page focuses (tabindex -1) when it opens; it is not in the Tab order
-        self.assertEqual(CSS.count("outline: none"), 2)
+        # h1, which only the page focuses (tabindex -1) when it opens; it is not in the Tab order.
+        # Plus the admin headings, only when focus is NOT from the keyboard (ticket 04), so Tab still shows the ring.
+        self.assertEqual(CSS.count("outline: none"), 3)
+        self.assertIn(".admin h2:focus:not(:focus-visible), .admin h3:focus:not(:focus-visible) { outline: none; }", CSS)
         self.assertIn(".card-head h1:focus, .session-head h1:focus { outline: none; }", CSS)
         self.assertIn(".sentence .txt:focus, .sentence.editing .txt { background: var(--paper); box-shadow: 0 0 0 2px var(--ink); }", CSS)
 
