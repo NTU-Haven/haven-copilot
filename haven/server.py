@@ -338,6 +338,7 @@ def _status() -> dict:
         "asr": asr,  # None: Whisper runs inside this process
         "clinical_aids": config.CLINICAL_AIDS,
         "refused_connections": len(llm.REFUSED),
+        "health_skipped": health.skipped(),  # HAVEN_HEALTH_SKIP: host checks this machine does not run
         # Said plainly so nobody reads the page as a measurement of network traffic.
         "note": "addresses are resolved now; refused_connections counts refusals by Haven's endpoint check since start; this is not a packet capture, and it cannot see what the model server itself connects to",
     }
@@ -1819,7 +1820,7 @@ def serve() -> None:
     _start_keyless()
     if not start_locked:
         _start_keyed()
-    template_problems = templates.config_problems()
+    template_problems = templates.config_problems() + health.skip_problems()
     if template_problems:
         print("Haven will not start:\n" + "\n".join(f"  - {p}" for p in template_problems), file=sys.stderr)
         sys.exit(2)
@@ -1830,6 +1831,8 @@ def serve() -> None:
     fw_warning = health.firewall_warning()
     if fw_warning:
         print(fw_warning, file=sys.stderr)
+    if health.skipped():
+        print(f"Haven: health checks left out by HAVEN_HEALTH_SKIP (test machine only): {', '.join(health.skipped())}")
     ORCH = Orchestrator()
     httpd = HavenHTTPServer((config.HOST, config.PORT), Handler)
     scheme = "http"

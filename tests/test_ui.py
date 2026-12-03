@@ -604,6 +604,14 @@ class DemoWalkthroughTest(ServerCase, unittest.TestCase):
         self.assertNotIn("s.note", section)
         self.assertNotIn("`${k}: ${v}`", JS)
 
+    def test_status_page_names_skipped_checks_in_chinese(self):
+        from haven import health
+        names = JS[JS.index("const SKIPPED_NAMES"):JS.index("function systemSection")]
+        for check_id in health.SKIPPABLE:
+            self.assertRegex(names, rf"\b{check_id}: ", check_id)
+        section = JS[JS.index("function systemSection"):JS.index("status & client list")]
+        self.assertIn("s.health_skipped", section)
+
 
 class ResetBackupNameTest(unittest.TestCase):
     """Ticket 16: two resets in the same second (even the same microsecond) keep both backups."""

@@ -608,6 +608,12 @@ function renderChecks(h) {
   }));
 }
 
+// Host checks a test machine may leave out (health.SKIPPABLE), named for the 目前設定 list.
+const SKIPPED_NAMES = {
+  firewall: "防火牆", disk_encryption: "磁碟加密", cert_expiry: "HTTPS 憑證到期",
+  backup_age: "備份", restore_verify_age: "備份還原驗證",
+};
+
 // The admin page's 系統狀態: every check with a light and its words, then what /api/status says.
 function systemSection() {
   const body = el("div", {}, el("p", { class: "lead" }, "讀取中…"));
@@ -621,6 +627,9 @@ function systemSection() {
       s.llm ? `模型伺服器：${s.llm.url}（${s.llm.model}）` : null,
       s.asr ? `轉寫伺服器：${s.asr.url}（${s.asr.model}）` : `轉寫：在 Haven 內執行（${s.asr_backend}）`,
       `已拒絕的非本機連線：${s.refused_connections} 次`,
+      (s.health_skipped || []).length
+        ? `未檢查（測試機設定 HAVEN_HEALTH_SKIP）：${s.health_skipped.map((id) => SKIPPED_NAMES[id] || id).join("、")}`
+        : null,
     ].filter(Boolean);
     put(body, checks, el("h3", {}, "目前設定"),
       el("ul", { class: "health-list" }, info.map((t) => el("li", {}, t))),

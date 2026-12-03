@@ -21,7 +21,14 @@
 # (HAVEN_CONVERT_CMD, scripts/ffmpeg-in-container.sh): vLLM itself refused an .m4a on 2026-11-28.
 #
 # Settings (environment): HAVEN_HOSTNAMES (default 192.168.2.2:8888), HAVEN_ASR_REFINE (default 1),
-# HAVEN_PORT (default 8765), HAVEN_ADMIN_FROM_NETWORK (default 1). Accounts: create them first with scripts/add_user.py.
+# HAVEN_PORT (default 8765), HAVEN_ADMIN_FROM_NETWORK (default 1),
+# HAVEN_HEALTH_SKIP (default disk_encryption,backup_age,restore_verify_age; set it to "" to run them).
+# Accounts: create them first with scripts/add_user.py.
+#
+# Why HAVEN_HEALTH_SKIP: the B70's disk has no LUKS and it has no backup drive, so with accounts the
+# health checks put a red 「這台主機還沒有成功備份過」 banner (and a yellow 磁碟加密 one) on every page,
+# the therapist's home page included. Both are true and irrelevant for simulated data. 系統狀態 →
+# 目前設定 lists what is skipped. Haven refuses this setting on a non-loopback HAVEN_HOST.
 #
 # Why HAVEN_ADMIN_FROM_NETWORK=1: every request reaches Haven through the proxy, and since clinic
 # security ticket 01 a request carrying proxy headers (X-Forwarded-*) is never "from this machine".
@@ -62,6 +69,7 @@ LOG="docs/release-gate/haven-$(date +%Y%m%d-%H%M).log"
 echo "log: $LOG"
 HAVEN_HOSTNAMES="${HAVEN_HOSTNAMES:-192.168.2.2:8888}" \
 HAVEN_ADMIN_FROM_NETWORK="${HAVEN_ADMIN_FROM_NETWORK:-1}" \
+HAVEN_HEALTH_SKIP="${HAVEN_HEALTH_SKIP-disk_encryption,backup_age,restore_verify_age}" \
 HAVEN_LLM=openai HAVEN_LLM_URL=http://127.0.0.1:8000 HAVEN_MODEL=qwen3-32b-awq \
 HAVEN_ASR=openai HAVEN_ASR_URL=http://127.0.0.1:8001 HAVEN_ASR_MODEL=whisper \
 HAVEN_ASR_REFINE="${HAVEN_ASR_REFINE:-1}" HAVEN_PORT="$PORT" \

@@ -85,11 +85,34 @@ def _run_one(check_id: str, fn: Callable) -> dict | None:
         return result("warn", "這一項檢查本身出了問題，無法確認狀態，請聯絡維護人員。")
 
 
+# Checks HAVEN_HEALTH_SKIP may leave out: those about the host machine, which a test machine with
+# simulated data cannot pass. The checks about Haven itself (models, jobs, audit chain, audio
+# cleanup, disk space) always run.
+SKIPPABLE = ("firewall", "disk_encryption", "cert_expiry", "backup_age", "restore_verify_age")
+
+
+def skipped() -> list[str]:
+    """The check ids HAVEN_HEALTH_SKIP leaves out (read at call time)."""
+    return [c for c in config.HEALTH_SKIP if c in SKIPPABLE]
+
+
+def skip_problems() -> list[str]:
+    """Why HAVEN_HEALTH_SKIP stops start-up: an id that is not a host check, or a non-loopback HAVEN_HOST."""
+    problems = [f"HAVEN_HEALTH_SKIP names {c!r}, which cannot be skipped (allowed: {', '.join(SKIPPABLE)})"
+                for c in config.HEALTH_SKIP if c not in SKIPPABLE]
+    if config.HEALTH_SKIP and _lan_mode():
+        problems.append("HAVEN_HEALTH_SKIP is set while HAVEN_HOST is not loopback: on the clinic network every check runs")
+    return problems
+
+
 def run() -> list[dict]:
     """Every check's answer: ``{"id", "level", "message_zh", "value"}``, cached per check."""
     out = []
+    skip = set(skipped())
     with _LOCK:
         for check_id, (fn, ttl) in list(CHECKS.items()):
+            if check_id in skip:
+                continue
             cached = _CACHE.get(check_id)
             if cached is None or clock() - cached[0] >= ttl:
                 cached = (clock(), _run_one(check_id, fn))

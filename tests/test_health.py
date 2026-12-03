@@ -200,6 +200,50 @@ class RegistryTest(unittest.TestCase):
             health.result("fine", "x")
 
 
+class HealthSkipTest(HealthCase, unittest.TestCase):
+    """HAVEN_HEALTH_SKIP: a test machine (the B70, simulated data) leaves out host checks it cannot pass."""
+
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(health.CHECKS.update, dict(health.CHECKS))
+        health.check("backup_age")(lambda: health.result("critical", "這台主機還沒有成功備份過。"))
+        health.check("disk_encryption")(lambda: health.result("warn", "沒有加密。", {"encrypted": False}))
+
+    def test_skipped_checks_are_left_out_and_do_not_raise_the_level(self):
+        checks, body = self.levels()
+        self.assertEqual((checks["backup_age"]["level"], body["level"]), ("critical", "critical"))
+        with mock.patch.object(config, "HEALTH_SKIP", ["backup_age", "disk_encryption"]):
+            checks, body = self.levels()
+            self.assertNotIn("backup_age", checks)
+            self.assertNotIn("disk_encryption", checks)
+            self.assertEqual(body["level"], "ok")
+            self.assertIn("disk_free", checks)  # checks about Haven itself still run
+
+    def test_only_host_checks_can_be_skipped(self):
+        for kept in ("llm_reachable", "audit_chain", "disk_free", "jobs_failed_1h", "audio_cleanup_failed"):
+            self.assertNotIn(kept, health.SKIPPABLE)
+        with mock.patch.object(config, "HEALTH_SKIP", ["backup_age", "audit_chain"]):
+            self.assertEqual(health.skipped(), ["backup_age"])
+            self.assertIn("audit_chain", self.levels()[0])
+            problems = health.skip_problems()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("audit_chain", problems[0])
+
+    def test_refused_on_the_clinic_network(self):
+        with mock.patch.object(config, "HEALTH_SKIP", ["backup_age"]):
+            self.assertEqual(health.skip_problems(), [])
+            with mock.patch.object(config, "HOST", "192.168.1.20"):
+                self.assertTrue(any("not loopback" in p for p in health.skip_problems()))
+        with mock.patch.object(config, "HOST", "192.168.1.20"):
+            self.assertEqual(health.skip_problems(), [])
+
+    def test_status_names_what_is_skipped(self):
+        status, body = self.call("/api/status")
+        self.assertEqual((status, body["health_skipped"]), (200, []))
+        with mock.patch.object(config, "HEALTH_SKIP", ["backup_age", "restore_verify_age"]):
+            self.assertEqual(self.call("/api/status")[1]["health_skipped"], ["backup_age", "restore_verify_age"])
+
+
 class WhoSeesWhatTest(AccountCase, unittest.TestCase):
     def setUp(self):
         health.reset()

@@ -62,6 +62,11 @@ ADMIN_FROM_NETWORK = os.environ.get("HAVEN_ADMIN_FROM_NETWORK") == "1"
 # Who clinic staff call when Haven shows a serious warning (the banner at the top of every page).
 SUPPORT_CONTACT = os.environ.get("HAVEN_SUPPORT_CONTACT", "")
 
+# Host checks to leave out of /api/health (comma-separated ids from health.SKIPPABLE), for a test
+# machine with simulated data that has no disk encryption or backup drive (scripts/b70-haven.sh).
+# Loopback only: Haven refuses to start with it on the clinic network (health.skip_problems()).
+HEALTH_SKIP = [h.strip() for h in os.environ.get("HAVEN_HEALTH_SKIP", "").split(",") if h.strip()]
+
 # Limits (haven/ratelimit.py), read at call time so tests can change them; 0 switches one off.
 MAX_CONNECTIONS = int(os.environ.get("HAVEN_MAX_CONNECTIONS", "64"))
 POST_PER_MINUTE = int(os.environ.get("HAVEN_POST_PER_MINUTE", "120"))
