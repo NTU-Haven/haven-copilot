@@ -756,3 +756,9 @@ input[type=checkbox], input[type=radio] { width: max(24px, 1.25rem); height: max
 .bsrs5-level { display: inline-block; margin-right: var(--space-3); white-space: nowrap; }
 .bsrs5-result { font-weight: 700; }
 .bsrs5-result small { display: block; font-weight: 400; }
+.clin6-instructions { margin: var(--space-1) 0 var(--space-2); padding-left: var(--space-4); }
+.clin6-scores, .clin6-basis, .clin6-involves { margin: var(--space-1) 0; }
+.clin6-levels { margin: var(--space-1) 0; }
+.clin6-levels ol { margin: var(--space-1) 0; padding-left: var(--space-4); }
+.clin6-other { margin-top: var(--space-1); width: 100%; max-width: 24em; }
+.clin6-note { display: block; color: var(--muted); }
