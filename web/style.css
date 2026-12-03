@@ -762,9 +762,27 @@ input[type=checkbox], input[type=radio] { width: max(24px, 1.25rem); height: max
 .clin6-levels ol { margin: var(--space-1) 0; padding-left: var(--space-4); }
 .clin6-other { margin-top: var(--space-1); width: 100%; max-width: 24em; }
 .clin6-note { display: block; color: var(--muted); }
-.issue-head { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; margin-bottom: var(--space-1); }
-.issue-sentence .sentence-moves { display: flex; gap: var(--space-1); margin: 0 0 var(--space-1) var(--space-3); }
-.issue-select, .other-name { font: inherit; padding: var(--space-1); }
+.issue-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); margin-bottom: var(--space-1); }
+.issue-head .issue-name { margin: 0; }
+.issue-sentence { display: flex; align-items: flex-start; gap: var(--space-1); }
+.issue-sentence > .sentence { flex: 1 1 auto; min-width: 0; }
+/* ⋯ (ticket 07): quiet until the sentence is hovered, focused or open; at least 24 x 24 px */
+.menu-wrap { position: relative; flex: none; }
+button.more-btn { min-width: max(24px, var(--space-5)); min-height: max(24px, var(--space-5)); padding: 0; line-height: 1; font-weight: 700;
+  color: var(--muted); background: transparent; border-color: transparent; }
+.issue-sentence:hover .more-btn, .issue-sentence:focus-within .more-btn, .issue-head:hover .more-btn, .issue-head:focus-within .more-btn,
+button.more-btn:hover, button.more-btn[aria-expanded="true"] { color: var(--ink); background: var(--paper); border-color: var(--line); }
+.menu { position: absolute; right: 0; top: 100%; z-index: 30; min-width: 14rem; max-width: min(22rem, 80vw); padding: var(--space-1);
+  background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 2px 0 var(--line); }
+.menu-item { display: block; width: 100%; text-align: left; border: 0; border-radius: var(--radius); background: transparent; padding: 0 var(--space-2); }
+.menu-item:hover { background: var(--desk); }
+.menu-item:focus-visible { outline-offset: -2px; background: var(--desk); }
+.menu-ask { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-1); }
+.menu-ask label { display: flex; flex-direction: column; gap: var(--space-1); }
+.menu-ask-actions { display: flex; gap: var(--space-1); }
+.menu-input { font: inherit; padding: var(--space-1); }
+button.add-sentence { color: var(--muted); border-color: transparent; background: transparent; }
+button.add-sentence:hover, button.add-sentence:focus-visible { color: var(--ink); }
 .add-issue { margin-top: var(--space-2); }
 
 /* 個案 dashboard (ticket 07, web/dashboard.js) */
