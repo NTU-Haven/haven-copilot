@@ -46,6 +46,12 @@ The request path is `web/app.js` → `haven/server.py` (one `ThreadingHTTPServer
 - **Access log** (`haven/accesslog.py`): `Handler._logged` writes one JSON line per answered request to `data/logs/access-YYYY-MM-DD.log` (0600, not encrypted): time, method, route template, status, ms, IP, bytes; never the query string, body, username or any id. `accesslog.route_template(method, path)` maps a path to a template from the `ROUTES` table (`/api/sessions/:id/verify`; `static`; `other`); add a new route to `ROUTES` too (a test checks the table). `audio.sweep` deletes files older than 30 days. `log_message` stays a no-op.
 - **Storage helpers**: write files with `files.write_private` / `read_private` (they handle 0600 and optional AES-GCM via `crypto.seal`/`open_`). `store.audit` appends to a hash-chained `audit_log`; never write audit rows with raw SQL. Audit details hold ids and counts, never clinical content.
 
+## Solved problems (`docs/solutions/`)
+
+Read the matching file before debugging these; each records a root cause that is hard to see from the code.
+
+- `docs/solutions/loopback-trust.md`: unlock 404 / admin 403 / "not from this machine" on a clinic host or the B70 (LAN address is not loopback, proxy headers defeat loopback trust, `HAVEN_HEALTH_SKIP` for test boxes).
+
 ## Invariants that tests enforce
 
 - Every `/api/*` request needs the header `X-Haven: 1`; GETs never write state (except audit rows). State-changing actions are POSTs.
