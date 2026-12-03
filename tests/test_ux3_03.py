@@ -19,8 +19,12 @@ class HealthBannerOneLineTest(unittest.TestCase):
         self.assertIn("msgs.map((t) => el(\"li\"", LOAD)  # every message_zh listed when open
 
     def test_contact_appears_once(self):
-        self.assertEqual(len(re.findall(r"\$\{contact\}", LOAD)), 2)  # one per branch, never both
-        self.assertEqual(LOAD.count("維護人員"), 1)
+        # The contact is built once and added at most once per line (both branches use `tail`);
+        # a message that already says 聯絡維護人員 gets no second contact unless one is named (UX3-11).
+        self.assertEqual(len(re.findall(r"\$\{contact\}", LOAD)), 1)
+        self.assertEqual(len(re.findall(r"\$\{tail\}", LOAD)), 2)
+        self.assertIn('h.support_contact || !first.includes("聯絡維護人員")', LOAD)
+        self.assertIn('"請聯絡維護人員"', LOAD)
         self.assertIn("h.support_contact", LOAD)
 
     def test_no_close_button_and_no_innerhtml(self):

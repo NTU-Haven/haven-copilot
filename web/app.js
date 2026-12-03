@@ -580,12 +580,16 @@ async function loadHealth() {
   // line is a <details> summary, and 詳情 lists each. Hidden on the admin page by CSS (body.page-admin).
   const contact = h.support_contact ? `請聯絡：${h.support_contact}` : "請聯絡維護人員";
   const msgs = critical.map((c) => String(c.message_zh || "").replace(/[。.\s]+$/, "")).filter(Boolean);
+  // Several health messages already say 「…聯絡維護人員」; with no named contact the line then
+  // adds nothing, so the contact appears once (ticket UX3-11, audit H6).
+  const first = msgs[0] || "系統發生嚴重問題";
+  const tail = h.support_contact || !first.includes("聯絡維護人員") ? `${contact}。` : "";
   if (msgs.length > 1) {
     put(box, el("details", { class: "health-details" },
-      el("summary", {}, `✕ 主機有 ${msgs.length} 項嚴重問題，${msgs[0]}。${contact}`, el("span", { class: "health-more" }, "詳情")),
+      el("summary", {}, `✕ 主機有 ${msgs.length} 項嚴重問題，${first}。${tail}`, el("span", { class: "health-more" }, "詳情")),
       el("ul", {}, msgs.map((t) => el("li", {}, t)))));
   } else {
-    put(box, el("p", {}, `✕ ${msgs[0] || "系統發生嚴重問題"}。${contact}`));
+    put(box, el("p", {}, `✕ ${first}。${tail}`));
   }
   box.hidden = false;
 }
