@@ -82,9 +82,22 @@ class ContrastTest(unittest.TestCase):
 
     def test_the_margin_on_the_desk_uses_the_dark_interface(self):
         # From the mid width the margin sits on the desk: it takes the interface palette back.
-        margin = CSS.split(':root:not([data-theme="light"]) .paper .margin {', 1)[1].split("}", 1)[0]
-        self.assertEqual(palette(margin), self.themes()["dark interface"])
-        self.assertIn("color: var(--ink);", margin)  # the inherited colour is the paper's, set it again
+        for sel in (':root:not([data-theme="light"]) .paper .margin {', ':root[data-theme="dark"] .paper .margin {'):
+            margin = CSS.split(sel, 1)[1].split("}", 1)[0]
+            self.assertEqual(palette(margin), self.themes()["dark interface"], sel)
+            self.assertIn("color: var(--ink);", margin)  # the inherited colour is the paper's, set it again
+
+    def test_forced_dark_blocks_match_the_media_query_blocks(self):
+        # The dark palette is written twice (media query and :root[data-theme="dark"]); no drift.
+        def decls(sel):
+            body = CSS.split(sel + " {", 1)[1].split("}", 1)[0]
+            body = re.sub(r"/\*.*?\*/", "", body, flags=re.S)
+            return [d.strip() for d in body.split(";") if d.strip()]
+        for media, forced in ((self.DARK[:-2], ':root[data-theme="dark"]'),
+                              (self.PAPER[:-2], ':root[data-theme="dark"] .paper'),
+                              (':root:not([data-theme="light"]) .paper .margin', ':root[data-theme="dark"] .paper .margin')):
+            self.assertEqual(decls(media), decls(forced), forced)
+            self.assertGreater(len(decls(forced)), 5)
 
     def test_borders_are_visible(self):
         # The card border was 1.32:1 on white and vanished on a projector. DESIGN.md sets --line to
@@ -863,8 +876,8 @@ class DesignA05PaperTest(unittest.TestCase):
 
     def test_line_length_and_margin_follow_the_width(self):
         self.assertIn("body.page-session main { container: page / inline-size; }", CSS)
-        # the layout tier is the top-level rule; ticket 15's dark margin palette nests one of its own
-        mid = CSS.split("\n@container page (min-width: 940px) {")[1].split("\n}")[0]
+        # the layout tier is the top-level rule that sets --measure; the dark margin palettes have their own
+        mid = [b for b in (p.split("\n}")[0] for p in CSS.split("\n@container page (min-width: 940px) {")[1:]) if "--measure" in b][0]
         self.assertIn("--measure: 32; --margin-w: 260px;", mid)
         self.assertIn("calc(var(--measure) * var(--fs-body) + 2 * var(--paper-pad))", mid)
         self.assertIn("grid-template-columns: minmax(0, 1fr) var(--margin-w)", mid)  # a row: words, then the margin
@@ -1520,18 +1533,30 @@ class DesignA15DarkModeTest(unittest.TestCase):
         self.assertNotEqual(desk["attention"], paper["attention"])
         self.assertNotEqual(desk["evidence"], paper["evidence"])
 
-    def test_forced_light_survives_a_reload_and_can_be_undone(self):
+    def test_two_state_toggle_is_always_visible_and_stored(self):
         head = HTML.split("</head>")[0]
         self.assertIn('<script src="theme.js"></script>', head)  # before the page draws; no inline script
         self.assertLess(head.index('href="style.css"'), head.index("theme.js"))
         self.assertIn('const THEME_KEY = "haven.theme";', self.THEME)
-        self.assertIn('localStorage.setItem(THEME_KEY, "light")', self.THEME)
-        self.assertIn("localStorage.removeItem(THEME_KEY)", self.THEME)
-        self.assertIn('document.documentElement.setAttribute("data-theme", "light")', self.THEME)
-        self.assertIn('btn.setAttribute("aria-pressed", String(light));', self.THEME)
-        self.assertIn('<button type="button" id="theme-btn" aria-pressed="false" hidden', HTML)
-        for sel in (':root:not([data-theme="light"]) {', ':root:not([data-theme="light"]) .paper {'):
+        self.assertIn("localStorage.setItem(THEME_KEY, next)", self.THEME)
+        self.assertIn('document.documentElement.setAttribute("data-theme", chosen)', self.THEME)
+        self.assertIn('document.documentElement.removeAttribute("data-theme")', self.THEME)  # no choice: follow the system
+        self.assertNotIn("投影用淺色", HTML + self.THEME + CSS)
+        self.assertNotIn("btn.hidden", self.THEME)
+        btn = re.search(r'<button[^>]*id="theme-btn"[^>]*>', HTML).group(0)
+        self.assertNotIn("hidden", btn)
+        self.assertNotIn("aria-pressed", btn)  # the label says what a click does instead
+        self.assertIn("切換淺色", self.THEME)
+        self.assertIn("切換深色", self.THEME)
+        self.assertNotIn("#theme-btn[hidden]", CSS)
+
+    def test_css_has_both_ways_into_dark(self):
+        for sel in (':root:not([data-theme="light"]) {', ':root:not([data-theme="light"]) .paper {',
+                    ':root[data-theme="dark"] {', ':root[data-theme="dark"] .paper {'):
             self.assertIn(sel, CSS)
+        # the forced copies sit outside any media query
+        head = CSS.split(':root[data-theme="dark"] {', 1)[0]
+        self.assertEqual(head.count("{"), head.count("}"))
 
 
 class DesignA16PassTest(unittest.TestCase):
