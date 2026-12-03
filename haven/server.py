@@ -27,7 +27,7 @@ from . import playback
 from . import health
 from . import trust, unlock
 from . import metrics, ratelimit
-from . import assessments, attestation, audio_convert, bulk_keep, client_create, config, crypto, dashboard, draft_save, export, files, human_fields, jobs, llm, recap, regenerate, session_title, signing, store, templates, transcript_edit
+from . import assessments, attestation, caseload, audio_convert, bulk_keep, client_create, config, crypto, dashboard, draft_save, export, files, human_fields, jobs, llm, recap, regenerate, session_title, signing, store, templates, transcript_edit
 from .agents.verifier import VERIFIER_VERSION, Verifier
 from .models import to_dict
 from .orchestrator import Orchestrator, get_client, load_clients
@@ -777,6 +777,14 @@ class Handler(BaseHTTPRequestHandler):
             sid = _session_id(parts[2])
             _my_session(sid)
             return self._export(sid, query)
+        if parts == ["api", "caseload"]:
+            user = _user()
+            if user is not None and user.get("role") == "admin":  # only clients with a current records grant
+                mine = [c for c in load_clients() if accounts.access_grant(user, c["id"]) is not None]
+            else:
+                mine = [c for c in load_clients() if accounts.may_open(user, c)]
+            store.audit("read_caseload", str(len(mine)))
+            return self._json({"clinical_aids": config.CLINICAL_AIDS, "clients": caseload.build(mine)})
         if parts == ["api", "assessments", "instruments"]:
             return self._json(assessments.definitions())
         if len(parts) == 4 and parts[1] == "sessions" and parts[3] == "assessments":

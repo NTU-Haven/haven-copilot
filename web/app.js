@@ -913,7 +913,8 @@ function showHome() {
   setSimNote();
   const main = document.getElementById("main");
   put(main, toSignCard(knownClients));
-  loadClients().then((clients) => { if (my === nav) put(main, toSignCard(clients)); }); // fresh after a signing
+  decorateCaseload(main); // caseload.js
+  loadClients().then((clients) => { if (my === nav) { put(main, toSignCard(clients)); decorateCaseload(main); } }); // fresh after a signing
   const first = document.querySelector("#client-list button");
   if (first) first.focus();
 }

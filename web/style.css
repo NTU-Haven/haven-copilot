@@ -783,3 +783,11 @@ svg .unrated { font-size: 9px; fill: var(--muted); }
 .dash-detail { min-height: 1.5em; color: var(--muted); }
 .dash-sessions { list-style: none; padding: 0; display: grid; gap: var(--space-1); }
 .dash-session { display: flex; gap: var(--space-2); justify-content: space-between; width: 100%; text-align: left; }
+
+/* 個案總覽 (ticket 09) */
+.caseload h2 { font-family: var(--font-serif); font-size: var(--fs-section); margin: var(--space-4) 0 var(--space-2); }
+.caseload-table { border-collapse: collapse; width: 100%; font-size: var(--fs-ui); }
+.caseload-table th, .caseload-table td { padding: var(--space-2); border-bottom: 1px solid var(--line); text-align: left; }
+.caseload-table td.num { font-variant-numeric: tabular-nums; }
+.caseload-table td.high { color: var(--attention); background: var(--attention-bg); font-weight: 600; }
+.caseload-table .sort-btn, .caseload-table .link-btn { border: 0; background: none; padding: 0; font-weight: 600; text-decoration: underline; }
