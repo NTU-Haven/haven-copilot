@@ -28,7 +28,7 @@ ROUTES: dict[str, tuple[str, ...]] = {
         "/metrics", "/api/me", "/api/health", "/api/status", "/api/templates", "/api/clients",
         "/api/clients/:id/brief", "/api/clients/:id/dashboard", "/api/caseload",
         "/api/sessions/:id", "/api/sessions/:id/export", "/api/sessions/:id/versions",
-        "/api/jobs/:id", "/api/assessments/instruments", "/api/sessions/:id/assessments",
+        "/api/jobs/:id", "/api/assessments/instruments", "/api/research/export.csv", "/api/sessions/:id/assessments",
         "/api/admin", "/api/admin/clients/:id/records",
         "/api/audit", "/api/audit/verify",
         "/media/audio/:ticket",
