@@ -523,9 +523,17 @@ async function loadHealth() {
   const signedOut = me.login_required && !me.user;
   const critical = signedOut ? [] : (h.checks || []).filter((c) => c.level === "critical");
   if (h.level !== "critical") { box.hidden = true; box.replaceChildren(); return; }
-  const contact = h.support_contact ? `請聯絡：${h.support_contact}` : "請聯絡維護人員。";
-  const lines = critical.length ? critical.map((c) => c.message_zh) : ["系統發生嚴重問題。"];
-  put(box, lines.map((t) => el("p", {}, t)), el("p", {}, contact));
+  // One line (ticket UX3-03): the first impact and the contact once; with several problems the
+  // line is a <details> summary, and 詳情 lists each. Hidden on the admin page by CSS (body.page-admin).
+  const contact = h.support_contact ? `請聯絡：${h.support_contact}` : "請聯絡維護人員";
+  const msgs = critical.map((c) => String(c.message_zh || "").replace(/[。.\s]+$/, "")).filter(Boolean);
+  if (msgs.length > 1) {
+    put(box, el("details", { class: "health-details" },
+      el("summary", {}, `✕ 主機有 ${msgs.length} 項嚴重問題，${msgs[0]}。${contact}`, el("span", { class: "health-more" }, "詳情")),
+      el("ul", {}, msgs.map((t) => el("li", {}, t)))));
+  } else {
+    put(box, el("p", {}, `✕ ${msgs[0] || "系統發生嚴重問題"}。${contact}`));
+  }
   box.hidden = false;
 }
 
