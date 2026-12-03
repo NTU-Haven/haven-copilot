@@ -187,6 +187,9 @@ h1, h2, h3, h4, h5, h6 { font-size: var(--fs-ui); }
 /* No client sidebar on the session page: the full list is on the home and client pages. */
 body.page-session .sidebar { display: none; }
 body.page-session .layout { grid-template-columns: minmax(0, 1fr); }
+/* The admin page has no client list to pick from: the sidebar goes and the content uses the full width. */
+body.page-admin .sidebar { display: none; }
+body.page-admin .layout { grid-template-columns: minmax(0, 1fr); }
 
 .toast {
   position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 10; max-width: min(90vw, 44rem);
@@ -490,7 +493,11 @@ body.signed-out .status { visibility: hidden; }
 .admin .row-actions { display: flex; gap: var(--space-1); flex-wrap: wrap; }
 .admin form.admin-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-2); align-items: end; margin-top: var(--space-4); }
 .admin .unassigned { color: var(--attention); font-weight: 600; }
-.admin .admin-msg { min-height: 1.2em; margin: var(--space-2) 0 0; }
+.admin .admin-msg { margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border-left: 4px solid var(--ink); background: var(--paper); }
+.admin .admin-msg:empty { display: none; }
+.admin .admin-msg.problem { border-left-color: var(--error); color: var(--error); font-weight: 600; }
+/* A heading focused by the page itself (not the keyboard) draws no frame; Tab still shows one (DESIGN §12). */
+.admin h2:focus:not(:focus-visible), .admin h3:focus:not(:focus-visible) { outline: none; }
 .alert.access { background: var(--attention-bg); color: var(--ink); border-left-color: var(--attention); }
 .admin .access-box { margin: var(--space-4) 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--attention); border-radius: var(--radius); background: var(--attention-bg); }
 .admin .access-box[hidden] { display: none; }

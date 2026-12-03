@@ -311,21 +311,41 @@ async function openAdmin(message) {
     return;
   }
   if (my !== nav) return;
-  renderAdmin(data, message);
+  systemCard = null; // a fresh visit to the page asks for the system status again
+  renderAdmin(data, message ? { card: "clients", text: message } : null);
 }
 
-function renderAdmin(data, message) {
+// The 系統狀態 card is kept between redraws: it loads on its own, and rebuilding it would
+// shrink the page for a moment and lose the scroll position.
+let systemCard = null;
+
+// Each card has its own result line at the top (role="status"), so the answer to an action
+// appears where the action was. `notice` = {card, text, bad} says which card and what to say.
+function renderAdmin(data, notice) {
   const main = document.getElementById("main");
-  const msg = el("p", { class: "admin-msg", role: "status", "aria-live": "polite" }, message || "");
-  const say = (text, bad) => { msg.className = bad ? "admin-msg problem" : "admin-msg"; msg.textContent = text; };
-  const act = async (path, body, done) => {
+  const msgs = {};
+  const say = (key, text, bad) => {
+    const m = msgs[key];
+    if (!m) return;
+    m.className = bad ? "admin-msg problem" : "admin-msg";
+    m.textContent = text;
+  };
+  const adminCard = (key, ...kids) => {
+    msgs[key] = el("p", { class: "admin-msg", role: "status", "aria-live": "polite" });
+    return el("section", { class: "card", "data-card": key }, kids[0], msgs[key], ...kids.slice(1));
+  };
+  const act = async (key, path, body, done) => {
+    const old = msgs[key] && msgs[key].closest(".card");
+    const before = old ? old.getBoundingClientRect().top : null;
+    let out;
     try {
-      const out = await post(path, body);
-      renderAdmin(out, done);
-      await loadClients();
+      out = await post(path, body);
     } catch (err) {
-      say(err.message, true);
+      say(key, err.message, true);
+      return;
     }
+    renderAdmin(out, { card: key, text: done, before });
+    await loadClients();
   };
   const therapists = data.users;
   const userOptions = (selected) => [el("option", { value: "" }, "（未指派：沒有人看得到）"),
@@ -342,7 +362,7 @@ function renderAdmin(data, message) {
     e.preventDefault();
     const f = userForm;
     const exists = therapists.some((u) => u.username === f.username.value.trim().toLowerCase());
-    act("/api/admin/users", { username: f.username.value, display_name: f.display_name.value, role: f.role.value, password: f.password.value },
+    act("users", "/api/admin/users", { username: f.username.value, display_name: f.display_name.value, role: f.role.value, password: f.password.value },
       exists ? `已更新帳號 ${f.username.value}${f.password.value ? "，密碼已重設，該帳號在所有設備上都已登出" : ""}。` : `已新增帳號 ${f.username.value}。`);
   });
   const userRows = therapists.map((u) => el("tr", {},
@@ -352,10 +372,10 @@ function renderAdmin(data, message) {
       el("button", { type: "button", onclick: () => {
         userForm.username.value = u.username; userForm.display_name.value = u.display_name; userForm.role.value = u.role; userForm.password.value = "";
         userForm.display_name.focus();
-        say(`修改 ${u.username}：改名稱或角色後按「儲存帳號」；要重設密碼就填新密碼。`);
+        say("users", `修改 ${u.username}：改名稱或角色後按「儲存帳號」；要重設密碼就填新密碼。`);
       } }, "修改"),
       u.username === (me.user && me.user.username) ? null : el("button", { type: "button", onclick: () => {
-        if (confirm(`刪除帳號 ${u.username}（${u.display_name}）？`)) act(`/api/admin/users/${encodeURIComponent(u.username)}/remove`, {}, `已刪除帳號 ${u.username}。`);
+        if (confirm(`刪除帳號 ${u.username}（${u.display_name}）？`)) act("users", `/api/admin/users/${encodeURIComponent(u.username)}/remove`, {}, `已刪除帳號 ${u.username}。`);
       } }, "刪除"))));
 
   // Clients
@@ -365,7 +385,7 @@ function renderAdmin(data, message) {
       const to = therapists.find((u) => u.username === pick.value);
       const text = to ? `把 ${c.id} 指派給 ${to.display_name}？${c.therapist_user ? "原本的心理師會立刻看不到這位個案。" : ""}` : `取消 ${c.id} 的指派？之後沒有人看得到這位個案。`;
       if (!confirm(text)) { pick.value = c.therapist_user; return; }
-      act(`/api/admin/clients/${encodeURIComponent(c.id)}/assign`, { username: pick.value }, to ? `已把 ${c.id} 指派給 ${to.display_name}。` : `已取消 ${c.id} 的指派。`);
+      act("clients", `/api/admin/clients/${encodeURIComponent(c.id)}/assign`, { username: pick.value }, to ? `已把 ${c.id} 指派給 ${to.display_name}。` : `已取消 ${c.id} 的指派。`);
     });
     return el("tr", {}, el("td", {}, c.id), el("td", {}, c.alias), el("td", {}, String(c.sessions)),
       el("td", { class: c.therapist_user ? "" : "unassigned" }, pick),
@@ -373,6 +393,7 @@ function renderAdmin(data, message) {
   });
   // Opening a client's records is an exception: a reason, 30 minutes, read only, logged, shown to the therapist.
   const accessBox = el("div", { class: "access-box", hidden: true });
+  msgs.access = el("p", { class: "admin-msg", role: "status", "aria-live": "polite" });
   function askAccess(c) {
     const form = el("form", { class: "admin-form" },
       el("p", { class: "lead" }, `調閱 ${c.id}（${c.alias}）的已確認紀錄。管理者平常不看紀錄內容；調閱要寫明事由，只能閱讀、不能修改，${data.access_minutes} 分鐘後失效。事由會寫進稽核紀錄，負責心理師也會在個案頁看到。草稿和逐字稿不會顯示。`),
@@ -388,10 +409,11 @@ function renderAdmin(data, message) {
         const out = await post(`/api/admin/clients/${encodeURIComponent(c.id)}/access`, { reason: form.reason.value, note: form.note.value });
         renderRecords(out);
       } catch (err) {
-        say(err.message, true);
+        say("access", err.message, true);
       }
     });
-    accessBox.replaceChildren(el("h3", {}, `調閱 ${c.id} 的紀錄`), form);
+    say("access", "");
+    accessBox.replaceChildren(el("h3", {}, `調閱 ${c.id} 的紀錄`), msgs.access, form);
     accessBox.hidden = false;
     form.reason.focus();
   }
@@ -405,28 +427,40 @@ function renderAdmin(data, message) {
   clientForm.addEventListener("submit", (e) => {
     e.preventDefault();
     const f = clientForm;
-    act("/api/admin/clients", { id: f.id.value, alias: f.alias.value, age: f.age.value ? Number(f.age.value) : null,
+    act("clients", "/api/admin/clients", { id: f.id.value, alias: f.alias.value, age: f.age.value ? Number(f.age.value) : null,
       presenting_concern: f.presenting_concern.value, username: f.username.value }, `已新增個案 ${f.id.value.toUpperCase()}。`);
   });
   const unassigned = data.clients.filter((c) => !c.therapist_user).length;
 
   main.replaceChildren(el("div", { class: "admin" },
     systemSection(),
-    el("section", { class: "card" },
-      el("h2", {}, "帳號"),
+    adminCard("users",
+      el("h2", { tabindex: "-1" }, "帳號"),
       el("p", { class: "lead" }, "每位心理師一個帳號。心理師只看得到指派給自己的個案；管理者管理帳號與指派，看不到紀錄內容。這一頁只能在主機上操作，所有變更都寫入稽核紀錄。"),
       el("div", { class: "tbl" }, el("table", {}, el("thead", {}, el("tr", {}, ["帳號", "顯示名稱", "角色", "負責個案", ""].map((h) => el("th", {}, h)))), el("tbody", {}, userRows))),
       userForm),
-    el("section", { class: "card" },
-      el("h2", {}, "個案與負責心理師"),
+    adminCard("clients",
+      el("h2", { tabindex: "-1" }, "個案與負責心理師"),
       el("p", { class: "lead" }, unassigned ? `有 ${unassigned} 位個案還沒有指派，登入後沒有人看得到他們。` : "每位個案都已指派。換人時，原本的心理師會立刻看不到這位個案，已確認的紀錄保留不變。"),
       el("div", { class: "tbl" }, el("table", {}, el("thead", {}, el("tr", {}, ["編號", "化名", "會談數", "負責心理師", ""].map((h) => el("th", {}, h)))), el("tbody", {}, clientRows))),
       accessBox,
-      clientForm),
-    msg));
+      clientForm)));
   document.getElementById("sim-note").textContent = "";
-  main.querySelector("h2").tabIndex = -1;
-  main.querySelector("h2").focus();
+  if (!notice) {
+    const first = main.querySelector("h2");
+    first.tabIndex = -1;
+    first.focus();
+    return;
+  }
+  // Put the page back where it was and move focus to the card that was acted on.
+  const card = msgs[notice.card].closest(".card");
+  if (notice.before != null) window.scrollBy(0, card.getBoundingClientRect().top - notice.before);
+  card.querySelector("h2").focus({ preventScroll: true });
+  setTimeout(() => { // after the focus move, so a screen reader reads the change in the region
+    say(notice.card, notice.text, notice.bad);
+    const r = msgs[notice.card].getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight) msgs[notice.card].scrollIntoView({ block: "center" });
+  }, 0);
 }
 
 // A client's signed records, opened by an admin with a stated reason. Read only.
@@ -616,8 +650,10 @@ const SKIPPED_NAMES = {
 
 // The admin page's 系統狀態: every check with a light and its words, then what /api/status says.
 function systemSection() {
+  if (systemCard) return systemCard;
   const body = el("div", {}, el("p", { class: "lead" }, "讀取中…"));
   const card = el("section", { class: "card", id: "system-status" }, el("h2", {}, "系統狀態"), body);
+  systemCard = card;
   Promise.all([api("/api/health"), api("/api/status")]).then(([h, s]) => {
     const checks = el("ul", { class: "health-list", id: "system-checks" });
     const info = [
@@ -717,6 +753,7 @@ function renderSessionInfo() {
 
 function setPage(kind) {
   document.body.classList.toggle("page-session", kind === "session");
+  document.body.classList.toggle("page-admin", kind === "admin");
   if (kind !== "session") {
     moreOpen(false);
     put(document.getElementById("page-head"));
