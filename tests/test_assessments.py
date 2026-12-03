@@ -50,7 +50,7 @@ class EntryTest(ServerCase, unittest.TestCase):
 
     def test_nothing_entered_is_null_and_the_note_does_not_need_it(self):
         self.data.add_session("C001-S60", LINES, session_no=60)
-        self.assertEqual(self.call("/api/sessions/C001-S60/assessments"), (200, {"BSRS5": None}))
+        self.assertEqual(self.call("/api/sessions/C001-S60/assessments"), (200, {"BSRS5": None, "CLINICIAN6": None}))
         status, view = self.call("/api/sessions/C001-S60/open", {})
         status, sig = self.call("/api/sessions/C001-S60/sign", {"signed_by": "王心理師", "note": plain(view), "base_revision": view["revision"]})
         self.assertEqual(status, 200, sig)
