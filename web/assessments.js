@@ -112,26 +112,81 @@ async function decorateAssessments(r, reopen) {
   renderScaleReminder();
 }
 
+// A row of segmented buttons that behaves as one radio group (UX3 ticket 10). Buttons are
+// role="radio" with a roving tabindex: Tab enters the row once, the arrow keys (and Home/End) move
+// and choose, a typed digit chooses that score. The chosen one is solid ink, bold and underlined,
+// so it does not rely on colour. Every button's accessible name is its full text.
+// options: [{value, text, name?, title?}]; value() is the chosen value or null.
+function segmented(label, options, initial, onPick) {
+  let chosen = null, locked = false;
+  const buttons = options.map((o) => el("button", { type: "button", role: "radio", class: "segbtn", "data-value": o.value,
+    title: o.title || o.name || o.text, "aria-label": o.name || o.text, "aria-checked": "false", tabindex: "-1" }, o.text));
+  const node = el("div", { class: "segbtns", role: "radiogroup", "aria-label": label }, buttons);
+  const paint = () => {
+    const tab = buttons.findIndex((_, i) => options[i].value === chosen);
+    buttons.forEach((btn, i) => {
+      const on = options[i].value === chosen;
+      btn.setAttribute("aria-checked", String(on));
+      btn.classList.toggle("on", on);
+      btn.tabIndex = (tab < 0 ? i === 0 : i === tab) && !locked ? 0 : -1;
+    });
+  };
+  const pick = (i, focus) => {
+    if (locked) return;
+    chosen = options[i].value;
+    paint();
+    if (focus) buttons[i].focus();
+    if (onPick) onPick(chosen);
+  };
+  buttons.forEach((btn, i) => btn.addEventListener("click", () => pick(i, false)));
+  node.addEventListener("keydown", (e) => {
+    if (locked || e.altKey || e.ctrlKey || e.metaKey) return;
+    const at = buttons.indexOf(document.activeElement);
+    const last = buttons.length - 1;
+    let to = -1;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") to = at < 0 ? 0 : Math.min(at + 1, last);
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") to = at < 0 ? 0 : Math.max(at - 1, 0);
+    else if (e.key === "Home") to = 0;
+    else if (e.key === "End") to = last;
+    else to = options.findIndex((o) => o.value.length === 1 && o.value === e.key);
+    if (to < 0) return;
+    e.preventDefault();
+    pick(to, true);
+    if (e.key.length === 1 && node.onDigit) node.onDigit(); // a typed digit moves on to the next question
+  });
+  chosen = initial === undefined ? null : initial;
+  paint();
+  return {
+    node, value: () => chosen,
+    set(v) { chosen = v; paint(); },
+    lock(on) { locked = on; buttons.forEach((btn) => { btn.disabled = on; }); node.classList.toggle("locked", on); paint(); },
+  };
+}
+
 function drawBsrs5(body, sid, def, record) {
   const form = el("form", { class: "bsrs5-form", id: "bsrs5-form" });
-  const rows = def.items.map((item) => el("fieldset", { class: `bsrs5-item${item.scored ? "" : " apart"}` },
-    el("legend", {}, `${item.no}. ${item.text}`, item.scored ? null : el("small", {}, "（另計，不加進總分）")),
-    def.levels.map((lv) => el("label", { class: "bsrs5-level" },
-      el("input", { type: "radio", name: `bsrs5-${item.no}`, value: String(lv.score), checked: !!record && pick(record.data, item.no) === lv.score }),
-      ` ${lv.score} ${lv.label}`))));
+  const groups = def.items.map((item, i) => {
+    const seg = segmented(`${item.no}. ${item.text}`, def.levels.map((lv) => ({ value: String(lv.score), text: String(lv.score), name: `${lv.score} ${lv.label}` })),
+      record ? String(pick(record.data, item.no)) : null);
+    seg.node.onDigit = () => { const next = groups[i + 1]; if (next) next.seg.node.querySelector('[tabindex="0"]').focus(); };
+    const row = el("div", { class: `bsrs5-item${item.scored ? "" : " apart"}` },
+      el("span", { class: "bsrs5-q" }, `${item.no}. ${item.text}`, item.scored ? null : el("small", {}, "（另計，不加進總分）")), seg.node);
+    return { item, seg, row };
+  });
+  const scale = el("div", { class: "bsrs5-scale", "aria-hidden": "true" }, def.levels.map((lv) => el("span", {}, `${lv.score} ${lv.label}`)));
   const result = el("p", { class: "bsrs5-result", id: "bsrs5-result", role: "status", "aria-live": "polite" });
   const save = el("button", { type: "submit", class: "primary", id: "bsrs5-save" }, record ? "儲存修改" : "儲存");
-  add(form, el("p", { class: "muted" }, def.instructions), rows, result, el("div", { class: "actions" }, save));
+  add(form, el("p", { class: "muted" }, def.instructions), scale,
+    groups.filter((g) => g.item.scored).map((g) => g.row),
+    el("div", { class: "bsrs5-apart" }, groups.filter((g) => !g.item.scored).map((g) => g.row)),
+    result, el("div", { class: "actions" }, save));
   let revision = record ? record.revision : 0;
   showBsrs5Result(result, record);
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    const answers = def.items.map((item) => {
-      const chosen = form.querySelector(`input[name="bsrs5-${item.no}"]:checked`);
-      return chosen ? Number(chosen.value) : null;
-    });
+    const answers = groups.map((g) => (g.seg.value() === null ? null : Number(g.seg.value())));
     const first = answers.indexOf(null);
-    if (first >= 0) { put(result, el("span", { class: "problem" }, `第 ${first + 1} 題還沒有選。`)); reveal(result); return; }
+    if (first >= 0) { put(result, el("span", { class: "problem" }, `第 ${first + 1} 題還沒有選。`)); groups[first].seg.node.querySelector("button").focus(); reveal(result); return; }
     busy(save, "儲存中", async () => {
       try {
         const out = await post(`/api/sessions/${encodeURIComponent(sid)}/assessments`,
@@ -164,16 +219,27 @@ function drawClinician6(body, sid, def, record) {
   const saved = record ? record.data.items : [];
   const result = el("p", { class: "bsrs5-result", id: "clin6-result", role: "status", "aria-live": "polite" });
   const save = el("button", { type: "submit", class: "primary", id: "clin6-save" }, record ? "儲存修改" : "儲存");
-  const cards = def.items.map((item) => clinItem(def, item, saved[item.no - 1]));
+  let openCard = null; // one item open at a time, none at first
+  const toggle = (card, on) => {
+    if (on && openCard && openCard !== card) openCard.setOpen(false);
+    card.setOpen(on);
+    openCard = on ? card : (openCard === card ? null : openCard);
+  };
+  const cards = def.items.map((item) => clinItem(def, item, saved[item.no - 1], toggle));
   add(form, el("ul", { class: "muted clin6-instructions" }, def.instructions.map((t) => el("li", {}, t))),
-    cards.map((c) => c.node), result, el("div", { class: "actions" }, save));
+    el("div", { class: "clin6-list" }, cards.map((c) => c.node)), result, el("div", { class: "actions" }, save));
   let revision = record ? record.revision : 0;
   showClinResult(result, record);
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const items = cards.map((c) => c.read());
     const first = items.indexOf(null);
-    if (first >= 0) { put(result, el("span", { class: "problem" }, `第 ${first + 1} 題還沒有回答（選分數或「${def.unrated_label}」）。`)); reveal(result); return; }
+    if (first >= 0) {
+      put(result, el("span", { class: "problem" }, `第 ${first + 1} 題還沒有回答（選分數或「${def.unrated_label}」）。`));
+      toggle(cards[first], true);
+      reveal(result);
+      return;
+    }
     busy(save, "儲存中", async () => {
       try {
         const out = await post(`/api/sessions/${encodeURIComponent(sid)}/assessments`,
@@ -193,50 +259,63 @@ function drawClinician6(body, sid, def, record) {
   put(body, form);
 }
 
-// One question. read() gives the answer object, or null while nothing is chosen.
-function clinItem(def, item, answer) {
-  const name = `clin6-${item.no}`;
-  const unrated = !!answer && answer.score === null;
-  const radio = (value, label, checked) => el("label", { class: "bsrs5-level" },
-    el("input", { type: "radio", name, value, checked }), ` ${label}`);
-  const scores = el("div", { class: "clin6-scores" },
-    item.levels.map((lv) => radio(String(lv.score), String(lv.score), !!answer && answer.score === lv.score)),
-    radio("", def.unrated_label, unrated));
+// One question as an accordion row: a header button (title and a one-line summary) and a panel.
+// read() gives the answer object, or null while nothing is chosen.
+function clinItem(def, item, answer, toggle) {
+  const id = `clin6-${item.no}`;
+  const scoreOpts = item.levels.map((lv) => ({ value: String(lv.score), text: String(lv.score), name: `${lv.score} 分：${lv.text}` }))
+    .concat([{ value: "", text: def.unrated_label, name: def.unrated_label }]);
+  const score = segmented(`${item.no}. ${item.title}`, scoreOpts, answer ? (answer.score === null ? "" : String(answer.score)) : null, () => sync());
+  const basis = segmented("依據", def.bases.map((b) => ({ value: b.id, text: b.label, title: b.hint, name: `${b.label}（${b.hint}）` })),
+    answer && answer.basis ? answer.basis : null, () => sync());
   const levels = el("details", { class: "clin6-levels" }, el("summary", {}, "各級說明"),
     el("ol", {}, item.levels.map((lv) => el("li", { value: lv.score }, lv.text))));
-  const bases = el("div", { class: "clin6-basis" }, el("span", {}, "依據："),
-    def.bases.map((b) => el("label", { class: "bsrs5-level", title: b.hint },
-      el("input", { type: "radio", name: `${name}-basis`, value: b.id, checked: !!answer && answer.basis === b.id }), ` ${b.label}`)));
   const inv = item.involves.map((o) => el("label", { class: "bsrs5-level" },
-    el("input", { type: "checkbox", name: `${name}-inv`, value: o.id, checked: !!answer && answer.involves.includes(o.id) }), ` ${o.label}`));
+    el("input", { type: "checkbox", name: `${id}-inv`, value: o.id, checked: !!answer && answer.involves.includes(o.id) }), ` ${o.label}`));
   const involves = inv.length ? el("div", { class: "clin6-involves" }, el("span", {}, "涉及："), inv) : null;
-  const other = item.other ? el("input", { type: "text", class: "clin6-other", name: `${name}-other`, maxlength: def.other_max,
+  const other = item.other ? el("input", { type: "text", class: "clin6-other", name: `${id}-other`, maxlength: def.other_max,
     placeholder: "其他（短文字）", "aria-label": `第 ${item.no} 題其他`, value: (answer && answer.other) || "" }) : null;
-  const node = el("fieldset", { class: "bsrs5-item clin6-item" }, el("legend", {}, `${item.no}. ${item.title}`),
-    scores, levels, bases, involves, other, item.note ? el("small", { class: "clin6-note" }, item.note) : null);
-  const sync = () => { // 未評估 takes no basis, involves or other: grey them out and clear them
-    const chosen = node.querySelector(`input[name="${name}"]:checked`);
-    const off = !!chosen && chosen.value === "";
-    for (const input of node.querySelectorAll(`input[name="${name}-basis"], input[name="${name}-inv"], .clin6-other`)) {
-      input.disabled = off;
-      if (off) { input.checked = false; if (input.type === "text") input.value = ""; }
+  const summary = el("span", { class: "clin6-sum" });
+  const head = el("button", { type: "button", class: "clin6-head", id: `${id}-head`, "aria-expanded": "false", "aria-controls": `${id}-panel` },
+    el("span", { class: "clin6-title" }, `${item.no} ${item.title}`), summary);
+  const panel = el("div", { class: "clin6-panel", id: `${id}-panel`, role: "group", "aria-labelledby": `${id}-head`, hidden: true },
+    el("div", { class: "clin6-row" }, score.node), levels,
+    el("div", { class: "clin6-basis" }, el("span", {}, "依據："), basis.node), involves, other,
+    item.note ? el("small", { class: "clin6-note" }, item.note) : null);
+  const node = el("div", { class: "clin6-item" }, head, panel);
+  const boxes = () => [...node.querySelectorAll(`input[name="${id}-inv"]`)];
+  const labelOf = (arr, key, v) => (arr.find((x) => x[key] === v) || {}).label;
+  function sync() { // 未評估 takes no basis, involves or other: clear and grey them out; the other text needs 其他 ticked
+    const off = score.value() === "";
+    if (off) basis.set(null);
+    basis.lock(off);
+    for (const box of boxes()) { box.disabled = off; if (off) box.checked = false; }
+    if (other) {
+      const ticked = boxes().some((b) => b.value === "other" && b.checked);
+      other.disabled = off || !ticked;
+      if (other.disabled) other.value = "";
     }
-  };
+    const v = score.value();
+    put(summary, v === null ? "未填" : v === "" ? def.unrated_label
+      : `${v} 分・${basis.value() ? labelOf(def.bases, "id", basis.value()) : "未選依據"}`);
+    node.classList.toggle("unfilled", v === null);
+  }
   node.addEventListener("change", sync);
-  sync();
-  return {
+  head.addEventListener("click", () => toggle(card, panel.hidden));
+  const card = {
     node,
+    setOpen(on) { panel.hidden = !on; head.setAttribute("aria-expanded", String(on)); node.classList.toggle("open", on); },
     read() {
-      const chosen = node.querySelector(`input[name="${name}"]:checked`);
-      if (!chosen) return null;
-      if (chosen.value === "") return { score: null, basis: null, involves: [] };
-      const basis = node.querySelector(`input[name="${name}-basis"]:checked`);
-      const out = { score: Number(chosen.value), basis: basis ? basis.value : null,
-        involves: [...node.querySelectorAll(`input[name="${name}-inv"]:checked`)].map((i) => i.value) };
+      const v = score.value();
+      if (v === null) return null;
+      if (v === "") return { score: null, basis: null, involves: [] };
+      const out = { score: Number(v), basis: basis.value(), involves: boxes().filter((i) => i.checked).map((i) => i.value) };
       if (other && other.value.trim()) out.other = other.value.trim();
       return out;
     },
   };
+  sync();
+  return card;
 }
 
 function showClinResult(node, record) {
