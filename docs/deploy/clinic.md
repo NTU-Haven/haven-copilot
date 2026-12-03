@@ -68,6 +68,8 @@ HAVEN_TLS_KEY=/etc/haven/haven.key
 
 Create one account per therapist with `scripts/add_user.py`. Haven refuses to listen on the LAN without accounts, a certificate and `HAVEN_HOSTNAMES`.
 
+With a LAN address in `HAVEN_HOST`, Haven also listens on `127.0.0.1` at the same port, and prints `also at https://localhost:8765` at start. On the main PC itself always use **https://localhost:8765** (bookmark it in the main PC's browser): unlocking after a restart, accounts, client assignments and 系統狀態 accept only a connection from this machine, and the main PC opening its own LAN address `https://192.168.1.20:8765` arrives from 192.168.1.20, so it is treated like a laptop. The server certificate always covers `localhost`; trust the clinic CA in the main PC's browser too, as on the laptops (chapter 10), so that page shows the padlock.
+
 ## 6. Firewall
 
 Haven's host firewall drops everything inbound except the clinic LAN to Haven's port, and drops everything outbound except DNS, NTP, DHCP and web access for the `_apt` user (so security updates work while Haven and the model servers cannot reach the internet). There is no SSH rule.
@@ -124,12 +126,12 @@ Tick each item on site. Every item names the chapter that explains it. Do not ha
 
 - [ ] Firewall: previewed with `--dry-run`, applied, `sudo nft list ruleset` shows the `haven` table, a device on another network cannot load the page. (chapter 6)
 - [ ] LUKS + TPM: the machine reboots after a power cut with no disk passphrase; the system status page shows 磁碟加密 green. (chapters 2 and 3)
-- [ ] `HAVEN_ENCRYPT=1` set, and the unlock test done: reboot with no one at the console, confirm laptops see 「系統尚未解鎖」, unlock on the main PC with the Haven passphrase, confirm Haven opens. (chapter 7; the clinic's steps are chapter 1 of [clinic-operator.md](clinic-operator.md))
+- [ ] `HAVEN_ENCRYPT=1` set, and the unlock test done: reboot with no one at the console, confirm laptops see 「系統尚未解鎖」, unlock on the main PC at https://localhost:8765 with the Haven passphrase (the passphrase box must appear there, and must not appear at https://192.168.1.20:8765 on the same PC), confirm Haven opens. (chapter 7; the clinic's steps are chapter 1 of [clinic-operator.md](clinic-operator.md))
 - [ ] Accounts: one per therapist plus the administrator, created with `scripts/add_user.py`; each therapist has signed in once. (chapter 5)
-- [ ] The clinic CA is trusted on **every** laptop and each shows the padlock with no warning. (chapter 10)
+- [ ] The clinic CA is trusted on **every** laptop and in the main PC's browser, and each shows the padlock with no warning (the main PC at https://localhost:8765). (chapter 10)
 - [ ] First backup made by the timer or by hand, `backup_status.json` shows a success. (chapter 8)
 - [ ] First restore verify passed (exit 0), and also run once against the second drive. (chapter 9)
-- [ ] The system status page shows every check green (no yellow, no red, no banner). (chapter 11 of this guide; meanings in chapter 3 of [clinic-operator.md](clinic-operator.md))
+- [ ] The system status page shows every check green (no yellow, no red, no banner), and 目前設定 has no 「未檢查」 line: `HAVEN_HEALTH_SKIP` is for the B70 test machine only and must not be in `/etc/haven/haven.env` (Haven refuses to start with it on a LAN address). (chapter 11 of this guide; meanings in chapter 3 of [clinic-operator.md](clinic-operator.md))
 - [ ] The recovery sheet is printed, the Haven passphrase is written on it, the contact line is filled in, and it is in the clinic's safe, away from the PC and the backup drives. (chapter 8)
 - [ ] Both backup drives are labelled A and B; one is plugged in, the other has a named person and place off premises. (chapter 8)
 - [ ] The clinic has [clinic-operator.md](clinic-operator.md) and knows who to call (`HAVEN_SUPPORT_CONTACT` is set). (chapter 5 environment file)

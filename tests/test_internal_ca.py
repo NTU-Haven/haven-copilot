@@ -73,6 +73,11 @@ class InternalCaTest(unittest.TestCase):
         self.assertTrue(handshake(str(self.cert), str(self.key), str(self.ca_cert), "127.0.0.1"))
         self.assertTrue(handshake(str(self.cert), str(self.key), str(self.ca_cert), "haven.local"))
 
+    def test_localhost_is_always_in_the_certificate(self):
+        # The main PC opens https://localhost:<port> for unlock and the admin pages; issued
+        # above for 127.0.0.1 and haven.local only.
+        self.assertTrue(handshake(str(self.cert), str(self.key), str(self.ca_cert), "localhost"))
+
     def test_wrong_name_is_refused(self):
         with self.assertRaises(ssl.SSLCertVerificationError):
             handshake(str(self.cert), str(self.key), str(self.ca_cert), "other.example")
