@@ -1,0 +1,755 @@
+{
+  "label": "b70-qwen3-32b-awq-pie3-L50-4rooms-20261204-1355",
+  "date": "2026-12-04T14:01:22+00:00",
+  "engine": "openai-compat:qwen3-32b-awq",
+  "llm_endpoint": "http://127.0.0.1:8000",
+  "machine": {
+    "system": "Linux-7.0.0-34-generic-x86_64-with-glibc2.43",
+    "processor": ""
+  },
+  "repeats": 1,
+  "sequential": [
+    {
+      "session_id": "C002-L50",
+      "repeats": 1,
+      "speech_seconds": 2967.4,
+      "total_seconds": 134.7,
+      "agents_ms": {
+        "asr": 0.5,
+        "writer": 121378.5,
+        "verifier": 13246.1
+      },
+      "output_tokens_per_second": 20.8,
+      "sentences_supported": 123,
+      "sentences_supported_range": [
+        123,
+        123
+      ],
+      "sentences_total": 134,
+      "runs": [
+        {
+          "session_id": "C002-L50",
+          "speech_seconds": 2967.4,
+          "total_seconds": 134.7,
+          "agents_ms": {
+            "asr": 0.5,
+            "writer": 121378.5,
+            "verifier": 13246.1
+          },
+          "llm_calls": 7,
+          "prompt_tokens": 23889,
+          "completion_tokens": 9108,
+          "output_tokens_per_second": 20.8,
+          "sentences_supported": 123,
+          "sentences_total": 134,
+          "sentences_weak": 2,
+          "sentences_unsupported": 9,
+          "risk_level": null,
+          "flagged": [
+            {
+              "section": "ISSUES",
+              "sentence": "心理師提議挑戰自動想法，例如問自己：『有證據支持這個想法嗎？』、『有沒有其他可能性？』",
+              "status": "unsupported",
+              "reason": "句子寫心理師的看法或建議，但引用的都是個案的話",
+              "must_confirm": false,
+              "cited": "[296] client: 我還學到了挑戰自動想法的方法。比如，當我覺得「我一定會搞砸」時，我可以問自己：「有證據支持這個想法嗎？」、「有沒有其他可能性？」這讓我不再那麼容易陷入負面情緒。"
+            },
+            {
+              "section": "ISSUES",
+              "sentence": "心理師提議設定小目標，而不是一下子就想做到完美。",
+              "status": "unsupported",
+              "reason": "句子寫心理師的看法或建議，但引用的都是個案的話",
+              "must_confirm": false,
+              "cited": "[298] client: 我也開始練習設定小目標，而不是一下子就想做到完美。比如今天我完成了報告的一部分，雖然不是最好的版本，但我已經完成了，這讓我更有信心繼續下去。"
+            },
+            {
+              "section": "ISSUES",
+              "sentence": "心理師提議探討那種聲音是否只是心理上的。",
+              "status": "unsupported",
+              "reason": "句子寫心理師的看法或建議，但引用的都是個案的話",
+              "must_confirm": false,
+              "cited": "[22] client: 是啊，但我就是不知道該怎麼改變。每次想改變，都好像被什麼東西拉回去一樣。"
+            },
+            {
+              "section": "ISSUES",
+              "sentence": "心理師提議用更友善的語言對待自己。",
+              "status": "unsupported",
+              "reason": "句子寫心理師的看法或建議，但引用的都是個案的話",
+              "must_confirm": false,
+              "cited": "[300] client: 我還學會了用更友善的語言對待自己。以前我總是用「我真爛」、「我永遠做不到」這種話，現在我知道，這樣只會讓自己更沮喪。"
+            },
+            {
+              "section": "ISSUES",
+              "sentence": "個案表示自己已經學會分辨習慣和選擇。",
+              "status": "unsupported",
+              "reason": "句子寫個案表示，但引用的都是心理師的話",
+              "must_confirm": false,
+              "cited": "[309] therapist: 你已經學會分辨習慣和選擇了。"
+            },
+            {
+              "section": "ISSUES",
+              "sentence": "個案表示，今天學到很多，尤其是關於『最好』這件事，開始理解拖延並不是懶惰，而是對失敗的恐懼。",
+              "status": "unsupported",
+              "reason": "時間詞「今天」不在引用的逐字稿中",
+              "must_confirm": false,
+              "cited": "[294] client: 我也開始理解，拖延並不是懶惰，而是我對失敗的恐懼。當我覺得事情做不到最好時，我就會逃避，這樣反而讓事情變得更糟。"
+            },
+            {
+              "section": "ISSUES",
+              "sentence": "個案表示自己想請心理師幫忙看看寫的自我介紹稿，並期待能有這樣的機會。",
+              "status": "weak",
+              "reason": "說話者對不上：P、E 應引用個案的話，I 應引用心理師的話；請確認這句歸在對的位置",
+              "must_confirm": false,
+              "cited": "[238] client: 我也想請你幫我看看，我寫的自我介紹稿，看看是不是太長、太複雜，或者有什麼地方可以簡化。 / [240] client: 我真的很期待能有這樣的機會，不只是為了社交，也是為了證明給自己看，我可以在害怕的情況下，還是選擇行動。"
+            },
+            {
+              "section": "ISSUES",
+              "sentence": "心理師提議繼續練習設定小目標和挑戰自動想法。",
+              "status": "unsupported",
+              "reason": "句子寫心理師的看法或建議，但引用的都是個案的話",
+              "must_confirm": false,
+              "cited": "[298] client: 我也開始練習設定小目標，而不是一下子就想做到完美。比如今天我完成了報告的一部分，雖然不是最好的版本，但我已經完成了，這讓我更有信心繼續下去。 / [296] client: 我還學到了挑戰自動想法的方法。比如，當我覺得「我一定會搞砸」時，我可以問自己：「有證據支持這個想法嗎？」、「有沒有其他可能性？」這讓我不再那麼容易陷入負面情緒。"
+            },
+            {
+              "section": "ISSUES",
+              "sentence": "心理師表示當然可以安排下次見面時間，建議安排在兩週後。",
+              "status": "unsupported",
+              "reason": "時間詞「下次」不在引用的逐字稿中",
+              "must_confirm": false,
+              "cited": "[325] therapist: 當然可以，我們可以安排在兩週後。"
+            },
+            {
+              "section": "ISSUES",
+              "sentence": "個案表示會在這兩週內持續練習，並記錄進度，包括與室友的互動、番茄鐘的使用情況，以及對自己想法和情緒的覺察。",
+              "status": "weak",
+              "reason": "說話者對不上：P、E 應引用個案的話，I 應引用心理師的話；請確認這句歸在對的位置",
+              "must_confirm": false,
+              "cited": "[326] client: 那我會在這兩週內持續練習，並記錄自己的進度，包括我跟室友的互動、番茄鐘的使用情況，還有我對自己的想法和情緒的覺察。"
+            },
+            {
+              "section": "NEXT",
+              "sentence": "待心理師填寫",
+              "status": "unsupported",
+              "reason": "這一欄由心理師填寫：請把「待心理師填寫」改寫成您的內容，或刪除這一句",
+              "must_confirm": false,
+              "cited": ""
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "median_session_seconds": 134.7,
+  "concurrent": {
+    "rooms": 4,
+    "wall_seconds": 190.6,
+    "slowest_session_seconds": 190.6,
+    "aggregate_output_tokens_per_second": 200.3,
+    "runs": [
+      {
+        "session_id": "C002-L50",
+        "speech_seconds": 2967.4,
+        "total_seconds": 186.3,
+        "agents_ms": {
+          "asr": 2.4,
+          "writer": 170043.1,
+          "verifier": 16250.5
+        },
+        "llm_calls": 7,
+        "prompt_tokens": 23596,
+        "completion_tokens": 9967,
+        "output_tokens_per_second": 17.4,
+        "sentences_supported": 117,
+        "sentences_total": 131,
+        "sentences_weak": 4,
+        "sentences_unsupported": 10,
+        "risk_level": null,
+        "flagged": [
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議挑戰自動想法，例如問自己：『有證據支持這個想法嗎？』、『有沒有其他可能性？』",
+            "status": "unsupported",
+            "reason": "句子寫心理師的看法或建議，但引用的都是個案的話",
+            "must_confirm": false,
+            "cited": "[296] client: 我還學到了挑戰自動想法的方法。比如，當我覺得「我一定會搞砸」時，我可以問自己：「有證據支持這個想法嗎？」、「有沒有其他可能性？」這讓我不再那麼容易陷入負面情緒。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議設定小目標，而不是一下子就想做到完美。",
+            "status": "unsupported",
+            "reason": "句子寫心理師的看法或建議，但引用的都是個案的話",
+            "must_confirm": false,
+            "cited": "[298] client: 我也開始練習設定小目標，而不是一下子就想做到完美。比如今天我完成了報告的一部分，雖然不是最好的版本，但我已經完成了，這讓我更有信心繼續下去。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案提到有一種聲音說「反正你也不會做得好，不如就別做了」，並覺得自己被說服了。",
+            "status": "weak",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": true,
+            "cited": "[24] client: 像是有一種聲音在說：「反正你也不會做得好，不如就別做了。」那種聲音很熟悉，每次壓力大的時候就會出現。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議考慮失敗的恐懼來自於內心的否定。",
+            "status": "unsupported",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": false,
+            "cited": "[272] therapist: 那種感覺，是不是讓你對失敗特別敏感？"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議考慮那個聲音是否真的愛個案，而是想控制他。",
+            "status": "unsupported",
+            "reason": "代名詞「他」不在引用的逐字稿中，請確認指的是誰",
+            "must_confirm": false,
+            "cited": "[282] therapist: 你現在對那個聲音有什麼新的理解？"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議考慮『最好』不是固定的標準，而是個案自己的選擇。",
+            "status": "unsupported",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": false,
+            "cited": "[288] therapist: 你現在對『最好』有什麼新的想法？"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議問個案「最壞的情況會是什麼」。",
+            "status": "unsupported",
+            "reason": "句子寫心理師的看法或建議，但引用的都是個案的話",
+            "must_confirm": false,
+            "cited": "[56] client: 而且我發現，當我問自己「最壞的情況會是什麼」時，答案通常是「我會尷尬」，但其實那也不是什麼大不了的事，我還活著，而且課還是繼續上了。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議問個案是否試過記錄那個聲音出現時的內容，並問自己「這是真的嗎？有證據嗎？」。",
+            "status": "unsupported",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": false,
+            "cited": "[48] therapist: 你說「試著改變那個聲音」，可以說說看怎麼做嗎？"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案表示自己這幾天都有試著去做這個練習，雖然有時候還是會覺得壓力很大，但至少開始學會覺察那個聲音。",
+            "status": "weak",
+            "reason": "說話者對不上：P、E 應引用個案的話，I 應引用心理師的話；請確認這句歸在對的位置",
+            "must_confirm": false,
+            "cited": "[50] client: 其實我這幾天都有試著去做這個練習，雖然有時候還是會覺得壓力很大，但至少我開始學會覺察那個聲音，而不是直接被它牽著走。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案表示期待這樣的練習，並希望證明自己可以在害怕的情況下選擇行動。",
+            "status": "weak",
+            "reason": "說話者對不上：P、E 應引用個案的話，I 應引用心理師的話；請確認這句歸在對的位置",
+            "must_confirm": false,
+            "cited": "[240] client: 我真的很期待能有這樣的機會，不只是為了社交，也是為了證明給自己看，我可以在害怕的情況下，還是選擇行動。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師表示當然可以安排下次見面時間，建議安排在兩週後。",
+            "status": "unsupported",
+            "reason": "時間詞「下次」不在引用的逐字稿中",
+            "must_confirm": false,
+            "cited": "[325] therapist: 當然可以，我們可以安排在兩週後。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案表示會在這兩週內持續練習並記錄進度，包括與室友的互動、番茄鐘的使用情況，以及對自己想法和情緒的覺察。",
+            "status": "weak",
+            "reason": "說話者對不上：P、E 應引用個案的話，I 應引用心理師的話；請確認這句歸在對的位置",
+            "must_confirm": false,
+            "cited": "[326] client: 那我會在這兩週內持續練習，並記錄自己的進度，包括我跟室友的互動、番茄鐘的使用情況，還有我對自己的想法和情緒的覺察。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議下次會談時間。",
+            "status": "unsupported",
+            "reason": "沒有引用任何逐字稿段落",
+            "must_confirm": false,
+            "cited": ""
+          },
+          {
+            "section": "NEXT",
+            "sentence": "待心理師填寫",
+            "status": "unsupported",
+            "reason": "這一欄由心理師填寫：請把「待心理師填寫」改寫成您的內容，或刪除這一句",
+            "must_confirm": false,
+            "cited": ""
+          }
+        ]
+      },
+      {
+        "session_id": "C002-L50",
+        "speech_seconds": 2967.4,
+        "total_seconds": 162.1,
+        "agents_ms": {
+          "asr": 2.0,
+          "writer": 147100.1,
+          "verifier": 14989.9
+        },
+        "llm_calls": 7,
+        "prompt_tokens": 23475,
+        "completion_tokens": 8933,
+        "output_tokens_per_second": 17.0,
+        "sentences_supported": 130,
+        "sentences_total": 145,
+        "sentences_weak": 6,
+        "sentences_unsupported": 9,
+        "risk_level": null,
+        "flagged": [
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議挑戰自動想法，例如問自己：『有證據支持這個想法嗎？』、『有沒有其他可能性？』",
+            "status": "unsupported",
+            "reason": "句子寫心理師的看法或建議，但引用的都是個案的話",
+            "must_confirm": false,
+            "cited": "[296] client: 我還學到了挑戰自動想法的方法。比如，當我覺得「我一定會搞砸」時，我可以問自己：「有證據支持這個想法嗎？」、「有沒有其他可能性？」這讓我不再那麼容易陷入負面情緒。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議設定小目標，而不是一下子就想做到完美。",
+            "status": "unsupported",
+            "reason": "句子寫心理師的看法或建議，但引用的都是個案的話",
+            "must_confirm": false,
+            "cited": "[298] client: 我也開始練習設定小目標，而不是一下子就想做到完美。比如今天我完成了報告的一部分，雖然不是最好的版本，但我已經完成了，這讓我更有信心繼續下去。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案提到有一種聲音說「反正你也不會做得好，不如就別做了」，並覺得自己被說服了。",
+            "status": "weak",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": true,
+            "cited": "[24] client: 像是有一種聲音在說：「反正你也不會做得好，不如就別做了。」那種聲音很熟悉，每次壓力大的時候就會出現。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議用更友善的語言對待自己，而不是用『我真爛』、『我永遠做不到』這種話。",
+            "status": "unsupported",
+            "reason": "句子寫心理師的看法或建議，但引用的都是個案的話",
+            "must_confirm": false,
+            "cited": "[300] client: 我還學會了用更友善的語言對待自己。以前我總是用「我真爛」、「我永遠做不到」這種話，現在我知道，這樣只會讓自己更沮喪。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師表示，個案已經在前進了。",
+            "status": "unsupported",
+            "reason": "句子寫心理師的看法或建議，但引用的都是個案的話",
+            "must_confirm": false,
+            "cited": "[134] client: 而且，如果我真的提問了，不管別人怎麼想，我都會知道，我並沒有被否定，也沒有被嘲笑。這對我來說是一個很重要的經驗。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議思考『最好』是否是一個固定的標準，還是自己的選擇。",
+            "status": "unsupported",
+            "reason": "數字「一」不在引用的逐字稿中",
+            "must_confirm": false,
+            "cited": "[288] therapist: 你現在對『最好』有什麼新的想法？"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議探討這些想法是否常見。",
+            "status": "weak",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": true,
+            "cited": "[53] therapist: 這些想法很常見，你有沒有試著用證據來挑戰它們？"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議探討這些想法的真實性。",
+            "status": "weak",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": true,
+            "cited": "[57] therapist: 你開始看到事情的真實性了。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案表示，試過跟室友說，但總是覺得不好意思，怕他會生氣或覺得自己太挑剔。",
+            "status": "unsupported",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": false,
+            "cited": "[172] client: 對，我總是想，他可能只是習慣這樣，或者他也有他的理由。但每次我被吵醒，我就會很煩躁，甚至開始討厭自己，覺得我是不是太敏感了，是不是應該忍一忍就好。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師表示，很好，下週再談談行為實驗的結果。",
+            "status": "weak",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": true,
+            "cited": "[141] therapist: 很好，我們下週再談談結果。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議與個案一起練習自我介紹稿。",
+            "status": "weak",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": true,
+            "cited": "[239] therapist: 當然可以，我們可以一起練習。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師表示當然可以安排下次見面時間，建議安排在兩週後。",
+            "status": "unsupported",
+            "reason": "時間詞「下次」不在引用的逐字稿中",
+            "must_confirm": false,
+            "cited": "[325] therapist: 當然可以，我們可以安排在兩週後。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案表示會在這兩週內持續練習，並記錄自己的進度，包括跟室友的互動、番茄鐘的使用情況，以及對自己想法和情緒的覺察。",
+            "status": "weak",
+            "reason": "說話者對不上：P、E 應引用個案的話，I 應引用心理師的話；請確認這句歸在對的位置",
+            "must_confirm": false,
+            "cited": "[326] client: 那我會在這兩週內持續練習，並記錄自己的進度，包括我跟室友的互動、番茄鐘的使用情況，還有我對自己的想法和情緒的覺察。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議下次會談時間。",
+            "status": "unsupported",
+            "reason": "沒有引用任何逐字稿段落",
+            "must_confirm": false,
+            "cited": ""
+          },
+          {
+            "section": "NEXT",
+            "sentence": "待心理師填寫",
+            "status": "unsupported",
+            "reason": "這一欄由心理師填寫：請把「待心理師填寫」改寫成您的內容，或刪除這一句",
+            "must_confirm": false,
+            "cited": ""
+          }
+        ]
+      },
+      {
+        "session_id": "C002-L50",
+        "speech_seconds": 2967.4,
+        "total_seconds": 174.9,
+        "agents_ms": {
+          "asr": 1.7,
+          "writer": 171916.7,
+          "verifier": 2964.8
+        },
+        "llm_calls": 7,
+        "prompt_tokens": 22158,
+        "completion_tokens": 9805,
+        "output_tokens_per_second": 17.4,
+        "sentences_supported": 86,
+        "sentences_total": 99,
+        "sentences_weak": 5,
+        "sentences_unsupported": 8,
+        "risk_level": null,
+        "flagged": [
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議挑戰自動想法，例如問自己：『有證據支持這個想法嗎？』、『有沒有其他可能性？』",
+            "status": "unsupported",
+            "reason": "句子寫心理師的看法或建議，但引用的都是個案的話",
+            "must_confirm": false,
+            "cited": "[296] client: 我還學到了挑戰自動想法的方法。比如，當我覺得「我一定會搞砸」時，我可以問自己：「有證據支持這個想法嗎？」、「有沒有其他可能性？」這讓我不再那麼容易陷入負面情緒。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議練習設定小目標，而不是一下子就想做到完美。",
+            "status": "unsupported",
+            "reason": "句子寫心理師的看法或建議，但引用的都是個案的話",
+            "must_confirm": false,
+            "cited": "[298] client: 我也開始練習設定小目標，而不是一下子就想做到完美。比如今天我完成了報告的一部分，雖然不是最好的版本，但我已經完成了，這讓我更有信心繼續下去。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議挑戰自動想法，例如問自己：『有證據支持這個想法嗎？』、『有沒有其他可能性？』",
+            "status": "unsupported",
+            "reason": "句子寫心理師的看法或建議，但引用的都是個案的話",
+            "must_confirm": false,
+            "cited": "[296] client: 我還學到了挑戰自動想法的方法。比如，當我覺得「我一定會搞砸」時，我可以問自己：「有證據支持這個想法嗎？」、「有沒有其他可能性？」這讓我不再那麼容易陷入負面情緒。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議設定小目標，而不是一下子就想做到完美。",
+            "status": "unsupported",
+            "reason": "句子寫心理師的看法或建議，但引用的都是個案的話",
+            "must_confirm": false,
+            "cited": "[298] client: 我也開始練習設定小目標，而不是一下子就想做到完美。比如今天我完成了報告的一部分，雖然不是最好的版本，但我已經完成了，這讓我更有信心繼續下去。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案擔心室友會覺得被指責或挑剔，而影響關係。",
+            "status": "weak",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": true,
+            "cited": "[198] client: 但我還是會想，萬一他覺得我在指責他，或者覺得我太挑剔，那會不會讓我們的關係變差？我總是擔心別人對我的看法。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議思考父母是否也希望個案過得開心，而不是只是『成功』。",
+            "status": "unsupported",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": false,
+            "cited": "[251] therapist: 你有沒有想過，他們其實也希望你能過得開心？"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議可以一起練習個案寫的自我介紹稿。",
+            "status": "weak",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": true,
+            "cited": "[239] therapist: 當然可以，我們可以一起練習。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案表示期待能有這樣的機會，不只是為了社交，也是為了證明給自己看，個案可以在害怕的情況下，還是選擇行動。",
+            "status": "weak",
+            "reason": "說話者對不上：P、E 應引用個案的話，I 應引用心理師的話；請確認這句歸在對的位置",
+            "must_confirm": false,
+            "cited": "[240] client: 我真的很期待能有這樣的機會，不只是為了社交，也是為了證明給自己看，我可以在害怕的情況下，還是選擇行動。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師表示當然可以安排下次見面時間，建議安排在兩週後。",
+            "status": "unsupported",
+            "reason": "時間詞「下次」不在引用的逐字稿中",
+            "must_confirm": false,
+            "cited": "[325] therapist: 當然可以，我們可以安排在兩週後。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案表示會在這兩週內持續練習並記錄進度，包括與室友的互動、番茄鐘的使用情況，以及對自己想法和情緒的覺察。",
+            "status": "weak",
+            "reason": "說話者對不上：P、E 應引用個案的話，I 應引用心理師的話；請確認這句歸在對的位置",
+            "must_confirm": false,
+            "cited": "[326] client: 那我會在這兩週內持續練習，並記錄自己的進度，包括我跟室友的互動、番茄鐘的使用情況，還有我對自己的想法和情緒的覺察。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師表示當然可以幫個案看練習筆記，並在下次見面時討論。",
+            "status": "weak",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": true,
+            "cited": "[333] therapist: 當然可以，我們下次見面時一起討論。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議下次會談時間。",
+            "status": "unsupported",
+            "reason": "沒有引用任何逐字稿段落",
+            "must_confirm": false,
+            "cited": ""
+          },
+          {
+            "section": "NEXT",
+            "sentence": "待心理師填寫",
+            "status": "unsupported",
+            "reason": "這一欄由心理師填寫：請把「待心理師填寫」改寫成您的內容，或刪除這一句",
+            "must_confirm": false,
+            "cited": ""
+          }
+        ]
+      },
+      {
+        "session_id": "C002-L50",
+        "speech_seconds": 2967.4,
+        "total_seconds": 190.6,
+        "agents_ms": {
+          "asr": 1.8,
+          "writer": 178784.7,
+          "verifier": 11757.7
+        },
+        "llm_calls": 7,
+        "prompt_tokens": 23268,
+        "completion_tokens": 9464,
+        "output_tokens_per_second": 17.3,
+        "sentences_supported": 162,
+        "sentences_total": 185,
+        "sentences_weak": 9,
+        "sentences_unsupported": 14,
+        "risk_level": null,
+        "flagged": [
+          {
+            "section": "ISSUES",
+            "sentence": "個案表示最近期中考很辛苦，幾乎每天熬夜準備，但還是看不下去，壓力很大。",
+            "status": "weak",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": true,
+            "cited": "[2] client: 對啊，真的超累的。我幾乎每天都在熬夜準備，結果還是一題題看不下去，壓力很大。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議挑戰自動想法，例如問自己：『有證據支持這個想法嗎？』、『有沒有其他可能性？』",
+            "status": "unsupported",
+            "reason": "句子寫心理師的看法或建議，但引用的都是個案的話",
+            "must_confirm": false,
+            "cited": "[296] client: 我還學到了挑戰自動想法的方法。比如，當我覺得「我一定會搞砸」時，我可以問自己：「有證據支持這個想法嗎？」、「有沒有其他可能性？」這讓我不再那麼容易陷入負面情緒。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議設定小目標，而不是一下子就想做到完美。",
+            "status": "unsupported",
+            "reason": "句子寫心理師的看法或建議，但引用的都是個案的話",
+            "must_confirm": false,
+            "cited": "[298] client: 我也開始練習設定小目標，而不是一下子就想做到完美。比如今天我完成了報告的一部分，雖然不是最好的版本，但我已經完成了，這讓我更有信心繼續下去。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案表示，這個方法很實用，因為他常常因為害怕尷尬而什麼都不做，結果反而讓自己更焦慮。",
+            "status": "unsupported",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": false,
+            "cited": "[128] client: 那我可以先寫下我對這次提問的預測，比如說，我會覺得尷尬、別人會笑我、老師會不耐煩，或者我說錯話會讓大家尷尬。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案表示，他試過跟室友說，但總是覺得不好意思，怕室友會生氣或覺得他太挑剔。",
+            "status": "unsupported",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": false,
+            "cited": "[172] client: 對，我總是想，他可能只是習慣這樣，或者他也有他的理由。但每次我被吵醒，我就會很煩躁，甚至開始討厭自己，覺得我是不是太敏感了，是不是應該忍一忍就好。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案表示「反正明天也一定會起不來」的想法是因為過去真的常常起不來。",
+            "status": "unsupported",
+            "reason": "時間詞「明天」不在引用的逐字稿中",
+            "must_confirm": false,
+            "cited": "[39] client: 因為我過去真的常常起不來，每次設定鬧鐘都沒用。我覺得自己就是個起不來的人，不管怎麼努力都一樣。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案提到有一種聲音在說「反正你也不會做得好，不如就別做了」，並覺得自己被說服了。",
+            "status": "weak",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": true,
+            "cited": "[24] client: 像是有一種聲音在說：「反正你也不會做得好，不如就別做了。」那種聲音很熟悉，每次壓力大的時候就會出現。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師表示，這代表他在建立新的對話方式。",
+            "status": "unsupported",
+            "reason": "代名詞「他」不在引用的逐字稿中，請確認指的是誰",
+            "must_confirm": false,
+            "cited": "[63] therapist: 這代表你在建立新的對話方式。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案表示那種聲音像是在保護自己，但方式太過頭，讓自己不敢舉手發問。",
+            "status": "weak",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": true,
+            "cited": "[58] client: 對，我開始覺得，那個聲音其實是在保護我，但它的方式太過頭了。我需要學會跟它溝通，而不是被它嚇跑。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案表示願意改變對自己的態度，這很不容易。",
+            "status": "unsupported",
+            "reason": "句子寫個案表示，但引用的都是心理師的話",
+            "must_confirm": false,
+            "cited": "[301] therapist: 你願意改變對自己的態度，這很不容易。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議探討那次提前睡覺並準時起床的經驗對個案的意義。",
+            "status": "unsupported",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": false,
+            "cited": "[44] therapist: 那次的經驗對你來說有什麼意義？"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師表示可以一起練習自我介紹稿。",
+            "status": "weak",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": true,
+            "cited": "[239] therapist: 當然可以，我們可以一起練習。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議思考『最好』是否是一個固定的標準，還是自己的選擇。",
+            "status": "unsupported",
+            "reason": "數字「一」不在引用的逐字稿中",
+            "must_confirm": false,
+            "cited": "[288] therapist: 你現在對『最好』有什麼新的想法？"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案擔心在自我介紹時會說錯話、表現尷尬，甚至連想都不敢想。",
+            "status": "weak",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": true,
+            "cited": "[220] client: 我知道這對我來說是一個很好的機會，可以練習與人互動，也能把注意力從自己身上轉移出去。但每次想到要站在一群人面前說出自己的名字、興趣，我就覺得自己會說錯話、表現得很尷尬。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議探討「最壞的情況」是否真的那麼糟。",
+            "status": "unsupported",
+            "reason": "句子寫心理師的看法或建議，但引用的都是個案的話",
+            "must_confirm": false,
+            "cited": "[56] client: 而且我發現，當我問自己「最壞的情況會是什麼」時，答案通常是「我會尷尬」，但其實那也不是什麼大不了的事，我還活著，而且課還是繼續上了。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案表示這樣的練習對自己很有幫助，讓自己更有信心面對其他類似情境。",
+            "status": "weak",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": true,
+            "cited": "[208] client: 我覺得這樣的練習對我來說很有幫助，因為我以前總是因為害怕尷尬而什麼都不敢說。現在我知道，即使說了，也不會有什麼大不了的後果。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案表示自己正在學習，緊張是很正常的。",
+            "status": "unsupported",
+            "reason": "句子寫個案表示，但引用的都是心理師的話",
+            "must_confirm": false,
+            "cited": "[227] therapist: 學習的過程中，緊張是很正常的。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案表示，他開始想設定一個「手機休息時間」，比如說番茄鐘結束後，才允許自己看一下手機，這樣至少不會在專注的時候被打斷。",
+            "status": "unsupported",
+            "reason": "代名詞「他」不在引用的逐字稿中，請確認指的是誰",
+            "must_confirm": false,
+            "cited": "[150] client: 是啊，我開始想，是不是可以設定一個「手機休息時間」，比如說番茄鐘結束後，才允許自己看一下手機。這樣至少不會在專注的時候被打斷。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案表示會在這兩週內持續練習，並記錄進度，包括跟室友的互動、番茄鐘的使用情況，以及對自己想法和情緒的覺察。",
+            "status": "weak",
+            "reason": "說話者對不上：P、E 應引用個案的話，I 應引用心理師的話；請確認這句歸在對的位置",
+            "must_confirm": false,
+            "cited": "[326] client: 那我會在這兩週內持續練習，並記錄自己的進度，包括我跟室友的互動、番茄鐘的使用情況，還有我對自己的想法和情緒的覺察。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "個案表示想請心理師幫他看看練習筆記，看看有什麼地方可以再加強，或者有什麼習慣還沒有養成。",
+            "status": "weak",
+            "reason": "說話者對不上：P、E 應引用個案的話，I 應引用心理師的話；請確認這句歸在對的位置",
+            "must_confirm": false,
+            "cited": "[332] client: 我也想請你幫我看看我這段時間的練習筆記，看看我是不是有什麼地方可以再加強的，或者是不是有什麼習慣還沒有養成。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師表示當然可以幫個案看看練習筆記，並在下次見面時討論。",
+            "status": "weak",
+            "reason": "本機模型判斷引用段落不足以支持此句",
+            "must_confirm": true,
+            "cited": "[333] therapist: 當然可以，我們下次見面時一起討論。"
+          },
+          {
+            "section": "ISSUES",
+            "sentence": "心理師提議下次會談時間。",
+            "status": "unsupported",
+            "reason": "沒有引用任何逐字稿段落",
+            "must_confirm": false,
+            "cited": ""
+          },
+          {
+            "section": "NEXT",
+            "sentence": "待心理師填寫",
+            "status": "unsupported",
+            "reason": "這一欄由心理師填寫：請把「待心理師填寫」改寫成您的內容，或刪除這一句",
+            "must_confirm": false,
+            "cited": ""
+          }
+        ]
+      }
+    ]
+  }
+}
