@@ -63,8 +63,8 @@ Haven 端的呼叫設定：Qwen3 以 `chat_template_kwargs.enable_thinking=False
 
 | 項目 | 狀態 |
 | --- | --- |
-| PIE3 議題式紀錄（目前產品預設）在 B70 上的端到端與 golden set | **Pending**。步驟已寫好但未執行（只在本機做過規則引擎乾跑） |
-| 12-02～12-03 的新功能（量表、儀表板、caseload、UX round 3）在 B70 上的操作 | **Pending** |
+| PIE3 議題式紀錄（目前產品預設）在 B70 上的端到端與 golden set | 端到端流程檢查**已做**（2026-12-04，雙卡，`qwen3-32b-awq`，[release-gate/2026-12-04-result.md](release-gate/2026-12-04-result.md)）；job 時間、GPU 記憶體峰值與 PIE3 golden set 仍 **Pending** |
+| 12-02～12-03 的新功能（量表、儀表板、caseload、UX round 3）在 B70 上的操作 | BSRS-5 量表抽屜與儀表板議題表在 2026-12-04 的流程中用過；心理師評估量表、caseload、研究 CSV 仍 **Pending** |
 | 拔網路線的封包擷取 | **Pending**（只有依 process 列 socket） |
 | 診所內網 LAN 模式（HTTPS、多台筆電）在 B70 上 | **Pending**（B70 上只跑過 JupyterLab proxy 路徑） |
 | `--net=host`、`--ipc=host` 尚未移除；映像檔在腳本裡仍以 tag 指定 | 已知，記錄在 `scripts/b70-vllm.sh` 開頭 |

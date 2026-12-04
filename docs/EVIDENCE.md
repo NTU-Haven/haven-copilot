@@ -25,7 +25,7 @@
 | B3 | 簽核後錄音清除、匯出、他人個案 404、登出再登入狀態保留 | B70 實測（使用者操作回報） | 同上「流程檢查」 |
 | B4 | 上傳 → 202 job → 輪詢；重啟後 job 標記 interrupted、可重試 | 自動測試 | [haven/jobs.py](../haven/jobs.py)；`tests/test_jobs.py` |
 | B5 | PIE3 議題式紀錄（產生、合併、編輯結構、簽核規則、匯出） | 自動測試 | [haven/templates.py](../haven/templates.py)、[haven/agents/writer.py](../haven/agents/writer.py)、[web/issues.js](../web/issues.js)；`tests/test_pie3.py`、`test_pie3_rules.py`、`test_pie_merge.py`、`test_default_template.py` |
-| B6 | PIE3 在 B70 上用真實模型 | **Pending** | 無結果檔 |
+| B6 | PIE3 在 B70 上用真實模型：上傳 → 草稿 → 修正 → 確認紀錄 → 匯出（含 BSRS-5 抽屜、儀表板議題表） | B70 實測（2026-12-04，只有流程檢查；job 時間、GPU 記憶體、golden set 仍 Pending） | [release-gate/2026-12-04-result.md](release-gate/2026-12-04-result.md) |
 | B7 | BSRS-5／心理師評估量表 | 自動測試 | [haven/assessments.py](../haven/assessments.py)、[web/assessments.js](../web/assessments.js)；`tests/test_assessments.py`、`test_clinician6.py`、`test_ux3_09.py`、`test_ux3_10.py` |
 | B8 | 個案儀表板、議題 × 次數表、caseload 總覽 | 自動測試 | [haven/dashboard.py](../haven/dashboard.py)、[haven/caseload.py](../haven/caseload.py)；`tests/test_dashboard.py`、`test_caseload.py`、`test_demo_seed.py` |
 | B9 | 研究用 CSV（HMAC 代碼、不含姓名與逐字稿） | 自動測試 | [haven/research.py](../haven/research.py)；`tests/test_research_csv.py` |

@@ -35,13 +35,13 @@ Haven 把一次晤談的錄音（或心理師會後口述）轉成紀錄草稿�
 | 伺服器端重新查核才可簽核、簽核後唯讀、補充紀錄、hash-chain 稽核 | B70 實測流程 + 自動測試 | release gate 流程檢查表；`tests/test_signing.py` |
 | 帳號與個案隔離（他人個案 404） | B70 實測流程 + 自動測試 | release gate；`tests/test_own_client.py` |
 | 原始錄音限時保存、回放 ticket、自動清除 | B70 實測流程 + 自動測試 | release gate；`tests/test_audio.py`、`tests/test_playback.py` |
-| **PIE3 議題式紀錄（目前產品預設範本）** | 自動測試 | `tests/test_pie3.py`、`tests/test_pie_merge.py`；**B70 實測 Pending** |
+| **PIE3 議題式紀錄（目前產品預設範本）** | B70 實測流程（2026-12-04）+ 自動測試 | [release-gate/2026-12-04-result.md](docs/release-gate/2026-12-04-result.md)；`tests/test_pie3.py`、`tests/test_pie_merge.py`；PIE3 golden set 與效能數字尚未放進 repo |
 | BSRS-5／心理師評估量表、個案儀表板、caseload 總覽、研究用 CSV | 自動測試 | `tests/test_assessments.py`、`test_clinician6.py`、`test_dashboard.py`、`test_caseload.py`、`test_research_csv.py` |
 | HTTPS／LAN 模式、靜態加密、locked mode、備份還原 | 自動測試 | `tests/test_encryption.py`、`test_locked_mode.py`、`test_clinic_host.py`、`test_backup.py` |
 | 臨床輔助（風險線索、成效、Case Memory），預設關閉 | 自動測試 | `tests/test_clinical_aids.py`、`test_risk_recall.py` |
 | 斷網封包擷取、真人錄音、台語、心理師臨床審閱 | Pending | 見 [docs/LIMITATIONS.md](docs/LIMITATIONS.md) |
 
-B70 實測的最後一次是 2026-12-01（PIE v2 golden set）。PIE3、量表、儀表板等 12-02～12-03 加入的功能**只在規則引擎與自動測試下驗證過**，沒有 B70 數字。
+B70 實測的最後一次是 2026-12-04：用 PIE3 與 `qwen3-32b-awq` 從上傳走到確認紀錄、匯出，中間也用到 BSRS-5 量表抽屜與儀表板議題表（[結果](docs/release-gate/2026-12-04-result.md)）。這次只有流程檢查，job 時間與 GPU 記憶體還沒補上；PIE3 golden set 與效能數字也還沒放進 repo。心理師評估量表、caseload 總覽與研究用 CSV 仍**只在規則引擎與自動測試下驗證過**。
 
 ## 主要量測結果（Arc Pro B70）
 

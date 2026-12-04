@@ -188,7 +188,7 @@ python3 -m haven
 2. 在逐字稿抽屜中播放某一行，從該行開頭開始聽；頁面顯示錄音還會保留幾小時。修正一行、確認推測的說話者、改寫佔位欄位、按**我已依目前逐字稿核對**，然後依 A 部分簽核並匯出。
 3. 簽核後頁面顯示「原始錄音已於 … 清除（原因：已確認）」；逐字稿與紀錄保留。心理師也可以提早用「刪除原始錄音」刪除錄音，入口在播放器旁、更多選單，以及展開的原始錄音狀態標籤（都只在錄音仍存在時出現；確認方式相同）。
 
-B70 上的真實端到端驗收（從錄音到匯出，中間登出再登入）是另一套程序 [docs/release-gate/README.md](release-gate/README.md)，已於 2026-11-28／29 執行，結果在 [release-gate/2026-11-28-result.md](release-gate/2026-11-28-result.md)（當時預設範本為 QUAL，PIE3 尚未在 B70 上驗收）。Demo 影片腳本是 [docs/video-script.md](video-script.md)。
+B70 上的真實端到端驗收（從錄音到匯出，中間登出再登入）是另一套程序 [docs/release-gate/README.md](release-gate/README.md)，已於 2026-11-28／29 執行，結果在 [release-gate/2026-11-28-result.md](release-gate/2026-11-28-result.md)（當時預設範本為 QUAL）。現行預設範本 PIE3 的流程檢查在 2026-12-04 完成，結果在 [release-gate/2026-12-04-result.md](release-gate/2026-12-04-result.md)。Demo 影片腳本是 [docs/video-script.md](video-script.md)。
 
 草稿修改在每次變更後片刻存到伺服器；儲存失敗會留在狀態列並附〔重試〕，直到成功。仍在輸入中的句子尚未儲存，所以帶著未儲存的輸入離開頁面時會先詢問。
 
@@ -404,7 +404,7 @@ python -m haven
 
 | 檢查 | 狀態 |
 | --- | --- |
-| B70 上以真實語音轉文字、紀錄模型完成端到端草稿，包括登出再登入後狀態保留（[docs/release-gate/README.md](release-gate/README.md)） | **2026-11-28／29 完成**（雙卡，當時預設範本為 QUAL）：[release-gate/2026-11-28-result.md](release-gate/2026-11-28-result.md)。尚未以現行預設範本 PIE3 重跑 |
+| B70 上以真實語音轉文字、紀錄模型完成端到端草稿，包括登出再登入後狀態保留（[docs/release-gate/README.md](release-gate/README.md)） | **2026-11-28／29 完成**（雙卡，當時預設範本為 QUAL）：[release-gate/2026-11-28-result.md](release-gate/2026-11-28-result.md)。現行預設範本 PIE3 的流程檢查 **2026-12-04 完成**（雙卡）：[release-gate/2026-12-04-result.md](release-gate/2026-12-04-result.md)；job 時間與 GPU 記憶體未記錄 |
 | 12 場 golden set 的模型品質（[docs/golden/README.md](golden/README.md)） | **已在 B70 上跑 QUAL（2026-11-28）與 PIE v2（2026-12-01）**；只有自動檢查，由 AI 審閱，未經心理師（AC-01 未通過）。**PIE3：待補** |
 | B70 雙卡部署（[docs/deploy/b70.md](deploy/b70.md)） | **2026-11-27 完成**（commit f32b9f6）：[deploy/b70-dual-20261127-1733.md](deploy/b70-dual-20261127-1733.md) |
 | 瀏覽器錄製 webm 的回放 | 停用；Chrome 跳轉檢查尚未執行 |
@@ -476,7 +476,7 @@ Qwen3-32B 已在 B70 上以現行規則重跑（batch 9 與 10）；其他模型
 | 語音轉文字 | 已建置：vLLM 在 GPU 上執行 Whisper，說話者由本機 LLM 推測；在 23 秒片段上量測一次。已建置：介面上的說話者更正步驟。在 46 分鐘合成錄音上量測；未做：真實諮商錄音、台語、聲學說話者分離。已建置與 Qwen3-ASR 的對齊混合（`HAVEN_ASR_REFINE`），見「語音轉文字的限制」 |
 | 儲存 | 已建置：檔案限本帳號存取（0600／0700），`HAVEN_ENCRYPT=1` 時晤談內容靜態加密（AES-256-GCM，passphrase 衍生金鑰）。仍建議：全碟加密，它也涵蓋已刪除的暫存錄音 |
 | 驗證 | 未做：10–20 場由執業心理師標註的模擬晤談 |
-| Release gate 與 golden set | 已在 B70 上執行（release gate 2026-11-28／29；golden set QUAL 與 PIE v2），見 [docs/release-gate/2026-11-28-result.md](release-gate/2026-11-28-result.md) 與 [docs/golden/README.md](golden/README.md)。PIE3（現行預設）尚未在 B70 上執行 |
+| Release gate 與 golden set | 已在 B70 上執行（release gate 2026-11-28／29；golden set QUAL 與 PIE v2），見 [docs/release-gate/2026-11-28-result.md](release-gate/2026-11-28-result.md) 與 [docs/golden/README.md](golden/README.md)。PIE3（現行預設）已在 B70 上做過流程檢查（2026-12-04，[release-gate/2026-12-04-result.md](release-gate/2026-12-04-result.md)），PIE3 golden set 尚未執行 |
 
 目標與目前量到的結果。沒有量測的目標只是目標，不是結果：
 
