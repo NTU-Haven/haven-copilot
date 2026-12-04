@@ -82,7 +82,15 @@ HAVEN_LLM=demo python3 -m haven
 5. 狀態列顯示可以簽核後，輸入姓名、勾選並按 **確認並簽核**。簽核後唯讀，只能匯出或新增補充紀錄。
 6. 個案頁的〔量表趨勢〕開啟儀表板；首頁有 caseload 總覽。
 
-產品截圖：**Pending**（repo 內尚無現行 UI 的截圖）。
+### 畫面
+
+以下截圖都在 demo 模式（規則引擎、模擬資料）下擷取，2026-12-04，commit `17a70aa`，1440×900。畫面中的個案與心理師皆為化名的模擬資料。
+
+| | |
+| --- | --- |
+| ![首頁：待簽核的會談與個案總覽](docs/screenshots/01-home.png)<br/>**首頁**：待簽核的會談、個案總覽（BSRS-5 與心理師評估最新分數） | ![審閱頁：示範錯句被攔下](docs/screenshots/02-review.png)<br/>**審閱頁**：PIE3 議題卡片，每句附引用行號；示範錯句「下週五」被攔下並說明原因 |
+| ![逐字稿抽屜](docs/screenshots/03-transcript-drawer.png)<br/>**逐字稿抽屜**：逐行時間、說話者，可直接修改 | ![量表抽屜](docs/screenshots/04-scales-drawer.png)<br/>**量表抽屜**：BSRS-5（選填，不簽入紀錄） |
+| ![已確認的紀錄](docs/screenshots/05-signed-note.png)<br/>**已確認的紀錄**：唯讀，只能新增補充紀錄 | ![量表趨勢](docs/screenshots/06-dashboard.png)<br/>**量表趨勢**：個案的 BSRS-5 總分與第 6 題 |
 
 ## 運作方式
 

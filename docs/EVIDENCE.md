@@ -72,5 +72,5 @@
 | --- | --- | --- | --- |
 | F1 | 全部自動測試（Windows 11，2026-12-04） | 已執行 | [test-results/2026-12-04.md](test-results/2026-12-04.md) |
 | F2 | 在 Linux、裝齊 `cryptography`／`opencc` 的完整測試 | **Pending** | – |
-| F3 | 現行 UI 產品截圖 | **Pending** | repo 內只有 logo SVG |
+| F3 | 現行 UI 產品截圖（demo 模式，6 張） | 已擷取（2026-12-04） | [screenshots/](screenshots/)；嵌入於 [README](../README.md#畫面) |
 | F4 | Demo 影片 | **Pending**（有腳本 [video-script.md](video-script.md)，release gate 的備援影片不在 repo） | – |
