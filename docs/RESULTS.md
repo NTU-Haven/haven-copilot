@@ -1,173 +1,178 @@
-# Results: what has been measured, when, and what is pending
+# 量測結果：量了什麼、何時量的、還缺什麼
 
-One place for every number Haven quotes. Each row names its source file. A number without a source file is not quoted anywhere else in this repository.
+Haven 引用的所有數字都集中在這裡，每一列附來源檔。沒有來源檔的數字，repo 內任何地方都不引用。評審版的摘要表（含 commit 與範本欄）在 [BENCHMARK.md](BENCHMARK.md)。
 
-All sessions are scripted and simulated. "Speech" in the benchmark files is the length by the script's timestamps (110–232 s); no recording of those sessions exists.
+所有晤談都是劇本、都是模擬。benchmark 檔案裡的「語音長度」是依劇本時間戳計算的長度（110–232 秒）；這些場次沒有對應的錄音。
 
-## Definitions
+## 名詞定義
 
-- **Draft note time**: writer plus verifier, starting from a finished transcript. Speech-to-text is not included.
-- **Passed the verifier** (called "Supported" in the benchmark files): the sentence was marked supported. A sentence that did not pass is either a real error or a correct sentence the verifier held back. The two have not been separated, so this is not an accuracy figure and must not be used to rank models.
-- **Blocked** (verifier test set): the sentence stops signing until the therapist acts. Current meaning: unsupported, or weak and held (about risk, rejected by the model, or citing an instruction-like line). Files dated 2026-11-07 used an older meaning (unsupported only).
-- **Before the fixes**: measured before the 2026-11-12 review fixes (verifier rules, risk section R, prompts as JSON). Not comparable with later runs.
+- **草稿時間**：writer 加 verifier，從已完成的逐字稿開始，不含語音轉文字。
+- **通過查核**（benchmark 檔案裡寫作 "Supported"）：句子被標為有依據。沒通過的句子可能是真的錯，也可能是被查核擋下的正確句子，兩者尚未區分，所以**這不是準確率**，也不能拿來比較模型高下。
+- **攔下**（verifier 測試集）：句子在心理師處理前會擋住簽核。現行定義：無依據，或弱支持且被保留（涉及風險、被模型否決、或引用了像指令的段落）。2026-11-07 的檔案用的是舊定義（只算無依據）。
+- **修正前**：在 2026-11-12 審查修正（verifier 規則、風險段落 R、prompt 改為 JSON）之前量測的結果，不能和之後的結果比較。
 
-## Speed and memory on one Arc Pro B70 (2026-11-07, before the fixes)
+## 單張 Arc Pro B70 的速度與記憶體（2026-11-07，修正前）
 
-vLLM 0.26.0, note model alone on the card (`--gpu-memory-utilization 0.9`), no Whisper beside it, context 16,384 tokens, one run per session.
+vLLM 0.26.0，卡上只有紀錄模型（`--gpu-memory-utilization 0.9`），沒有 Whisper，context 16,384 tokens，每場跑一次。
 
-| Model | Weights | Draft note time, 3 sessions | 4 short sessions at once | Output tok/s | Passed the verifier | Source |
+| 模型 | 權重 | 草稿時間，3 場 | 4 場短晤談同時 | 輸出 tok/s | 通過查核 | 來源 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Qwen3-8B bf16 | 15.3 GiB | 16.6 / 14.2 / 11.8 s | 17.0 s | 34–35 | 12/12, 9/11, 6/9 | [b70-vllm-qwen3-8b.md](benchmarks/b70-vllm-qwen3-8b.md) (+ .json) |
-| Qwen3-14B FP8 | 15.2 GiB | 22.3 / 23.9 / 17.5 s | 24.4 s | 34–35 | 10/14, 8/16, 8/13 | [b70-vllm-qwen3-14b-fp8.md](benchmarks/b70-vllm-qwen3-14b-fp8.md) (no .json) |
-| Qwen3-32B AWQ 4-bit | 18.1 GiB | 29.2 / 28.5 / 19.5 s | 30.3 s | 26 | 12/13, 7/13, 2/10 | [b70-vllm-qwen3-32b-awq.md](benchmarks/b70-vllm-qwen3-32b-awq.md) (no .json) |
+| Qwen3-8B bf16 | 15.3 GiB | 16.6 / 14.2 / 11.8 s | 17.0 s | 34–35 | 12/12、9/11、6/9 | [b70-vllm-qwen3-8b.md](benchmarks/b70-vllm-qwen3-8b.md)（+ .json） |
+| Qwen3-14B FP8 | 15.2 GiB | 22.3 / 23.9 / 17.5 s | 24.4 s | 34–35 | 10/14、8/16、8/13 | [b70-vllm-qwen3-14b-fp8.md](benchmarks/b70-vllm-qwen3-14b-fp8.md)（無 .json） |
+| Qwen3-32B AWQ 4-bit | 18.1 GiB | 29.2 / 28.5 / 19.5 s | 30.3 s | 26 | 12/13、7/13、2/10 | [b70-vllm-qwen3-32b-awq.md](benchmarks/b70-vllm-qwen3-32b-awq.md)（無 .json） |
 
-Known limits of these runs: single runs (a second run of C002-S05 on 32B gave 5/10); sessions of 2–4 minutes; no speech-to-text on the card; the 14B and 32B runs have no `.json`, so they cannot be re-derived from this repository.
+這幾次的已知限制：每場只跑一次（C002-S05 在 32B 上第二次跑是 5/10）；晤談只有 2–4 分鐘；卡上沒有語音轉文字；14B 與 32B 沒有 `.json`，無法從 repo 重算。
 
-With Whisper on the same card (from the launcher's notes, `scripts/b70-vllm.sh`): 24.5 of 30.3 GiB free after Whisper loads; the 32B model at `UTIL=0.8` gets 18.1 GiB of weights and 4.9 GiB of context cache.
+Whisper 放在同一張卡上時（取自啟動腳本 `scripts/b70-vllm.sh` 的註記）：Whisper 載入後剩 30.3 GiB 中的 24.5 GiB；32B 模型在 `UTIL=0.8` 下得到 18.1 GiB 權重與 4.9 GiB context cache。
 
-## Batch 9: the whole system on one Arc Pro B70 (2026-11-14, commit 9829a27)
+## Batch 9：整套系統放在一張 Arc Pro B70 上（2026-11-14，commit 9829a27）
 
-One card, Whisper large-v3-turbo loaded beside the note model (`UTIL=0.12` and `0.8`), vLLM 0.26.0, context **32,768 tokens with an fp8 context cache** (both models started with it). Power and memory are the whole card's, sampled about once a second with `xpu-smi`, both servers loaded. Speech-to-text was loaded but not exercised: every run starts from a finished transcript. Summary and per-step logs: [b70-batch9/20261114-0742/summary.md](b70-batch9/20261114-0742/summary.md).
+一張卡，Whisper large-v3-turbo 與紀錄模型同卡（`UTIL=0.12` 與 `0.8`），vLLM 0.26.0，**context 32,768 tokens、fp8 context cache**（兩個模型都這樣啟動）。功耗與記憶體是整張卡的數值，用 `xpu-smi` 約每秒取樣一次，兩個伺服器都已載入。語音轉文字有載入但沒有使用：每次都從已完成的逐字稿開始。摘要與各步驟 log：[b70-batch9/20261114-0742/summary.md](b70-batch9/20261114-0742/summary.md)。
 
 | | Qwen3-32B AWQ | Qwen3-8B bf16 |
 | --- | --- | --- |
-| Card idle, no servers | 57 W | – |
-| Card with both servers loaded, idle | 57 W, 30.4 GiB | 58 W, 30.6 GiB |
-| Weights | 18.14 GiB | – |
-| Demo sessions (2–4 min), draft note time, median of 3 runs | 27.1 / 31.9 / 16.5 s | 20.1 / 28.5 / 11.7 s |
-| Output tok/s per session | 25–26 | 34 |
-| C002-L50 (49.5 min, 339 segments), one room | 244.9 s | 211.7 s |
-| C002-L50, 2 rooms at once, all done | 261.7 s | 208.3 s |
-| C002-L50, 4 rooms at once, all done | 279.5 s | 244.9 s |
-| Card power while drafting (step mean) | 229–233 W | 202–219 W |
-| Peak card memory during the steps | 30.8 GiB | 30.7 GiB |
-| Verifier test set, current rules (2026.11-4) | 30/30 wrong blocked, 1/18 correct blocked | 30/30, 2/18 |
+| 卡閒置，沒有伺服器 | 57 W | – |
+| 兩個伺服器載入後閒置 | 57 W，30.4 GiB | 58 W，30.6 GiB |
+| 權重 | 18.14 GiB | – |
+| 示範晤談（2–4 分）草稿時間，3 次中位數 | 27.1 / 31.9 / 16.5 s | 20.1 / 28.5 / 11.7 s |
+| 每場輸出 tok/s | 25–26 | 34 |
+| C002-L50（49.5 分，339 段），1 間 | 244.9 s | 211.7 s |
+| C002-L50，2 間同時，全部完成 | 261.7 s | 208.3 s |
+| C002-L50，4 間同時，全部完成 | 279.5 s | 244.9 s |
+| 起草時卡功耗（各步驟平均） | 229–233 W | 202–219 W |
+| 各步驟期間卡記憶體峰值 | 30.8 GiB | 30.7 GiB |
+| Verifier 測試集，現行規則（2026.11-4） | 30/30 錯句攔下，1/18 對句被攔 | 30/30，2/18 |
 
-Sources: `benchmarks/b70-qwen3-{32b-awq,8b}-*-20261114-0742.md` (+ .json, -review.csv), `verifier-eval/b70-qwen3-{32b-awq,8b}-20261114-0742.md` (+ .json).
+來源：`benchmarks/b70-qwen3-{32b-awq,8b}-*-20261114-0742.md`（+ .json、-review.csv）、`verifier-eval/b70-qwen3-{32b-awq,8b}-20261114-0742.md`（+ .json）。
 
-Energy: one 49.5-minute session alone takes 230 W × 245 s ≈ 15.7 Wh of card energy; four at once take 230 W × 280 s ÷ 4 ≈ 4.5 Wh each. Card only, not the whole machine. vLLM reports that at 32k tokens per request the 32B cache holds 1.24 requests at once; the four rooms still finished within 14% of one room's time because the note is written in parts of 60 segments, far below 32k each.
+能耗：一場 49.5 分鐘的晤談單獨處理約 230 W × 245 s ≈ 15.7 Wh（卡的能耗）；4 場同時約 230 W × 280 s ÷ 4 ≈ 每場 4.5 Wh。只算卡，不含整台機器。vLLM 回報在每請求 32k tokens 下，32B 的 cache 同時只放得下 1.24 個請求；4 間仍在單間時間的 14% 以內完成，因為紀錄是每 60 段一份撰寫，每份遠小於 32k。
 
-**"Passed the verifier" varies widely between runs of the same session and must not be quoted from one run.** 32B on C002-L50 over nine runs (three alone, six in 2- and 4-room runs): 42–88 of 92–120 sentences, with no link to how many rooms ran (alone: 88, 68, 53; together: 42–78) and no verifier timeouts (verifier 21–33 s in every run). Two causes, both fixed after this batch (verifier rules 2026.11-5, commit 1c8247a), and re-measured below:
+**同一場晤談每次跑的「通過查核」差異很大，不能只引用一次的結果。** 32B 在 C002-L50 上跑了 9 次（3 次單獨、6 次在 2 間與 4 間並行中）：92–120 句中 42–88 句通過，和並行間數無關（單獨：88、68、53；並行：42–78），也沒有 verifier 逾時（每次 verifier 21–33 秒）。兩個原因，都在這批之後修正（verifier 規則 2026.11-5，commit 1c8247a），並在下面重新量測：
 
-1. *Pronoun rule.* 「個案表示當他嘗試…」 over the client's own 「我…」 was held as an unknown pronoun: 11–22 sentences per run, 344 over all 18 runs of both models. The rule now lets 他/她 through when the cited lines are all the client's (confirmed speakers), say 我, contain no 他/她, and the sentence is not about risk. Re-checked against the batch-9 sentences, 326 of the 344 no longer stop at this rule (they still face the overlap and model checks).
-2. *Invented observations.* In the low runs the local model rejected 23–35 sentences such as 「語氣中透露出成就感」 or 「表現出思索的神情」: tone and expression a transcript cannot show. The verifier was right; the writer's O-section instruction gave 「語速」 as an example. It now says to write only what the transcript text shows and to leave tone, pace, expression and inferred affect to the therapist.
+1. *代名詞規則。* 「個案表示當他嘗試…」對應個案自己說的「我…」，被當成不明代名詞保留：每次 11–22 句，兩個模型 18 次合計 344 句。現在規則在下列條件下放行「他／她」：引用的段落全是個案的（說話者已確認）、有「我」、沒有「他／她」、句子與風險無關。用 batch 9 的句子重新檢查，344 句中有 326 句不再停在這條規則（仍要經過詞彙重疊與模型檢查）。
+2. *捏造的觀察。* 在低分的幾次中，本機模型否決了 23–35 句像「語氣中透露出成就感」「表現出思索的神情」的句子：逐字稿無法顯示語氣與表情。Verifier 是對的；writer 的 O 段指示曾以「語速」為例。現在指示改為只寫逐字稿文字能顯示的內容，語氣、語速、表情與推論的情緒留給心理師。
 
-### Batch 9 rerun after the fixes (2026-11-14 09:06, commit 1c8247a, Qwen3-32B only)
+### Batch 9 修正後重跑（2026-11-14 09:06，commit 1c8247a，只跑 Qwen3-32B）
 
-Same card, same settings, same steps ([summary](b70-batch9/20261114-0906/summary.md)).
+同一張卡、同樣設定、同樣步驟（[摘要](b70-batch9/20261114-0906/summary.md)）。
 
-| C002-L50, 9 runs of 32B | Before the fixes (0742) | After (0906) |
+| C002-L50，32B 跑 9 次 | 修正前（0742） | 修正後（0906） |
 | --- | --- | --- |
-| Passed the verifier, per run | 40–78%, median 56% | 75–93%, median 84% |
-| Sentences per note | 92–120 | 83–151 |
-| Held for an unknown pronoun, per run | 11–22 | 0–4 |
-| One room | 244.9 s | 297.0 s |
-| 2 rooms at once, all done | 261.7 s | 283.7 s |
-| 4 rooms at once, all done | 279.5 s | 365.0 s |
-| Card power, peak memory | about 230 W, 30.8 GiB | about 230 W, 30.8 GiB |
-| Verifier test set | 30/30, 1/18 | 30/30, 1/18 |
-| Demo sessions, median of 3 | 27.1 / 31.9 / 16.5 s | 27.4 / 29.2 / 15.9 s |
+| 每次通過查核 | 40–78%，中位數 56% | 75–93%，中位數 84% |
+| 每份紀錄句數 | 92–120 | 83–151 |
+| 每次因不明代名詞被保留 | 11–22 | 0–4 |
+| 1 間 | 244.9 s | 297.0 s |
+| 2 間同時，全部完成 | 261.7 s | 283.7 s |
+| 4 間同時，全部完成 | 279.5 s | 365.0 s |
+| 卡功耗、記憶體峰值 | 約 230 W，30.8 GiB | 約 230 W，30.8 GiB |
+| Verifier 測試集 | 30/30，1/18 | 30/30，1/18 |
+| 示範晤談，3 次中位數 | 27.1 / 31.9 / 16.5 s | 27.4 / 29.2 / 15.9 s |
 
-Sources: `benchmarks/b70-qwen3-32b-awq-*-20261114-0906.md` (+ .json, -review.csv), `verifier-eval/b70-qwen3-32b-awq-20261114-0906.md`.
+來源：`benchmarks/b70-qwen3-32b-awq-*-20261114-0906.md`（+ .json、-review.csv）、`verifier-eval/b70-qwen3-32b-awq-20261114-0906.md`。
 
-The model still rejects 0–24 sentences per run, now mostly in the assessment section: a therapist's question written as the therapist's view (「是不是一種逃避？」 → 「心理師認為…是一種逃避」) or praise extended with content the therapist did not say. These look like real catches, but only a clinician's reading of the review sheets can say so. Notes are longer after the fix (up to 151 sentences), and four rooms at once took 365 s, over the 5-minute target even before speech-to-text; with two rooms everything finished in under 5 minutes. Still one session and nine runs; not an accuracy figure.
+模型每次仍否決 0–24 句，現在多在評估段：心理師的提問被寫成心理師的看法（「是不是一種逃避？」→「心理師認為…是一種逃避」），或心理師的肯定被延伸出他沒說的內容。這些看起來是真的錯，但只有臨床人員讀過審閱表才能確定。修正後紀錄變長（最多 151 句），4 間同時花了 365 秒，即使不含語音轉文字也超過 5 分鐘目標；2 間時全部在 5 分鐘內完成。仍然只有一場晤談、9 次；不是準確率。
 
-## Batch 10: parallel writing, and a 46-minute recording through Whisper (2026-11-16/17)
+## Batch 10：平行撰寫，以及 46 分鐘錄音經過 Whisper（2026-11-16／17）
 
-Same card and settings as batch 9 (Qwen3-32B AWQ at `UTIL=0.8`, Whisper large-v3-turbo at `0.12`, 32k context, fp8 cache). New: the writer sends its parts of 60 segments at once (4 at a time) and asks for 1–3 sentences per field in long sessions; both servers started with `OFFLINE=1 PRIVILEGED=0` (no network fetches, no privileged container), which worked on the first try. Three runs:
+同 batch 9 的卡與設定（Qwen3-32B AWQ `UTIL=0.8`，Whisper large-v3-turbo `0.12`，32k context，fp8 cache）。新增：writer 把每 60 段一份同時送出（一次 4 份），長晤談每個欄位要求 1–3 句；兩個伺服器都以 `OFFLINE=1 PRIVILEGED=0` 啟動（不連網下載、非特權容器），第一次就成功。三次執行：
 
-- **18:03** (commit a91c85e): long session, demo sessions, verifier test set ([summary](b70-batch10/20261116-1803/summary.md)). The recording step failed: vLLM refuses audio over 600 s by default (fixed in 8eb605c).
-- **02:13** (commit 8eb605c): the recording went through, but the speaker agent labelled 60-segment chunks one after another, and the B70 had no Simplified→Traditional converter ([summary](b70-batch10/20261117-0213/summary.md)).
-- **02:36** (commit 9c8a857): speaker chunks in parallel, converter installed ([summary](b70-batch10/20261117-0236/summary.md)).
+- **18:03**（commit a91c85e）：長晤談、示範晤談、verifier 測試集（[摘要](b70-batch10/20261116-1803/summary.md)）。錄音步驟失敗：vLLM 預設拒收超過 600 秒的音檔（在 8eb605c 修正）。
+- **02:13**（commit 8eb605c）：錄音成功處理，但說話者 agent 一份一份依序標記 60 段，且 B70 上沒有簡轉繁工具（[摘要](b70-batch10/20261117-0213/summary.md)）。
+- **02:36**（commit 9c8a857）：說話者分段平行處理，安裝了轉換工具（[摘要](b70-batch10/20261117-0236/summary.md)）。
 
-### Writing in parallel (18:03)
+這些執行使用的範本是 SOAP（當時程式的預設）。
 
-| C002-L50 (49.5 min, 339 segments), Qwen3-32B | Batch 9 rerun (0906) | Batch 10 (1803) |
+### 平行撰寫（18:03）
+
+| C002-L50（49.5 分，339 段），Qwen3-32B | Batch 9 重跑（0906） | Batch 10（1803） |
 | --- | --- | --- |
-| One room, draft note time | 297.0 s (writer 277.6 s) | **98.1 s** (writer 82.9 s) |
-| 2 rooms at once, all done | 283.7 s | 104.6 s |
-| 4 rooms at once, all done | 365.0 s | **148.5 s** |
-| Passed the verifier, 9 runs | 75–93%, median 84% | 74–94%, median 80% |
-| Sentences per note | 83–151 | 88–123 |
-| Card power while drafting, peak memory | about 230 W, 30.8 GiB | 228–241 W, 30.6 GiB |
-| Demo sessions, median of 3 | 27.4 / 29.2 / 15.9 s | 29.4 / 26.7 / 16.3 s |
-| Verifier test set | 30/30, 1/18 | 30/30, 1/18 |
+| 1 間，草稿時間 | 297.0 s（writer 277.6 s） | **98.1 s**（writer 82.9 s） |
+| 2 間同時，全部完成 | 283.7 s | 104.6 s |
+| 4 間同時，全部完成 | 365.0 s | **148.5 s** |
+| 通過查核，9 次 | 75–93%，中位數 84% | 74–94%，中位數 80% |
+| 每份紀錄句數 | 83–151 | 88–123 |
+| 起草時卡功耗、記憶體峰值 | 約 230 W，30.8 GiB | 228–241 W，30.6 GiB |
+| 示範晤談，3 次中位數 | 27.4 / 29.2 / 15.9 s | 29.4 / 26.7 / 16.3 s |
+| Verifier 測試集 | 30/30，1/18 | 30/30，1/18 |
 
-Sources: `benchmarks/b70-qwen3-32b-awq-{L50,L50-2rooms,L50-4rooms,repeat3}-20261116-1803.md` (+ .json, -review.csv), `verifier-eval/b70-qwen3-32b-awq-20261116-1803.md`.
+來源：`benchmarks/b70-qwen3-32b-awq-{L50,L50-2rooms,L50-4rooms,repeat3}-20261116-1803.md`（+ .json、-review.csv）、`verifier-eval/b70-qwen3-32b-awq-20261116-1803.md`。
 
-Energy for one 49.5-minute session alone: 228 W × 98 s ≈ 6.2 Wh of card energy (batch 9: 15.7 Wh); four at once: 230 W × 149 s ÷ 4 ≈ 2.4 Wh each. Card only.
+一場 49.5 分鐘晤談單獨處理的能耗：228 W × 98 s ≈ 6.2 Wh（batch 9：15.7 Wh）；4 場同時：230 W × 149 s ÷ 4 ≈ 每場 2.4 Wh。只算卡。
 
-### A 46-minute recording (02:13 and 02:36)
+### 46 分鐘錄音（02:13 與 02:36）
 
-The recording is C002-L50 read by two macOS voices (`say`, Taiwanese Mandarin), 2,755.7 s, Ogg Opus 16 kHz, 7.3 MB. Synthetic speech: cleaner than a real room, so the error rate is a lower bound. Not in the repository.
+錄音是 C002-L50 劇本以兩個 macOS 語音（`say`，台灣華語）朗讀，2,755.7 秒，Ogg Opus 16 kHz，7.3 MB。合成語音比真實晤談室乾淨，所以錯誤率是下限。錄音不在 repo 內。
 
-| | 02:13 (no converter, chunks in sequence) | 02:36 (converter, chunks at once) |
+| | 02:13（無轉換工具，依序標記） | 02:36（有轉換工具，平行標記） |
 | --- | --- | --- |
-| Whisper, alone | 9.1 s (about 300× real time) | 9.6 s |
-| Character error rate against the script | 35.3% | **7.5%** |
-| Speaker labels right | 505/553 segments, 322 s | **530/553 (96%), 116 s** |
-| Draft from the recording (writer + verifier) | 158.6 s, 5/141 passed | 135.8 s, 12/130 passed |
-| The same draft after the therapist confirms the guessed speakers | – | 131.6 s, **95/140 passed** |
-| **Recording to draft, one room** (Whisper + speakers + draft) | 490 s | **262 s (4.4 min)** |
-| Whisper while 4 rooms draft the long session | 20.1 s, speakers 380 s | 20.0 s, speakers 141 s |
-| 4 rooms at once while the recording is transcribed, all done | 147.0 s | 133.9 s |
+| Whisper 單獨 | 9.1 s（約 300 倍即時） | 9.6 s |
+| 對照劇本的字元錯誤率 | 35.3% | **7.5%** |
+| 說話者標記正確 | 505/553 段，322 s | **530/553（96%），116 s** |
+| 從錄音產生草稿（writer + verifier） | 158.6 s，5/141 通過 | 135.8 s，12/130 通過 |
+| 同一份草稿在心理師確認推測的說話者後 | – | 131.6 s，**95/140 通過** |
+| **錄音到草稿，1 間**（Whisper + 說話者 + 草稿） | 490 s | **262 s（4.4 分）** |
+| 4 間同時起草長晤談時的 Whisper | 20.1 s，說話者 380 s | 20.0 s，說話者 141 s |
+| 轉寫錄音的同時 4 間起草，全部完成 | 147.0 s | 133.9 s |
 
-Sources: `asr-eval/b70-whisper-L50-tts{,-load}-20261117-{0213,0236}.md` (+ .json), `benchmarks/b70-qwen3-32b-awq-{T50,L50-4rooms-asrload}-20261117-{0213,0236}.md`, `benchmarks/b70-qwen3-32b-awq-T51-confirmed-20261117-0236.md` (+ .json, -review.csv).
+來源：`asr-eval/b70-whisper-L50-tts{,-load}-20261117-{0213,0236}.md`（+ .json）、`benchmarks/b70-qwen3-32b-awq-{T50,L50-4rooms-asrload}-20261117-{0213,0236}.md`、`benchmarks/b70-qwen3-32b-awq-T51-confirmed-20261117-0236.md`（+ .json、-review.csv）。
 
-What this run found:
+這次發現：
 
-1. **Whisper writes Simplified characters.** The whole recording came back in Simplified Chinese. Without a converter the transcript stays that way; the error rate counts every Simplified character, and the risk lexicon, written in Traditional, would not match 「自杀」. With `opencc` (s2twp) the same words score 7.5%. `opencc` is now listed as needed for speech-to-text, and Haven prints a warning when it is missing.
-2. **Speaker guesses hold most of the note until the therapist confirms them, as designed.** Of the 130 sentences drafted straight from the recording, 90 were held only because they cite speakers the model guessed, and most of the 28 unsupported ones hit the pronoun rule, which relaxes only for confirmed speakers. The 95/140 row is the same transcript with the model's labels marked confirmed (including its 23 wrong ones), drafted again; it stands for a therapist who accepts the guesses without correcting them.
-3. **68% is lower than the 80% on the script.** Whisper splits the session into 553 shorter segments (the script has 339), so a sentence often cites a fragment. The held sentences are in the -review.csv for clinical reading.
+1. **Whisper 輸出簡體字。** 整段錄音轉出來都是簡體。沒有轉換工具時逐字稿維持簡體；錯誤率把每個簡體字都算錯，以繁體撰寫的風險詞庫也比不到「自杀」。用 `opencc`（s2twp）轉換後，同樣的內容是 7.5%。`opencc` 現在列為語音轉文字的必要套件，缺少時 Haven 會顯示警告。
+2. **說話者是推測的，所以大部分句子會等心理師確認，這是設計如此。** 直接從錄音起草的 130 句中，90 句只是因為引用了模型推測說話者的段落而被保留；28 句無依據的大多碰到代名詞規則，而該規則只對已確認的說話者放寬。95/140 那一列是同一份逐字稿、把模型的標記當成已確認（包括其中 23 個錯的）後重新起草，代表心理師未修正就接受推測的情況。
+3. **68% 低於劇本上的 80%。** Whisper 把晤談切成 553 段較短的段落（劇本是 339 段），句子常引用到片段。被保留的句子在 -review.csv 中，待臨床人員閱讀。
 
-The 0213 timing for 4 rooms was taken with a Whisper container left over from a manual test, which shows as 5.0 GiB in that run's idle line; the 0236 run started clean.
+02:13 的 4 間時間是在一個手動測試留下的 Whisper 容器仍在時量的，該次閒置記憶體因此多了 5.0 GiB；02:36 是乾淨啟動。
 
-### Network during the runs
+### 執行期間的網路
 
-The batch logger listed new outside addresses in every run, including one Google Cloud address about a minute after the servers started. A second logger with process names ([net-by-process.md](b70-batch10/20261117-0236/net-by-process.md)) showed that every outside connection belonged to the cloud machine's own services: Grafana (the Google Cloud address), apt checking for updates, clock synchronisation, and JupyterLab. None came from vLLM, Whisper or Haven. Sampled once a second; still not a capture with the cable pulled.
+批次 logger 在每次執行都列出新的對外位址，包括伺服器啟動約一分鐘後的一個 Google Cloud 位址。第二個帶 process 名稱的 logger（[net-by-process.md](b70-batch10/20261117-0236/net-by-process.md)）顯示，所有對外連線都屬於雲端主機自己的服務：Grafana（那個 Google Cloud 位址）、apt 檢查更新、時間同步與 JupyterLab。沒有任何連線來自 vLLM、Whisper 或 Haven。每秒取樣一次；仍不是拔掉網路線的封包擷取。
 
-## One long session on the B70 (2026-11-10, before the fixes)
+## B70 上的一場長晤談（2026-11-10，修正前）
 
-The run's file reports 2181.5 s (36.4 minutes) of speech; the copy of C002-L50 now in the repository ends at 2967.4 s (49.5 minutes, 339 segments), so this run used an earlier version of the session. It was written by Qwen3-32B with `scripts/make_long_session.py` ([data/sessions/C002-L50.json](../data/sessions/C002-L50.json)). Qwen3-32B AWQ drafted and verified the note from the finished transcript in **63.9 s** (writer 52.0 s, verifier 11.9 s, 21.8 output tok/s); 10 of 25 sentences passed the verifier. Source: [benchmarks/tmp-l36.md](benchmarks/tmp-l36.md) (+ .json, and the 15 held sentences in `tmp-l36-review.csv`, not yet judged by a clinician).
+該次的結果檔記錄 2181.5 秒（36.4 分）的語音；repo 中現在的 C002-L50 到 2967.4 秒（49.5 分，339 段）結束，所以這次用的是較早版本的晤談。劇本由 Qwen3-32B 以 `scripts/make_long_session.py` 產生（[data/sessions/C002-L50.json](../data/sessions/C002-L50.json)）。Qwen3-32B AWQ 從已完成的逐字稿起草並查核，耗時 **63.9 秒**（writer 52.0 s，verifier 11.9 s，輸出 21.8 tok/s）；25 句中 10 句通過查核。來源：[benchmarks/tmp-l36.md](benchmarks/tmp-l36.md)（+ .json，以及 `tmp-l36-review.csv` 中 15 句被保留的句子，尚未經臨床人員判讀）。
 
-This is where "a 36-minute session in 64 s" comes from. Limits: one run; made with commit 6cf8441, before the 2026-11-12 fixes (the chunked writer for long sessions and the current verifier rules did not exist yet); speech-to-text not included; Whisper was served on the same card (the speech-to-text check above ran seven minutes earlier) but was idle during this run; 16k context; peak memory was not recorded. Rerun under the current code before quoting it.
+「36 分鐘晤談 64 秒」的說法出自這裡。限制：只跑一次；用 commit 6cf8441，早於 2026-11-12 的修正（長晤談分段撰寫與現行 verifier 規則當時都還不存在）；不含語音轉文字；Whisper 在同一張卡上（上面的語音轉文字檢查在 7 分鐘前跑過）但這次閒置；16k context；沒有記錄記憶體峰值。引用前請用現行程式重跑。
 
-## Laptop (MacBook Air M2, 8 GB, qwen2.5:7b, 2026-11-03, before the fixes)
+## 筆電（MacBook Air M2，8 GB，qwen2.5:7b，2026-11-03，修正前）
 
-| Draft note time, 3 sessions | 2 sessions at once | Output tok/s | Passed the verifier | Source |
+| 草稿時間，3 場 | 2 場同時 | 輸出 tok/s | 通過查核 | 來源 |
 | --- | --- | --- | --- | --- |
-| 108.7 / 61.4 / 64.8 s | 221.7 s | 4.7–7.6 | 10/13, 6/12, 7/8 | [m2-air-openai-compat-qwen2.5-7b.md](benchmarks/m2-air-openai-compat-qwen2.5-7b.md) (+ .json) |
+| 108.7 / 61.4 / 64.8 s | 221.7 s | 4.7–7.6 | 10/13、6/12、7/8 | [m2-air-openai-compat-qwen2.5-7b.md](benchmarks/m2-air-openai-compat-qwen2.5-7b.md)（+ .json） |
 
-The README used to carry a second laptop table (63 / 44 / 37 s). No result file for that run was saved, so it has been removed.
+README 以前有第二張筆電表格（63 / 44 / 37 s）。那次沒有保存結果檔，所以已經移除。
 
-## Verifier test set (48 team-written sentences: 30 wrong, 18 correct)
+## Verifier 測試集（團隊自寫 48 句：30 句錯、18 句對）
 
-| Run | Date | Wrong blocked | Correct blocked | Meaning of "blocked", rules | Source |
+| 執行 | 日期 | 錯句攔下 | 對句被攔 | 「攔下」定義、規則 | 來源 |
 | --- | --- | --- | --- | --- | --- |
-| Rule layers only | 2026-11-12 | 28/30 | 2/18 | current | [rules-only.md](verifier-eval/rules-only.md) |
-| Rule layers only | 2026-11-03 | 22/30 | 5/18 | old meaning, first rules | [rules-only-before-fixes.md](verifier-eval/rules-only-before-fixes.md) |
-| qwen2.5:7b, laptop | 2026-11-08 | 27/30 | 1/18 | current meaning, rules before 2026-11-12 | [m2-air-ollama-qwen2.5-7b.md](verifier-eval/m2-air-ollama-qwen2.5-7b.md) |
-| Qwen3-14B, B70 | 2026-11-07 | 26/30 | 0/18 | old meaning, old rules | [b70-vllm-qwen3-14b-fp8.md](verifier-eval/b70-vllm-qwen3-14b-fp8.md) (no .json) |
-| Qwen3-32B, B70 | 2026-11-07 | 26/30 | 0/18 | old meaning, old rules | [b70-vllm-qwen3-32b-awq.md](verifier-eval/b70-vllm-qwen3-32b-awq.md) (no .json) |
+| 只有規則層 | 2026-11-12 | 28/30 | 2/18 | 現行 | [rules-only.md](verifier-eval/rules-only.md) |
+| 只有規則層 | 2026-11-03 | 22/30 | 5/18 | 舊定義，最初的規則 | [rules-only-before-fixes.md](verifier-eval/rules-only-before-fixes.md) |
+| qwen2.5:7b，筆電 | 2026-11-08 | 27/30 | 1/18 | 現行定義，2026-11-12 之前的規則 | [m2-air-ollama-qwen2.5-7b.md](verifier-eval/m2-air-ollama-qwen2.5-7b.md) |
+| Qwen3-14B，B70 | 2026-11-07 | 26/30 | 0/18 | 舊定義、舊規則 | [b70-vllm-qwen3-14b-fp8.md](verifier-eval/b70-vllm-qwen3-14b-fp8.md)（無 .json） |
+| Qwen3-32B，B70 | 2026-11-07 | 26/30 | 0/18 | 舊定義、舊規則 | [b70-vllm-qwen3-32b-awq.md](verifier-eval/b70-vllm-qwen3-32b-awq.md)（無 .json） |
 
-The cases were written by the team that wrote the verifier. This is a regression check.
+題目由寫 verifier 的同一個團隊撰寫，這是回歸測試。
 
-Without a model the rule layers hold back many correct sentences: in [rules-only.md](verifier-eval/rules-only.md) 13 of the 18 correct sentences are flagged for the therapist to check (2 of those block signing), because paraphrases share few words with the transcript. A local model is what keeps the therapist from rereading most of the note; that is the reason Haven needs one, and the figure behind it. The `rules-only` file was regenerated on 2026-11-12 under verifier rules 2026.11-4 (the rule that holds sentences citing an instruction-like line); the totals did not change.
+沒有模型時，規則層會擋下許多正確的句子：在 [rules-only.md](verifier-eval/rules-only.md) 中，18 句正確句有 13 句被標記要心理師確認（其中 2 句擋住簽核），因為改寫句和逐字稿共用的詞很少。本機模型就是讓心理師不必重讀大部分紀錄的關鍵；這是 Haven 需要模型的理由，也是背後的數字。`rules-only` 檔於 2026-11-12 以 verifier 規則 2026.11-4（保留引用像指令段落的句子）重新產生，總數沒有改變。
 
-## Risk cues (word matching, no model)
+## 風險線索（詞彙比對，沒有模型）
 
-Reported by `tests/test_risk_recall.py` on every run: 64 of 64 on the reviewer's sentences, which the word lists were written from; 3 of 16 on risk sentences written afterwards; 6 of 6 everyday sentences still raise a high-level flag. No psychologist-labelled set exists.
+由 `tests/test_risk_recall.py` 每次執行時回報：用來撰寫詞庫的審查者句子 64/64；之後另寫的風險句 3/16；6 句日常語句中仍有 6 句被標為高等級。沒有心理師標註的資料集。
 
-## Speech-to-text
+## 語音轉文字
 
-One clip, 23.0 s, three utterances, on the B70 (2026-11-10, before the fixes): character error rate 14.1%, 0.5 s to transcribe, 3 of 3 speakers guessed. Source: [asr-eval/b70-whisper-turbo-real-voices.md](asr-eval/b70-whisper-turbo-real-voices.md) (+ .json); notes in [asr-eval/README.md](asr-eval/README.md).
+B70 上的一段 23.0 秒、三句話的片段（2026-11-10，修正前）：字元錯誤率 14.1%，轉寫 0.5 秒，三句的說話者都猜對。來源：[asr-eval/b70-whisper-turbo-real-voices.md](asr-eval/b70-whisper-turbo-real-voices.md)（+ .json）；說明見 [asr-eval/README.md](asr-eval/README.md)。
 
-A 46-minute synthetic recording (batch 10, above): 9.6 s to transcribe, 7.5% character error rate after Simplified→Traditional conversion, speakers right in 530 of 553 segments, 4.4 minutes from recording to draft.
+46 分鐘合成錄音（上面的 batch 10）：轉寫 9.6 秒，簡轉繁後字元錯誤率 7.5%，553 段中 530 段說話者正確，錄音到草稿 4.4 分鐘。
 
-## Pending (needs the B70, which is available until 2026-12-02)
+## Pending（待補）
 
-| Measurement | Why it matters |
+原本預計可使用 B70 到 2026-12-02。本文的 B70 數字都用 SOAP 範本量測（release gate 與 golden set 另用 QUAL、PIE v2）；**沒有任何一個用 PIE3**，而 PIE3 從 2026-12-03 起是預設範本。
+
+| 量測 | 為什麼重要 |
 | --- | --- |
-| Clinical review of the review sheets (`*-20261116-1803-review.csv`, and `*-T51-confirmed-20261117-0236-review.csv` for the recording) | Separates real errors from correct sentences held back |
-| A real recording (people, not synthetic voices) of 10 minutes or more | The 7.5% error rate is from clean synthetic speech |
-| Packet capture with the network cable pulled | The "0 outbound connections" target; batch 10 listed sockets by process instead |
+| PIE3 端到端與 golden set（`golden_eval.py --template PIE3`） | 現行預設範本沒有任何 B70 數字 |
+| 臨床人員閱讀審閱表（`*-20261116-1803-review.csv`，錄音的是 `*-T51-confirmed-20261117-0236-review.csv`） | 區分真的錯和被擋下的正確句 |
+| 10 分鐘以上的真人錄音（不是合成語音） | 7.5% 錯誤率來自乾淨的合成語音 |
+| 拔掉網路線的封包擷取 | 「0 對外連線」目標；batch 10 改用依 process 列出 socket |

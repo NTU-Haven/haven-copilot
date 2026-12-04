@@ -7,7 +7,7 @@
 #   bash scripts/b70-haven.sh probe           # find the Host header the proxy sends (see below)
 #
 # Then open in Chrome:   https://<JupyterLab host>/<JupyterLab base>/proxy/8765/
-#   on 2026-11-28:       https://cloud-146-152-205-48.eglb.intel.com/2/proxy/8765/
+#   on 2026-11-28:       https://<JupyterLab host>/2/proxy/8765/
 # (take the JupyterLab tab's address and replace "/lab..." by "/proxy/8765/"; keep the final "/").
 #
 # Why HAVEN_HOSTNAMES: Haven refuses requests whose Host header it does not know (DNS-rebinding

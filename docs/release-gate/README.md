@@ -51,7 +51,7 @@ B70 不接受 SSH，但已裝 `jupyter_server_proxy 4.6.0`。Haven 仍綁 127.0.
 
 1. 先確認沒有舊的 Haven 占著 8765（`ss -ltnp | grep 8765`，有就 `kill <pid>`）。
 2. 啟動：`bash scripts/b70-haven.sh`（設定都在腳本裡，log 寫到 `docs/release-gate/haven-<時間>.log`）。
-3. Chrome 開 `https://cloud-146-152-205-48.eglb.intel.com/2/proxy/8765/`。規則是取 JupyterLab 分頁的網址，把 `/lab…` 換成 `/proxy/8765/`；這台的 JupyterLab 在 `/2/` 底下，**結尾的 `/` 不能省**。
+3. Chrome 開 `https://<JupyterLab host>/2/proxy/8765/`。規則是取 JupyterLab 分頁的網址，把 `/lab…` 換成 `/proxy/8765/`；這台的 JupyterLab 在 `/2/` 底下，**結尾的 `/` 不能省**。
 
 踩過的坑：
 - 網址少了 `/2` 會被導到 Intel Cloud 首頁。
