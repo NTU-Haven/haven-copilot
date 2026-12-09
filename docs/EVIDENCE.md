@@ -25,7 +25,7 @@
 | B3 | 簽核後錄音清除、匯出、他人個案 404、登出再登入狀態保留 | B70 實測（使用者操作回報） | 同上「流程檢查」 |
 | B4 | 上傳 → 202 job → 輪詢；重啟後 job 標記 interrupted、可重試 | 自動測試 | [haven/jobs.py](../haven/jobs.py)；`tests/test_jobs.py` |
 | B5 | PIE3 議題式紀錄（產生、合併、編輯結構、簽核規則、匯出） | 自動測試 | [haven/templates.py](../haven/templates.py)、[haven/agents/writer.py](../haven/agents/writer.py)、[web/issues.js](../web/issues.js)；`tests/test_pie3.py`、`test_pie3_rules.py`、`test_pie_merge.py`、`test_default_template.py` |
-| B6 | PIE3 在 B70 上用真實模型：上傳 → 草稿 → 修正 → 確認紀錄 → 匯出（含 BSRS-5 抽屜、儀表板議題表） | B70 實測（2026-12-04，只有流程檢查；job 時間、GPU 記憶體、golden set 仍 Pending） | [release-gate/2026-12-04-result.md](release-gate/2026-12-04-result.md) |
+| B6 | PIE3 在 B70 上用真實模型：上傳 → 草稿 → 修正 → 確認紀錄 → 匯出（含 BSRS-5 抽屜、儀表板議題表） | B70 實測（2026-12-04，ae6e1e1；46 分鐘合成錄音 5 分 13 秒可審閱） | [release-gate/2026-12-04-result.md](release-gate/2026-12-04-result.md)、[2026-12-04-db-timings.txt](release-gate/2026-12-04-db-timings.txt)、[xpu-20261204-1348.log](release-gate/xpu-20261204-1348.log) |
 | B7 | BSRS-5／心理師評估量表 | 自動測試 | [haven/assessments.py](../haven/assessments.py)、[web/assessments.js](../web/assessments.js)；`tests/test_assessments.py`、`test_clinician6.py`、`test_ux3_09.py`、`test_ux3_10.py` |
 | B8 | 個案儀表板、議題 × 次數表、caseload 總覽 | 自動測試 | [haven/dashboard.py](../haven/dashboard.py)、[haven/caseload.py](../haven/caseload.py)；`tests/test_dashboard.py`、`test_caseload.py`、`test_demo_seed.py` |
 | B9 | 研究用 CSV（HMAC 代碼、不含姓名與逐字稿） | 自動測試 | [haven/research.py](../haven/research.py)；`tests/test_research_csv.py` |
@@ -62,7 +62,9 @@
 | # | 主張 | 等級 | 證據 |
 | --- | --- | --- | --- |
 | E1 | 46 分鐘合成錄音到草稿 4.4 分鐘（單卡） | B70 實測（9c8a857，SOAP） | [b70-batch10/20261117-0236/summary.md](b70-batch10/20261117-0236/summary.md) |
-| E2 | 4 間晤談室同時 148.5 s | B70 實測（a91c85e，SOAP） | [benchmarks/b70-qwen3-32b-awq-L50-4rooms-20261116-1803.md](benchmarks/b70-qwen3-32b-awq-L50-4rooms-20261116-1803.md) |
+| E2 | 4 間晤談室同時 148.5 s | B70 實測（a91c85e，SOAP，單卡） | [benchmarks/b70-qwen3-32b-awq-L50-4rooms-20261116-1803.md](benchmarks/b70-qwen3-32b-awq-L50-4rooms-20261116-1803.md) |
+| E2b | PIE3：4 間晤談室同時 190.6 s | B70 實測（ae6e1e1，PIE3，雙卡） | [benchmarks/b70-qwen3-32b-awq-pie3-L50-4rooms-20261204-1355.md](benchmarks/b70-qwen3-32b-awq-pie3-L50-4rooms-20261204-1355.md) |
+| E2c | PIE3 golden set 自動檢查（必含事實 58/61） | B70 實測（ae6e1e1），未經人工審閱 | [golden/b70-qwen3-32b-pie3-20261204-134917.md](golden/b70-qwen3-32b-pie3-20261204-134917.md) |
 | E3 | 字元錯誤率 7.5%（合成語音） | B70 實測 | [asr-eval/b70-whisper-L50-tts-20261117-0236.md](asr-eval/b70-whisper-L50-tts-20261117-0236.md) |
 | E4 | 每次量測的原始 log 與步驟 | B70 實測 | `b70-batch9/*/`、`b70-batch10/*/`（`steps.md`、`timeline.md`、`*.out`、`monitor.csv`） |
 

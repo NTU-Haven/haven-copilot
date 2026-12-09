@@ -35,22 +35,23 @@ Haven 把一次晤談的錄音（或心理師會後口述）轉成紀錄草稿�
 | 伺服器端重新查核才可簽核、簽核後唯讀、補充紀錄、hash-chain 稽核 | B70 實測流程 + 自動測試 | release gate 流程檢查表；`tests/test_signing.py` |
 | 帳號與個案隔離（他人個案 404） | B70 實測流程 + 自動測試 | release gate；`tests/test_own_client.py` |
 | 原始錄音限時保存、回放 ticket、自動清除 | B70 實測流程 + 自動測試 | release gate；`tests/test_audio.py`、`tests/test_playback.py` |
-| **PIE3 議題式紀錄（目前產品預設範本）** | B70 實測流程（2026-12-04）+ 自動測試 | [release-gate/2026-12-04-result.md](docs/release-gate/2026-12-04-result.md)；`tests/test_pie3.py`、`tests/test_pie_merge.py`；PIE3 golden set 與效能數字尚未放進 repo |
+| **PIE3 議題式紀錄（目前產品預設範本）** | B70 實測流程（2026-12-04）+ 自動測試 | [release-gate/2026-12-04-result.md](docs/release-gate/2026-12-04-result.md)（端到端時間、4 間同時、golden set 自動檢查）；`tests/test_pie3.py`、`tests/test_pie_merge.py`；golden set 未經人工審閱 |
 | BSRS-5／心理師評估量表、個案儀表板、caseload 總覽、研究用 CSV | 自動測試 | `tests/test_assessments.py`、`test_clinician6.py`、`test_dashboard.py`、`test_caseload.py`、`test_research_csv.py` |
 | HTTPS／LAN 模式、靜態加密、locked mode、備份還原 | 自動測試 | `tests/test_encryption.py`、`test_locked_mode.py`、`test_clinic_host.py`、`test_backup.py` |
 | 臨床輔助（風險線索、成效、Case Memory），預設關閉 | 自動測試 | `tests/test_clinical_aids.py`、`test_risk_recall.py` |
 | 斷網封包擷取、真人錄音、台語、心理師臨床審閱 | Pending | 見 [docs/LIMITATIONS.md](docs/LIMITATIONS.md) |
 
-B70 實測的最後一次是 2026-12-04：用 PIE3 與 `qwen3-32b-awq` 從上傳走到確認紀錄、匯出，中間也用到 BSRS-5 量表抽屜與儀表板議題表（[結果](docs/release-gate/2026-12-04-result.md)）。這次只有流程檢查，job 時間與 GPU 記憶體還沒補上；PIE3 golden set 與效能數字也還沒放進 repo。心理師評估量表、caseload 總覽與研究用 CSV 仍**只在規則引擎與自動測試下驗證過**。
+B70 實測的最後一次是 2026-12-04：用 PIE3 與 `qwen3-32b-awq` 從上傳走到確認紀錄、匯出，中間也用到 BSRS-5 量表抽屜與儀表板議題表（[結果](docs/release-gate/2026-12-04-result.md)）。46 分鐘合成錄音 5 分 13 秒可審閱，同一輪也量了 4 間同時起草與 PIE3 golden set（自動檢查，尚未人工審閱）。心理師評估量表、caseload 總覽與研究用 CSV 仍**只在規則引擎與自動測試下驗證過**。
 
 ## 主要量測結果（Arc Pro B70）
 
-每個數字的來源檔、日期與 commit 見 [docs/BENCHMARK.md](docs/BENCHMARK.md)。全部是合成語音或模擬劇本，範本為 SOAP／QUAL／PIE v2，不是 PIE3。
+每個數字的來源檔、日期與 commit 見 [docs/BENCHMARK.md](docs/BENCHMARK.md)。全部是合成語音或模擬劇本，每項各跑一次。前兩列是現行預設範本 PIE3（2026-12-04，雙卡）；其餘為 SOAP／QUAL，範本與轉寫無關的列照舊。
 
 | 指標 | 結果 | 但書 |
 | --- | --- | --- |
-| 46 分鐘錄音到可審閱草稿 | 4.4 分鐘（單卡，11-17）；3 分 27 秒（雙卡，11-28） | 合成語音朗讀的劇本 |
-| 4 間晤談室同時起草 49.5 分鐘逐字稿 | 148.5 秒 | 從已完成的逐字稿開始 |
+| 46 分鐘錄音到可審閱草稿（PIE3） | 5 分 13 秒（writer 149 秒、verifier 32 秒） | 合成語音朗讀的劇本；雙卡 |
+| 4 間晤談室同時起草 49.5 分鐘逐字稿（PIE3） | 190.6 秒 | 從已完成的逐字稿開始；雙卡 |
+| 同上，舊範本 | 46 分鐘錄音 4.4 分鐘（SOAP，單卡，11-17）、3 分 27 秒（QUAL，雙卡，11-28）；4 間同時 148.5 秒（SOAP，單卡，11-16） | PIE3 的 writer 比較慢 |
 | 峰值記憶體／功耗（單卡，Whisper + Qwen3-32B） | 30.8 GiB／約 230 W | 整張卡的 `xpu-smi` 取樣 |
 | 字元錯誤率 | 7.5% | 合成語音、轉繁體後；真人朗讀 23 秒片段 14.1% |
 | Verifier 攔下錯句／誤攔正確句 | 30/30／1/18 | 團隊自己寫的題目，屬回歸測試 |

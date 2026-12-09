@@ -168,11 +168,11 @@ B70 上的一段 23.0 秒、三句話的片段（2026-11-10，修正前）：字
 
 ## Pending（待補）
 
-原本預計可使用 B70 到 2026-12-02。本文的 B70 數字都用 SOAP 範本量測（release gate 與 golden set 另用 QUAL、PIE v2）；**沒有任何一個用 PIE3**，而 PIE3 從 2026-12-03 起是預設範本。2026-12-04 在 B70 上用 PIE3 做過一次端到端流程檢查（[release-gate/2026-12-04-result.md](release-gate/2026-12-04-result.md)），但沒有記錄時間與記憶體，所以這裡沒有 PIE3 數字。
+原本預計可使用 B70 到 2026-12-02。本文的 B70 數字都用 SOAP 範本量測（release gate 與 golden set 另用 QUAL、PIE v2）；**沒有任何一個用 PIE3**，而 PIE3 從 2026-12-03 起是預設範本。2026-12-04 在 B70 上用 PIE3 跑了端到端、4 間同時與 golden set（雙卡，各一次）：46 分鐘合成錄音 5 分 13 秒可審閱（writer 149.1 s、verifier 31.9 s），4 間同時 190.6 s，golden set 必含事實 58/61（只有自動檢查）。數字與來源見 [release-gate/2026-12-04-result.md](release-gate/2026-12-04-result.md) 與 [BENCHMARK.md](BENCHMARK.md)；本文上方的表格沒有改寫。
 
 | 量測 | 為什麼重要 |
 | --- | --- |
-| PIE3 端到端與 golden set（`golden_eval.py --template PIE3`） | 現行預設範本沒有任何 B70 數字 |
+| PIE3 golden set 的人工審閱（[b70-qwen3-32b-pie3-20261204-134917.md](golden/b70-qwen3-32b-pie3-20261204-134917.md) 的審閱表） | 自動檢查命中的 7 處標籤樣式都被 verifier 放行 |
 | 臨床人員閱讀審閱表（`*-20261116-1803-review.csv`，錄音的是 `*-T51-confirmed-20261117-0236-review.csv`） | 區分真的錯和被擋下的正確句 |
 | 10 分鐘以上的真人錄音（不是合成語音） | 7.5% 錯誤率來自乾淨的合成語音 |
 | 拔掉網路線的封包擷取 | 「0 對外連線」目標；batch 10 改用依 process 列出 socket |

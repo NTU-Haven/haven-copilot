@@ -54,7 +54,8 @@ Haven 端的呼叫設定：Qwen3 以 `chat_template_kwargs.enable_thinking=False
 | 每張卡用了多少記憶體 | [xpu-smi-card0.txt](deploy/b70-dual-20261127-1733/xpu-smi-card0.txt)、[xpu-smi-card1.txt](deploy/b70-dual-20261127-1733/xpu-smi-card1.txt) | card 0：29,161 MiB（89%）；card 1：18,672 MiB（57%） |
 | 每個服務能回應 | [requests.txt](deploy/b70-dual-20261127-1733/requests.txt) | chat 0.69 秒；Whisper 處理 46 分鐘錄音 8.9 秒、553 段；Qwen3-ASR 11.0 秒 |
 | 功耗與記憶體時間序列 | [b70-batch10/*/monitor.csv](b70-batch10/)、[b70-batch9/*/](b70-batch9/) | 每秒取樣；閒置約 57 W，起草時約 230 W |
-| 端到端（真實模型，雙卡） | [release-gate/2026-11-28-result.md](release-gate/2026-11-28-result.md)、[xpu-20261128-0934.log](release-gate/xpu-20261128-0934.log) | 46 分鐘錄音 3 分 27 秒；峰值 29.7／18.7 GiB |
+| 端到端（真實模型，雙卡） | [release-gate/2026-11-28-result.md](release-gate/2026-11-28-result.md)、[xpu-20261128-0934.log](release-gate/xpu-20261128-0934.log) | 46 分鐘錄音 3 分 27 秒（QUAL）；峰值 29,697／18,672 MiB（29.0／18.2 GiB） |
+| 端到端（PIE3，雙卡） | [release-gate/2026-12-04-result.md](release-gate/2026-12-04-result.md)、[xpu-20261204-1348.log](release-gate/xpu-20261204-1348.log)、[deploy/b70-dual-20261204-1341.md](deploy/b70-dual-20261204-1341.md) | 46 分鐘錄音 5 分 13 秒；峰值 29,539／18,672 MiB（28.8／18.2 GiB） |
 | 量測步驟與時間線 | `b70-batch*/*/steps.md`、`timeline.md`、`summary.md` | 每一步的指令與起訖時間 |
 | vLLM 伺服器端 log | `b70-batch10/*/qwen3-32b-awq-server-tail.log`、`whisper-server-tail.log` | 各批次最後 30 行左右：請求來源 127.0.0.1、吞吐量、KV cache 使用率 |
 | 網路連線（依 process 列出） | [b70-batch10/20261117-0236/net-by-process.md](b70-batch10/20261117-0236/net-by-process.md) | 對外連線都屬於雲端主機自己的服務，沒有來自 vLLM、Whisper 或 Haven 的 |
@@ -63,7 +64,7 @@ Haven 端的呼叫設定：Qwen3 以 `chat_template_kwargs.enable_thinking=False
 
 | 項目 | 狀態 |
 | --- | --- |
-| PIE3 議題式紀錄（目前產品預設）在 B70 上的端到端與 golden set | 端到端流程檢查**已做**（2026-12-04，雙卡，`qwen3-32b-awq`，[release-gate/2026-12-04-result.md](release-gate/2026-12-04-result.md)）；job 時間、GPU 記憶體峰值與 PIE3 golden set 仍 **Pending** |
+| PIE3 議題式紀錄（目前產品預設）在 B70 上的端到端與 golden set | **已做**（2026-12-04，雙卡，`qwen3-32b-awq`，[release-gate/2026-12-04-result.md](release-gate/2026-12-04-result.md)）：端到端 5 分 13 秒、4 間同時 190.6 秒、GPU 記憶體、golden set 自動檢查；golden set 的人工審閱仍 **Pending** |
 | 12-02～12-03 的新功能（量表、儀表板、caseload、UX round 3）在 B70 上的操作 | BSRS-5 量表抽屜與儀表板議題表在 2026-12-04 的流程中用過；心理師評估量表、caseload、研究 CSV 仍 **Pending** |
 | 拔網路線的封包擷取 | **Pending**（只有依 process 列 socket） |
 | 診所內網 LAN 模式（HTTPS、多台筆電）在 B70 上 | **Pending**（B70 上只跑過 JupyterLab proxy 路徑） |

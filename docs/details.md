@@ -404,8 +404,8 @@ python -m haven
 
 | 檢查 | 狀態 |
 | --- | --- |
-| B70 上以真實語音轉文字、紀錄模型完成端到端草稿，包括登出再登入後狀態保留（[docs/release-gate/README.md](release-gate/README.md)） | **2026-11-28／29 完成**（雙卡，當時預設範本為 QUAL）：[release-gate/2026-11-28-result.md](release-gate/2026-11-28-result.md)。現行預設範本 PIE3 的流程檢查 **2026-12-04 完成**（雙卡）：[release-gate/2026-12-04-result.md](release-gate/2026-12-04-result.md)；job 時間與 GPU 記憶體未記錄 |
-| 12 場 golden set 的模型品質（[docs/golden/README.md](golden/README.md)） | **已在 B70 上跑 QUAL（2026-11-28）與 PIE v2（2026-12-01）**；只有自動檢查，由 AI 審閱，未經心理師（AC-01 未通過）。**PIE3：待補** |
+| B70 上以真實語音轉文字、紀錄模型完成端到端草稿，包括登出再登入後狀態保留（[docs/release-gate/README.md](release-gate/README.md)） | **2026-11-28／29 完成**（雙卡，當時預設範本為 QUAL）：[release-gate/2026-11-28-result.md](release-gate/2026-11-28-result.md)。現行預設範本 PIE3 的流程檢查 **2026-12-04 完成**（雙卡）：[release-gate/2026-12-04-result.md](release-gate/2026-12-04-result.md)；46 分鐘合成錄音 5 分 13 秒可審閱 |
+| 12 場 golden set 的模型品質（[docs/golden/README.md](golden/README.md)） | **已在 B70 上跑 QUAL（2026-11-28）與 PIE v2（2026-12-01）**；只有自動檢查，由 AI 審閱，未經心理師（AC-01 未通過）。**PIE3：2026-12-04 已在 B70 上跑**（[b70-qwen3-32b-pie3-20261204-134917.md](golden/b70-qwen3-32b-pie3-20261204-134917.md)，必含事實 58/61），同樣只有自動檢查 |
 | B70 雙卡部署（[docs/deploy/b70.md](deploy/b70.md)） | **2026-11-27 完成**（commit f32b9f6）：[deploy/b70-dual-20261127-1733.md](deploy/b70-dual-20261127-1733.md) |
 | 瀏覽器錄製 webm 的回放 | 停用；Chrome 跳轉檢查尚未執行 |
 | 與心理師的探索性驗證 | 未做 |

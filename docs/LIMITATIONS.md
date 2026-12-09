@@ -6,9 +6,9 @@
 
 | 類別 | 內容 |
 | --- | --- |
-| **已在 B70 實測** | 錄音／口述 → 轉寫 → 說話者 → 草稿 → 簽核 → 匯出的完整流程（2026-11-28／29）；Qwen3-32B-AWQ + Whisper 單卡與雙卡配置；SOAP／QUAL／PIE v2 範本的速度與 golden set；PIE3 的端到端流程檢查（2026-12-04，[release-gate/2026-12-04-result.md](release-gate/2026-12-04-result.md)，沒有記錄時間與記憶體） |
+| **已在 B70 實測** | 錄音／口述 → 轉寫 → 說話者 → 草稿 → 簽核 → 匯出的完整流程（2026-11-28／29）；Qwen3-32B-AWQ + Whisper 單卡與雙卡配置；SOAP／QUAL／PIE v2 範本的速度與 golden set；PIE3 的端到端流程、時間、GPU 記憶體、4 間同時與 golden set 自動檢查（2026-12-04，[release-gate/2026-12-04-result.md](release-gate/2026-12-04-result.md)，各跑一次） |
 | **只有程式碼與自動測試** | PIE3 議題式紀錄（現行預設）、議題結構編輯、BSRS-5／心理師評估量表、個案儀表板、caseload、研究 CSV、UX round 3（12-02～12-03）；HTTPS／LAN 模式、靜態加密、locked mode、備份還原；臨床輔助（預設關閉） |
-| **未做（Pending）** | PIE3 在 B70 上的時間、GPU 記憶體與 golden set；心理師臨床審閱；真人錄音；台語；拔網路線的封包擷取；診所網路實地部署 |
+| **未做（Pending）** | PIE3 golden set 的人工審閱；心理師臨床審閱；真人錄音；台語；拔網路線的封包擷取；診所網路實地部署 |
 
 ## 2. 主要限制
 
