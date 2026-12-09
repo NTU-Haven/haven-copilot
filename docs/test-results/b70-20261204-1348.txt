@@ -1,0 +1,17 @@
+commit ae6e1e1, Linux 7.0.0-34-generic, Python 3.13.15
+cryptography 51.0.1 | opencc ok
+======================================================================
+FAIL: test_reset_succeeds (test_ux3_01.DemoSentenceInIssueTest.test_reset_succeeds)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/devcloud/haven-copilot/tests/test_ux3_01.py", line 19, in test_reset_succeeds
+    self.assertEqual(self.first.returncode, 0, self.first.stderr)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0 : refusing: /tmp/haven-test-gjcp3ydk/sessions holds sessions not marked simulated (C002-S06.json, C002-S07.json, C002-S08.json). This script is for demo data only.
+
+
+----------------------------------------------------------------------
+Ran 1009 tests in 140.059s
+
+FAILED (failures=30, errors=1, skipped=14)
+Haven: 1 background job(s) were cut off by the last shutdown; they are marked interrupted and can be retried

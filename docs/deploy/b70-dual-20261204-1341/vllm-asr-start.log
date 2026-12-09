@@ -1,0 +1,2 @@
+ca1036f0f09cf78c320728e55192763d1c47f13d5f3549d6e2296a9238702d1b
+started; follow with: docker logs -f vllm-asr

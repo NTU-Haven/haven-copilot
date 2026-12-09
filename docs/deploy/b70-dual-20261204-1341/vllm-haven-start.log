@@ -1,0 +1,2 @@
+a590dfcc3c74b50afbef0b82f0eb3dac2bcb4933d80749a7adb81dc0a6c58e49
+started; follow with: docker logs -f vllm-haven

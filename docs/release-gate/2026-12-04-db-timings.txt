@@ -1,0 +1,139 @@
+== repo: /home/devcloud/haven-copilot  commit: 0998a0d
+
+== 1. 資料庫還在嗎
+ls: cannot access 'data/key.json': No such file or directory
+-rw------- 1 devcloud devcloud 2740224 Dec  9 15:23 data/haven.db
+
+== 2. 日誌檔（haven-*.log：Haven 啟動 log；xpu-*.log：GPU 記錄；benchmark／golden）
+-rw-r--r-- 1 devcloud devcloud        0 2026-11-28_06:59:49 docs/release-gate/haven-20261128-0659.log
+-rw-r--r-- 1 devcloud devcloud        0 2026-11-28_09:31:35 docs/release-gate/haven-20261128-0931.log
+-rw-r--r-- 1 devcloud devcloud      893 2026-11-28_09:32:28 docs/release-gate/haven-20261128-0932.log
+-rw-r--r-- 1 devcloud devcloud        0 2026-11-28_09:34:06 docs/release-gate/haven-20261128-0934.log
+-rw-r--r-- 1 devcloud devcloud      129 2026-11-28_09:57:22 docs/release-gate/haven-20261128-0947.log
+-rw-r--r-- 1 devcloud devcloud      246 2026-11-29_04:59:28 docs/release-gate/haven-20261129-0449.log
+-rw-r--r-- 1 devcloud devcloud        0 2026-11-29_07:12:46 docs/release-gate/haven-20261129-0712.log
+-rw-r--r-- 1 devcloud devcloud        0 2026-11-29_08:02:05 docs/release-gate/haven-20261129-0802.log
+-rw-r--r-- 1 devcloud devcloud        0 2026-11-29_08:24:16 docs/release-gate/haven-20261129-0824.log
+-rw-r--r-- 1 devcloud devcloud        0 2026-11-30_17:49:30 docs/release-gate/haven-20261130-1749.log
+-rw-r--r-- 1 devcloud devcloud        0 2026-11-30_17:51:36 docs/release-gate/haven-20261130-1751.log
+-rw-r--r-- 1 devcloud devcloud        0 2026-11-30_18:00:42 docs/release-gate/haven-20261130-1800.log
+-rw-r--r-- 1 devcloud devcloud      250 2026-12-01_13:18:46 docs/release-gate/haven-20261201-0911.log
+-rw-r--r-- 1 devcloud devcloud        0 2026-12-01_16:16:15 docs/release-gate/haven-20261201-1616.log
+-rw-r--r-- 1 devcloud devcloud        0 2026-12-03_05:34:17 docs/release-gate/haven-20261203-0534.log
+-rw-r--r-- 1 devcloud devcloud        0 2026-12-03_05:42:59 docs/release-gate/haven-20261203-0542.log
+-rw-r--r-- 1 devcloud devcloud        0 2026-12-03_08:01:47 docs/release-gate/haven-20261203-0801.log
+-rw-r--r-- 1 devcloud devcloud        0 2026-12-03_11:45:42 docs/release-gate/haven-20261203-1145.log
+-rw-r--r-- 1 devcloud devcloud        0 2026-12-03_12:05:37 docs/release-gate/haven-20261203-1205.log
+-rw-r--r-- 1 devcloud devcloud        0 2026-12-03_12:23:56 docs/release-gate/haven-20261203-1223.log
+-rw-r--r-- 1 devcloud devcloud      129 2026-12-04_14:03:57 docs/release-gate/haven-20261204-1354.log
+-rw-r--r-- 1 devcloud devcloud      258 2026-12-09_08:32:42 docs/release-gate/haven-20261209-0811.log
+-rw-r--r-- 1 devcloud devcloud      129 2026-12-09_15:10:35 docs/release-gate/haven-20261209-1343.log
+-rw-r--r-- 1 devcloud devcloud   193815 2026-12-03_05:34:04 docs/release-gate/xpu-20261128-0659.log
+-rw-r--r-- 1 devcloud devcloud    38940 2026-12-03_05:34:04 docs/release-gate/xpu-20261128-0934.log
+-rw-r--r-- 1 devcloud devcloud 13233864 2026-12-09_06:40:38 docs/release-gate/xpu-20261204-1348.log
+total 1776
+drwxr-xr-x  2 devcloud devcloud  12288 2026-12-04_14:01:22 .
+drwxr-xr-x 15 devcloud devcloud   4096 2026-12-04_13:46:18 ..
+-rw-r--r--  1 devcloud devcloud   4416 2026-12-04_14:01:22 b70-qwen3-32b-awq-pie3-L50-4rooms-20261204-1355-review.csv
+-rw-r--r--  1 devcloud devcloud  41866 2026-12-04_14:01:22 b70-qwen3-32b-awq-pie3-L50-4rooms-20261204-1355.json
+-rw-r--r--  1 devcloud devcloud    896 2026-12-04_14:01:22 b70-qwen3-32b-awq-pie3-L50-4rooms-20261204-1355.md
+total 1108
+drwxr-xr-x 15 devcloud devcloud   4096 2026-12-04_13:46:18 ..
+-rw-r--r--  1 devcloud devcloud 106372 2026-12-04_13:54:55 b70-qwen3-32b-pie3-20261204-134917.json
+-rw-r--r--  1 devcloud devcloud  41996 2026-12-04_13:54:55 b70-qwen3-32b-pie3-20261204-134917.md
+-rw-r--r--  1 devcloud devcloud   9210 2026-12-03_05:34:04 pie-v2-review-20261201.md
+-rw-r--r-- 1 devcloud devcloud    168 2026-11-10_16:12:53 /home/devcloud/b36.log
+-rw-r--r-- 1 devcloud devcloud    491 2026-11-07_14:58:32 /home/devcloud/bench-14b.log
+-rw-r--r-- 1 devcloud devcloud    498 2026-11-07_15:06:08 /home/devcloud/bench-32b.log
+-rw-r--r-- 1 devcloud devcloud    288 2026-11-07_14:50:38 /home/devcloud/bench-8b.log
+-rw-r--r-- 1 devcloud devcloud    566 2026-11-10_16:22:05 /home/devcloud/long.log
+-rw-r--r-- 1 devcloud devcloud 259225 2026-11-17_02:25:22 /home/devcloud/netp.log
+-rw-r--r-- 1 devcloud devcloud 734829 2026-11-17_03:03:49 /home/devcloud/netp2.log
+-rw-r--r-- 1 devcloud devcloud    242 2026-11-17_02:57:58 /home/devcloud/t51.log
+-rw-r--r-- 1 devcloud devcloud    514 2026-11-10_15:57:13 /home/devcloud/work.log
+
+== 3. DB：jobs、results（template／engine／timings_ms）、audit、audio、signed
+-- jobs（同一 session 的所有 job）
+  ('6tD3ObjYY3DCmLt-', 'transcribe', 'succeeded', 1, None, '2026-12-04T14:03:40+00:00', '2026-12-04T14:08:53+00:00') → 經過 313 秒
+-- 最近 8 個 job（確認 session id 沒記錯）
+  ('C002-S12', 'transcribe', 'succeeded', '2026-12-09T15:10:19+00:00', '2026-12-09T15:15:14+00:00')
+  ('C002-S11', 'transcribe', 'succeeded', '2026-12-09T08:32:25+00:00', '2026-12-09T08:37:50+00:00')
+  ('C002-S10', 'transcribe', 'succeeded', '2026-12-09T08:24:26+00:00', '2026-12-09T08:29:40+00:00')
+  ('C002-S09', 'transcribe', 'succeeded', '2026-12-04T14:03:40+00:00', '2026-12-04T14:08:53+00:00')
+  ('C001-S03', 'regenerate', 'succeeded', '2026-12-03T04:56:29+00:00', '2026-12-03T04:56:53+00:00')
+  ('C002-S07', 'regenerate', 'succeeded', '2026-12-02T11:34:55+00:00', '2026-12-02T11:34:58+00:00')
+  ('C005-S01', 'regenerate', 'succeeded', '2026-12-01T16:16:37+00:00', '2026-12-01T16:16:42+00:00')
+  ('C005-S01', 'regenerate', 'succeeded', '2026-12-01T16:12:11+00:00', '2026-12-01T16:12:18+00:00')
+-- results
+  results.created_at: 2026-12-04T14:23:57+00:00
+  template_id: PIE3
+  template_version: 3
+  engine: openai-compat:qwen3-32b-awq
+  timings_ms: {'asr': 1.6, 'writer': 149054.2, 'verifier': 31926.0}
+  generated_from: None
+  revision: 18
+  edited_by: 王心理師
+  轉寫段數: 552
+-- audit_log（這個 session 的動作與時間；detail 只有 id 與計數）
+  2026-12-04T14:03:40+00:00 job_queued [wang] 6tD3ObjYY3DCmLt- C002-S09 transcribe
+  2026-12-04T14:03:40+00:00 audio_stored [wang] MaTzSMyI20SSqkk-ZMYjiw C002-S09 bytes=7317550
+  2026-12-04T14:05:52+00:00 transcribe_upload [wang] C002-S09 consent=v1:recording+local-ai-transcription+speaker-guess+transcript-kept simulated=1 asr=openai speaker
+  2026-12-04T14:08:53+00:00 process_session [wang] C002-S09 engine=openai-compat:qwen3-32b-awq
+  2026-12-04T14:08:53+00:00 read_session [wang] C002-S09
+  2026-12-04T14:08:53+00:00 job_succeeded [wang] 6tD3ObjYY3DCmLt- C002-S09 transcribe attempt=1
+  2026-12-04T14:10:17+00:00 read_session [wang] C002-S09
+  2026-12-04T14:10:20+00:00 read_versions [wang] C002-S09
+  2026-12-04T14:10:20+00:00 read_assessments [wang] C002-S09
+  2026-12-04T14:11:09+00:00 audio_play_ticket [wang] C002-S09 MaTzSMyI20SSqkk-ZMYjiw
+  2026-12-04T14:12:50+00:00 reverify_stored_draft [wang] C002-S09 verifier=2026.12-2
+  2026-12-04T14:12:50+00:00 transcript_edited [wang] C002-S09: 1 line(s) corrected, transcript_revision=1
+  2026-12-04T14:12:50+00:00 read_session [wang] C002-S09
+  2026-12-04T14:13:01+00:00 read_versions [wang] C002-S09
+  2026-12-04T14:13:01+00:00 read_assessments [wang] C002-S09
+  2026-12-04T14:13:45+00:00 reverify_stored_draft [wang] C002-S09 verifier=2026.12-2
+  2026-12-04T14:13:45+00:00 speakers_confirmed [wang] C002-S09: 552 line(s) confirmed, 0 changed, transcript_revision=1
+  2026-12-04T14:13:45+00:00 read_session [wang] C002-S09
+  2026-12-04T14:13:46+00:00 read_versions [wang] C002-S09
+  2026-12-04T14:13:47+00:00 read_assessments [wang] C002-S09
+  2026-12-04T14:14:23+00:00 transcript_reviewed [wang] C002-S09: transcript_revision=1
+  2026-12-04T14:14:23+00:00 read_session [wang] C002-S09
+  2026-12-04T14:14:24+00:00 read_versions [wang] C002-S09
+  2026-12-04T14:14:25+00:00 read_assessments [wang] C002-S09
+  2026-12-04T14:14:41+00:00 verify [wang] C002-S09 158/176 supported; draft saved
+  2026-12-04T14:15:17+00:00 verify [wang] C002-S09 159/176 supported; draft saved
+  2026-12-04T14:16:05+00:00 verify [wang] C002-S09 160/176 supported; draft saved
+  2026-12-04T14:16:40+00:00 verify [wang] C002-S09 161/176 supported; draft saved
+  2026-12-04T14:17:06+00:00 verify [wang] C002-S09 161/176 supported; draft saved
+  2026-12-04T14:17:31+00:00 verify [wang] C002-S09 162/176 supported; draft saved
+  2026-12-04T14:17:58+00:00 verify [wang] C002-S09 163/176 supported; draft saved
+  2026-12-04T14:18:39+00:00 verify [wang] C002-S09 163/175 supported; draft saved
+  2026-12-04T14:19:06+00:00 verify [wang] C002-S09 164/175 supported; draft saved
+  2026-12-04T14:20:55+00:00 verify [wang] C002-S09 164/174 supported; draft saved
+  2026-12-04T14:21:14+00:00 verify [wang] C002-S09 164/173 supported; draft saved
+  2026-12-04T14:22:16+00:00 verify [wang] C002-S09 164/172 supported; draft saved
+  2026-12-04T14:22:42+00:00 verify [wang] C002-S09 164/171 supported; draft saved
+  2026-12-04T14:23:34+00:00 not_discussed_stated [wang] C002-S09 SAFETY
+  2026-12-04T14:23:34+00:00 verify [wang] C002-S09 164/171 supported; draft saved
+  2026-12-04T14:23:57+00:00 verify [wang] C002-S09 164/170 supported; draft saved
+  2026-12-04T14:24:24+00:00 assessment_saved [wang] C002-S09 BSRS5 revision=1 items=1,2,3,4,5,6
+  2026-12-04T14:26:56+00:00 read_session [wang] C002-S09
+  2026-12-04T14:26:58+00:00 read_versions [wang] C002-S09
+  2026-12-04T14:26:58+00:00 read_assessments [wang] C002-S09
+  2026-12-04T14:27:44+00:00 sign_note [wang] C002-S09 by 王心理師; 2 flagged sentence(s) kept by therapist; note_sha256=fc53d2dc5ee6a933 transcript_sha256=61b1720
+  2026-12-04T14:27:44+00:00 not_discussed_signed [wang] C002-S09 SAFETY
+  2026-12-04T14:27:44+00:00 audio_deleted [wang] MaTzSMyI20SSqkk-ZMYjiw C002-S09 reason=confirm
+  2026-12-04T14:27:45+00:00 read_session [wang] C002-S09 (signed)
+  2026-12-04T14:27:46+00:00 read_versions [wang] C002-S09
+  2026-12-04T14:27:46+00:00 read_assessments [wang] C002-S09
+  2026-12-04T14:28:16+00:00 export_note [wang] C002-S09 export_id=EX7591082AF489 format=md note_sha256=fc53d2dc5ee6a933
+  2026-12-04T14:28:17+00:00 read_session [wang] C002-S09 (signed)
+  2026-12-04T14:28:20+00:00 export_note [wang] C002-S09 export_id=EX0BB69ABCA551 format=txt note_sha256=fc53d2dc5ee6a933
+  2026-12-04T14:28:20+00:00 read_session [wang] C002-S09 (signed)
+  2026-12-04T14:30:52+00:00 archive_export [wang] C002-S09 export_id=EX0BB69ABCA551
+-- audio_assets
+  ('deleted', 'audio/ogg', 7317550, None, '2026-12-04T14:03:40+00:00')
+-- signed_notes
+  ('王心理師', '2026-12-04T14:27:44+00:00')
+
+== 4. Haven log 裡和這次有關的行（12/04 那份）
+-- docs/release-gate/haven-20261204-1354.log
