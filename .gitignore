@@ -53,8 +53,7 @@ docs/release-gate/haven-*.log
 REPORT-*.md
 docs/22_Grillme_result.md
 docs/review/
-firsst_round_feedback/
-second_round_feedback/
-second_round_review.zip
+# Pitch decks, review feedback, working notes and the demo-video project live here.
+materials/
 data/backup_key.json
 data/backup_status.json
